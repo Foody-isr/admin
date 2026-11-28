@@ -63,6 +63,7 @@ export function createFixture({ empty = false, denied = false, fail = false, per
     const u=new URL(url,'http://127.0.0.1');const p=u.pathname.replace(/\/$/,'');const q=u.searchParams;
     if(fail && !['/api/v1/users/me','/api/v1/restaurants/1'].includes(p)) return {status:503,json:{error:'Fixture unavailable'}};
     if(method==='OPTIONS') return {status:204};
+    if(p==='/api/v1/auth/security' && method==='GET') return {json:{enabled:true,mfa_verified:true}};
     if(method!=='GET') {
       writes.push(p);
       if(/^\/api\/v1\/menu\/items\/\d+\/ai-image\/generate$/.test(p)&&method==='POST') return {json:{generation_id:71,image_b64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==',rendered_prompt:body.prompt_override}};
@@ -162,6 +163,10 @@ export function createFixture({ empty = false, denied = false, fail = false, per
         const claims=Buffer.from(JSON.stringify({restaurant_ids:[1,2],exp:Math.floor(Date.now()/1000)+86400})).toString('base64');
         return {json:{token:`fixture.${claims}.not-a-signature`,user:{id:1,full_name:body.full_name??'Équipe démo',role:staffInvite?'waiter':'owner',email:'demo@foody.test'}}};
       }
+      if(p==='/api/v1/auth/portal-session') {
+        const claims=Buffer.from(JSON.stringify({sub:'user-auth',user_id:1,restaurant_ids:[1,2],exp:Math.floor(Date.now()/1000)+86400})).toString('base64url');
+        return {json:{session:`fp1${body.remember?'p':'s'}.${claims}.fixture.00`}};
+      }
       if(p==='/api/v1/auth/login') {
         if(body.email!=='demo@foody.test' || body.password!=='demo-local') return {status:401,json:{error:'Identifiants de démonstration incorrects'}};
         const claims=Buffer.from(JSON.stringify({restaurant_ids:[1,2],exp:Math.floor(Date.now()/1000)+86400})).toString('base64url');
@@ -189,6 +194,10 @@ export function createFixture({ empty = false, denied = false, fail = false, per
       unhandled.push(`${method} ${p}`);
       return {status:405,json:{error:'This operation is unavailable in the isolated UI fixture'}};
     }
+    // The sidebar checks for a private billing offer when the restaurant opens.
+    if (p === `/api/v1/restaurants/${restaurantId}/foody-billing`) {
+      return { status: 404, json: { error: 'foody_billing_not_found' } };
+    }
     if(['/api/v1/auth/validate-invite','/api/v1/auth/validate-reset-token'].includes(p)) return {json:{valid:q.get('token')!=='expired-demo',kind:q.get('token')==='staff-demo'?'staff_setup':'owner_onboarding',pos_pin_required:q.get('token')==='staff-demo',user:{email:'demo@foody.test',full_name:'Équipe démo',phone:''},restaurant:{id:1,name:'Atelier Foody',slug:'atelier-foody',address:'Adresse de démonstration',phone:'',pos_platform:'ipad'}}};
     if(p==='/api/v1/menu/menus/1/pos-display')return {json:posLayout};
     if(p==='/api/v1/locations')return {json:{locations}};
@@ -213,7 +222,11 @@ export function createFixture({ empty = false, denied = false, fail = false, per
     if(p==='/api/v1/stock/daily-reports/today') return {json:{report:{id:1,restaurant_id:1,report_date:date,status:'open',sales_source:'pos',total_theoretical_cost:0,total_actual_cost:0,total_sales_revenue:0,total_waste_value:0,total_variance_value:0,food_cost_percent:0,went_well:'',went_wrong:'',to_improve:'',closed_by_id:null,closed_at:null,created_by_id:1,created_at:now.toISOString(),updated_at:now.toISOString(),items:[],sales:[]}}};
     if(p==='/api/v1/stock/daily-reports/1/kitchen-summary') return {json:{summary:{stocks:[],preparations:preps.map((p,i)=>({prep_item_id:p.id,name:p.name,unit:p.unit,target_qty:[12,8,40][i],produced_qty:p.quantity,waste_qty:0,remaining_qty:p.quantity})),unmapped_sales:0}}};
     if(p==='/api/v1/stock/forecast') return {json:{forecast:{target_date:date,day_of_week:String(now.getDay()),top_items:[],weeks_analyzed:0,sample_days:0}}};
-    if(/^\/api\/v1\/prep\/items\/\d+$/.test(p))return {json:{item:preps.find(i=>i.id===Number(p.split('/')[5]))}};
+    const prepDetail = p.match(/^\/api\/v1\/prep\/items\/(\d+)$/);
+    if (prepDetail) {
+      const item = preps.find(prep => prep.id === Number(prepDetail[1]));
+      return item ? { json: item } : { status: 404, json: { error: 'prep item not found' } };
+    }
     if(/^\/api\/v1\/prep\/items\/\d+\/ingredients$/.test(p))return {json:{ingredients:prepRecipes[Number(p.split('/')[5])]??[]}};
     if(/^\/api\/v1\/prep\/items\/\d+\/steps$/.test(p))return {json:{steps:prepSteps[Number(p.split('/')[5])]??[]}};
     if(p==='/api/v1/prep/items') return {json:{items:preps}};
@@ -226,6 +239,7 @@ export function createFixture({ empty = false, denied = false, fail = false, per
     if(/^\/api\/v1\/menu\/groups\/\d+\/hours$/.test(p))return {json:{hours:groupHours[Number(p.split('/')[5])]??[]}};
     if(p==='/api/v1/public/restaurants/1/batch-fulfillment-config')return {json:batchConfig};
     if(p===`/api/v1/restaurants/${restaurantId}/search`) return {json:{query:q.get('q'),groups:q.get('q')?.toLowerCase().includes('sal') ? [{type:'item',label:'Articles',items:[{id:'item-1',title:items[0]?.name??'Salade',subtitle:'Cuisine',url:`/${restaurantId}/menu/items/1`}]}] : []}};
+    if(p==='/api/v1/public/internal-checkout-capabilities')return {json:{enabled:false}};
     if(p==='/api/v1/restaurants/1/staff-batch-fulfillment-config')return {json:{enabled:false,ordering_open:true,fulfillment_days:[],next_fulfillment_days:[],upcoming_cycles:[],require_prepayment:false}};
     if(p==='/api/v1/users/me') return {json:{permissions:permissions??(denied?['orders.view']:['*']),role_name:permissions||denied?'Observer':'Owner',user:{id:1,full_name:'Équipe démo',role:'owner'}}};
     if(/^\/api\/v1\/restaurants\/[12]$/.test(p)) return {json:{restaurant:{...restaurant,id:Number(p.split('/').pop()),name:p.endsWith('/2')?'Jardin Foody':restaurant.name}}};
@@ -275,7 +289,11 @@ export function createFixture({ empty = false, denied = false, fail = false, per
     if(p==='/api/v1/menu/items') return {json:{items}};
     if(/^\/api\/v1\/menu\/items\/\d+$/.test(p)) return {json:{item:items.find(i=>i.id===Number(p.split('/').pop()))??items[0]}};
     if(p==='/api/v1/menu/item-categories') return {json:{categories}};
-    if(p==='/api/v1/menu' || p==='/api/v1/menu/menus') return {json:{menus:menus.map(menu=>({...menu,availability_hours:menuHours[menu.id]??[]}))}};
+    if (p === '/api/v1/menu' || p === '/api/v1/menu/menus') {
+      const catalogue = menus.map(menu => ({ ...menu, availability_hours: menuHours[menu.id] ?? [] }));
+      const date = p === '/api/v1/menu' ? q.get('serie_date') : null;
+      return { json: { menus: catalogue, ...(date ? { serie_date: date } : {}) } };
+    }
     if(p.endsWith('/website-config')) return {json:{config:{},website_config:{}}};
     if(/^\/api\/v1\/stock\/menu-items\/\d+\/ingredients$/.test(p)) return {json:{ingredients:empty?[]:recipeByItem[Number(p.split('/')[5])]??[]}};
     if(/^\/api\/v1\/menu\/items\/\d+\/option-prices$/.test(p)) return {json:{item_options:itemOptionOverrides[Number(p.split('/')[5])]??[]}};
@@ -292,7 +310,7 @@ export function createFixture({ empty = false, denied = false, fail = false, per
       '/api/v1/menu/modifier-sets':'modifier_sets','/api/v1/menu/options':'options','/api/v1/menu/option-sets':'option_sets',
       '/api/v1/stock/items':'items','/api/v1/prep/items':'items','/api/v1/prep/daily-plan':'items',
       '/api/v1/suppliers':'suppliers','/api/v1/stock/categories':'categories','/api/v1/prep/categories':'categories',
-      '/api/v1/units':'units','/api/v1/stock/units':'units','/api/v1/order-series':'series','/api/v1/orders/series':'series',
+      '/api/v1/orders/fulfillment-series':'series','/api/v1/units':'units','/api/v1/stock/units':'units','/api/v1/order-series':'series','/api/v1/orders/series':'series',
       '/api/v1/customers':'customers','/api/v1/restaurants/1/staff':'staff','/api/v1/restaurants/1/roles':'roles',
       '/api/v1/restaurants/1/tables':'tables','/api/v1/restaurants/1/sections':'sections',
     };

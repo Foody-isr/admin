@@ -1,3 +1,11 @@
+/** Resolves explicit and legacy category styles the same way as the storefront. */
+export function resolveOrderCategoryShape(value: Record<string, unknown> = {}) {
+  const shape = value.category_shape;
+  if (shape === "plain" || shape === "underline" || shape === "rounded" || shape === "pill") return shape;
+  if (value.choose_before_menu === true) return "underline";
+  return value.card_style === "filled" ? "pill" : "plain";
+}
+
 /** Selecting a shared style gives the whole menu one color source and restores its background. */
 export function selectOrderColorStyle(
   value: Record<string, unknown>,
@@ -6,9 +14,15 @@ export function selectOrderColorStyle(
   return { ...value, color_style: id, color_preset: "site", background_kind: "style" };
 }
 
-/** Restores the compact photo sheet without changing color assignments or order behavior. */
-export function previousItemPresentation(value: Record<string, unknown>): Record<string, unknown> {
+/** Applies the compact photo sheet without changing color assignments or order behavior. */
+export function compactItemPresentation(value: Record<string, unknown>): Record<string, unknown> {
   return { ...value, item_layout: "cover", item_width: "compact", item_radius: "rounded", item_aspect_ratio: "16/9", item_image_fit: "cover" };
+}
+
+/** Applies the selected disposition on desktop and mobile, where the carousel is opt-in. */
+export function selectOrderLayout(value: Record<string, unknown>, layout: string, current: unknown): Record<string, unknown> {
+  if (layout === "rows" && current !== "rows") return compactOrderPresentation(value);
+  return { ...value, layout, mobile_item_layout: "inherit" };
 }
 
 /** Applies a compact restaurant menu while retaining colors, content and ordering preferences. */
@@ -16,6 +30,7 @@ export function compactOrderPresentation(value: Record<string, unknown>): Record
   return {
     ...value,
     layout: "rows",
+    mobile_item_layout: "inherit",
     card_style: "plain",
     card_border: "separator",
     card_radius: "square",

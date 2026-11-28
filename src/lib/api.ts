@@ -1,5 +1,11 @@
+import { bindPortalSession, endPortalSession, isPortalSession, portalRequest } from './portal-session';
+import { checkedLoyaltyProgramState, checkedProgramAck, type PendingLoyaltyProgram } from './loyalty-program';
+import { isMFAChallenge, requireCompleteAuth, type MFAReply, type MFAPrompt, type MFAResponse } from './mfa';
 // Foody Admin API client — restaurant owner/manager portal
 // Calls foodyserver at /api/v1/* using JWT auth.
+
+import { parseLoyaltyCheckoutDetail, parseLoyaltyCheckoutPage, parseLoyaltyCloseResult } from './loyalty-checkout';
+import type { WalletStampIcon } from './wallet-stamp-icons';
 
 import type {
   Draft,
@@ -12,6 +18,8 @@ import type {
   DraftImageResult,
   ManualRecipeImportResult,
 } from '@/app/[restaurantId]/kitchen/lab/types';
+import type { OrderLifecycle } from './orders/lifecycle';
+import type { OrderLifecycleV2 } from './orders/lifecycle-v2';
 import type { PosDisplayLayout } from './posDisplay';
 import {
   startRegistration,
@@ -20,8 +28,14 @@ import {
   platformAuthenticatorIsAvailable,
 } from '@simplewebauthn/browser';
 import { normalizeRichExtraction } from './menu-import/normalize-extraction';
+import { decodeTransactionHistory, type TransactionHistory } from './transactions';
+import { decodeAshraitCardReceipt, type AshraitCardReceipt } from './ashrait-card-receipt';
 
 import { RUNTIME_API_URL, RUNTIME_WEB_URL } from './runtime-origins';
+import {
+  commerceProvider, reportCommerceEvent, reportCommercePaymentLink,
+  reportRequestFailure, telemetryRequestId, type CommerceFailure, type CommerceProvider,
+} from './sentry';
 import { boundedSupportHistory } from './help/context';
 
 /** A documentation source verified by the public support service. */
@@ -48,6 +62,24 @@ export async function askSupportAssistant(message: string, lang: string, history
 
 export const API_URL = RUNTIME_API_URL;
 
+/** Reads the restaurant-wide Foody ledger without contacting a terminal or provider. */
+export async function listTransactions(restaurantId: number, options: {
+  from?: string; to?: string; q?: string; method?: string; source?: string; limit?: number; offset?: number;
+} = {}): Promise<TransactionHistory> {
+  const query = new URLSearchParams({ restaurant_id: String(restaurantId) });
+  for (const [key, value] of Object.entries(options)) if (value !== undefined && value !== '') query.set(key, String(value));
+  return decodeTransactionHistory(await apiFetch<TransactionHistory>(`/api/v1/transactions?${query}`, restaurantId));
+}
+
+/** Reads only the masked card copies linked to the selected transaction. */
+export async function getTransactionAshraitReceipt(restaurantId: number, key: string, reference: string, signal: AbortSignal): Promise<AshraitCardReceipt> {
+  const query = new URLSearchParams({ restaurant_id: String(restaurantId), key });
+  const result = await apiFetch<{ receipt: unknown }>(
+    `/api/v1/transactions/ashrait-receipt?${query}`, restaurantId, { cache: 'no-store', signal },
+  );
+  return decodeAshraitCardReceipt(result.receipt, reference);
+}
+
 /** Detects this browser's IP on the guest host without forwarding staff credentials. */
 export async function getOrderingTestCurrentIP(): Promise<string> {
   const response = await fetch(`${RUNTIME_WEB_URL}/api/ordering-test-ip`, {
@@ -62,12 +94,13 @@ export async function getOrderingTestCurrentIP(): Promise<string> {
 }
 
 /** Credential-free basemap configuration for the active restaurant. */
-export async function getDeliveryMapConfig(restaurantId: number): Promise<{ provider: 'google' | 'geoapify' | 'openstreetmap'; tile_url: string }> {
-  const config = await apiFetch<{ provider: 'google' | 'geoapify' | 'openstreetmap'; tile_url: string }>(`/api/v1/public/delivery/map-config?restaurant_id=${restaurantId}&capabilities=google-tiles-v1`, restaurantId);
-  if (!['google', 'geoapify', 'openstreetmap'].includes(config.provider) || typeof config.tile_url !== 'string') throw new Error('Map configuration unavailable');
+export async function getDeliveryMapConfig(restaurantId: number): Promise<{ provider: 'google'; tile_url: string }> {
+  const config = await apiFetch<{ provider: 'google'; tile_url: string }>(`/api/v1/public/delivery/map-config?restaurant_id=${restaurantId}`, restaurantId);
+  if (config.provider !== 'google' || !config.tile_url?.startsWith('/api/v1/public/delivery/map/google/')) throw new Error('Map configuration unavailable');
   return config;
 }
-const TOKEN_KEY = 'foody_restaurant_token';
+const SESSION_KEY = 'foody_restaurant_portal_session';
+const LEGACY_TOKEN_KEY = 'foody_restaurant_token';
 const USER_KEY = 'foody_restaurant_user';
 const RIDS_KEY = 'foody_restaurant_ids';
 const REMEMBER_KEY = 'foody_remember';
@@ -115,6 +148,7 @@ export interface OrdersTableConfig {
 }
 
 export interface Restaurant {
+  module_access?: FoodyModuleAccess;
   id: number;
   owner_id: number;
   name: string;
@@ -242,6 +276,8 @@ export interface POSFulfillmentMethod {
  id: string; name: string; order_type: 'dine_in' | 'pickup' | 'delivery';
  /** Offer customer details after whole-order fulfillment selection; absent preserves legacy behavior. */
  show_customer_information?: boolean;
+ track_preparation?: boolean;
+ track_handoff?: boolean;
 }
 export interface POSFulfillment {
  methods?: POSFulfillmentMethod[];
@@ -268,11 +304,26 @@ export interface FullServiceSettings {
  void_reasons: string[];
 }
 
+export interface DeliverySameDayPolicy {
+  enabled: boolean;
+  allowed_days: number[];
+  restricted_days: number[];
+  coverage_zone_ids: number[];
+  transit_minutes: number;
+  time_mode: 'inherit' | 'restaurant';
+}
+export interface DeliveryEstimate { date: string; windows: { start: string; end: string }[] }
+
 export interface RestaurantSettings {
+  ordering_settings_merge_supported?: boolean;
+  opening_hours_config_base?: OpeningHoursConfig | null;
+  delivery_same_day_policy?: DeliverySameDayPolicy;
+  delivery_same_day_policy_base?: DeliverySameDayPolicy;
   /** Supports conflict-safe three-way saves of restaurant and assigned POS policies. */
   pos_settings_merge_supported?: boolean;
   pos_custom_dining_supported?: boolean;
   pos_fulfillment_customer_information_supported?: boolean;
+  pos_fulfillment_tracking_supported?: boolean;
  full_service?: FullServiceSettings;
   /** Require the configured calendar for guest pickup and delivery. */
   preorders_only?: boolean;
@@ -353,6 +404,9 @@ export interface RestaurantSettings {
    * a restaurant, since a client can always be bypassed.
    */
   online_payment_only?: boolean;
+  cash_payment_policy?: 'disabled' | 'trusted_only' | 'all';
+  cash_card_guarantee_required?: boolean;
+  cash_card_guarantee_supported?: boolean;
   // Stock management
   // Auto-deactivate a menu item when its linked ingredients reach 0.
   auto_disable_soldout?: boolean;
@@ -423,6 +477,7 @@ export interface Location {
 }
 
 export interface Menu {
+  is_catering?: boolean;
   publication_enabled?: boolean;
   id: number;
   restaurant_id: number;
@@ -534,6 +589,7 @@ export interface MenuItemModifier {
   modifier_set_id?: number;
   name: string;
   kitchen_name: string;
+  kitchen_color?: string;
   action: 'add' | 'remove';
   category: string;
   price_delta: number;
@@ -554,6 +610,8 @@ export interface MenuItemModifier {
 
 /** Item-specific visibility and repetition of a shared modifier group. */
 export interface ModifierSelectionConfig {
+  /** Descriptive variant positions only; omission preserves required choices. */
+  required?: boolean;
   source: '' | 'option' | 'modifier';
   source_id: number;
   choices: { id: number; count: number }[];
@@ -583,6 +641,7 @@ export interface ModifierSet {
 }
 
 export interface MenuItemVariant {
+  size_id?: number | null;
   id: number;
   group_id: number;
   name: string;
@@ -620,6 +679,7 @@ export type ComboStepSourceType = 'explicit' | 'group';
 
 /** Per-size pick rule on a group-sourced step (e.g. up to 4 at 500g). */
 export interface ComboStepVariantRule {
+  size_id?: number | null;
   id?: number;
   variant_label: string;
   min_picks: number;
@@ -647,12 +707,14 @@ export interface ComboStep {
   source_type?: ComboStepSourceType;
   source_group_id?: number | null;
   source_variant_label?: string | null;
+  source_size_id?: number | null;
   variant_rules?: ComboStepVariantRule[];
   /** Default cap on repeats of any single item in the step (0 = unlimited). */
   max_per_item?: number;
   /** Per-item overrides of max_per_item. */
   item_limits?: ComboStepItemLimit[];
-  items: ComboStepItem[];
+  /** The API can return null before any eligible items have been resolved. */
+  items: ComboStepItem[] | null;
 }
 
 export interface ComboStepInput {
@@ -665,8 +727,10 @@ export interface ComboStepInput {
   source_type?: ComboStepSourceType;
   source_group_id?: number | null;
   source_variant_label?: string | null;
+  source_size_id?: number | null;
   variant_rules?: {
-    variant_label: string;
+    size_id?: number;
+    variant_label?: string;
     min_picks: number;
     max_picks: number;
     sort_order?: number;
@@ -863,6 +927,7 @@ export interface OptionSelection {
 }
 
 export interface OrderItem {
+  source_menu_id?: number; source_menu_name?: string;
   option_selections?: OptionSelection[];
   /** Preparation override; empty/absent inherits the order method. */
   dining_option?: string;
@@ -913,7 +978,20 @@ export interface OrderItem {
   billed_invoice_number?: string;
 }
 
+/** Event requirements and answers frozen on a staff-prepared order. */
+export interface OrderEventConfig {
+ name: string; guests: number; event_date: string; event_time: string; venue: string; contact: string; notes: string;
+ require_guests: boolean; require_date: boolean; require_time: boolean; allow_date_change?: boolean;
+ payment_mode: 'none' | 'full' | 'deposit' | 'hold' | 'deposit_hold';
+ revision?: number; hold_type?: 'fixed' | 'percent'; hold_value?: number; hold?: {status:'pending'|'declined'|'verified';amount_minor:number;currency:string;verified_at?:string;transaction_id?:string;reference?:string}; deposit_type: 'fixed' | 'percent'; deposit_value: number;
+ balance_due_date: string; finalized_at?: string;
+}
+
 export interface Order {
+  event_config?: OrderEventConfig;
+  /** Read-only independent lifecycle facts for this Order ID. */
+  lifecycle?: OrderLifecycle | null;
+  lifecycle_v2?: OrderLifecycleV2 | null;
 	/** Selected contact from staff read metadata; never part of the persisted order. */
 	customer_whatsapp_phone?: string;
   dining_option?: string;
@@ -923,6 +1001,7 @@ export interface Order {
   delivery_zone_id?: number;
   delivery_schedule?: DeliverySchedule;
   delivery_slot_pending?: boolean;
+  delivery_estimate?: DeliveryEstimate | null;
   check_id?: string | null;
   course_name?: string;
   kitchen_held?: boolean;
@@ -946,14 +1025,17 @@ export interface Order {
   /** Amount actually captured (₪) after weights were confirmed. */
   captured_amount?: number;
   customer_name: string;
+  customer_name_order_only?: boolean;
   customer_phone: string;
   total_amount: number;
   items: OrderItem[];
   created_at: string;
+  updated_at?: string;
   table_number?: string;
   table_code?: string;
   is_scheduled?: boolean;
   scheduled_for?: string;
+  fulfillment_series_key?: string;
   scheduled_pickup_window_start?: string;
   scheduled_pickup_window_end?: string;
   scheduled_accepted_at?: string;
@@ -980,6 +1062,9 @@ export interface Order {
   tour?: { id: number; name: string; delivery_date?: string } | null;
   delivery_address?: string;
   delivery_city?: string;
+  delivery_entrance_confirmed_at?: string;
+  delivery_latitude?: number | null;
+  delivery_longitude?: number | null;
   delivery_floor?: string;
   delivery_apt?: string;
   delivery_entry_code?: string; // building entry code ("code immeuble" / digicode)
@@ -1322,7 +1407,8 @@ export interface OrderTypeSelectorConfig {
 // Stored as an opaque JSON blob on WebsiteConfig.typography (the server never
 // inspects its internals). foodyweb reads the SAME camelCase shape verbatim in
 // lib/themes/typography.ts — keep the two in sync.
-export type TypographyRoleKey = 'categoryBar' | 'categoryTitle' | 'itemName' | 'itemPrice' | 'itemDescription';
+export type TypographyRoleKey = 'categoryBar' | 'categoryTitle' | 'itemName' | 'itemPrice' | 'itemDescription' | 'navigation'
+  | 'orderEntryTitle' | 'orderEntryOption' | 'orderCatalogueTitle' | 'orderPickupTitle' | 'orderDeliveryTitle';
 
 export interface TypographyRoleOverride {
   /** Curated font family. Empty/absent = inherit the pairing's font. */
@@ -1381,6 +1467,10 @@ export interface TypographyOverrides {
     template?: string;
     headingFont?: string;
     bodyFont?: string;
+    headingSizeMult?: number;
+    bodySizeMult?: number;
+    headingWeight?: number;
+    bodyWeight?: number;
     buttonShape?: 'pill' | 'rounded' | 'square';
   };
 
@@ -1663,12 +1753,15 @@ export type AnalyticsRange = 'today' | 'yesterday' | 'week' | 'month';
 /** Analytics period scope: a named preset OR an explicit inclusive date window
  *  (YYYY-MM-DD). The server resolves from/to against the restaurant's timezone
  *  and computes the previous period as the equal-length window before it. */
-export type AnalyticsScope = AnalyticsRange | { from: string; to: string };
+export interface AnalyticsWindow {
+  from: string;
+  to: string;
+  seriesKey?: string;
+}
+export type AnalyticsScope = AnalyticsRange | AnalyticsWindow;
 
-/** Which date orders are bucketed by: 'created' (when placed) or 'serie' (the
- *  série/fulfillment date, i.e. scheduled_for). Matches the server's
- *  common.DateBasis* constants. Omitted/created is the default everywhere. */
-export type DateBasis = 'created' | 'serie';
+/** Date used for order and analytics filters. */
+export type DateBasis = 'created' | 'fulfillment' | 'serie';
 export type DashboardRevenueMode =
   | 'paid_only'
   | 'accepted_orders'
@@ -1680,12 +1773,12 @@ export type DashboardRevenueMode =
 function analyticsScopeParams(scope?: AnalyticsScope): Record<string, string> {
   if (!scope) return {};
   if (typeof scope === 'string') return { range: scope };
-  return { from: scope.from, to: scope.to };
+  return { from: scope.from, to: scope.to, ...(scope.seriesKey ? { series_key: scope.seriesKey } : {}) };
 }
 
-/** Serializes the date basis; only 'serie' is sent (created is the server default). */
+/** Serializes a non-default date basis. */
 function dateBasisParams(basis?: DateBasis): Record<string, string> {
-  return basis === 'serie' ? { basis: 'serie' } : {};
+  return basis && basis !== 'created' ? { basis } : {};
 }
 
 export interface RangeSummary {
@@ -2312,14 +2405,18 @@ function persistSession(token: string, user: User, restaurantIds: number[], reme
   localStorage.setItem(REMEMBER_KEY, remember ? '1' : '0');
   const store = remember ? localStorage : sessionStorage;
   const other = remember ? sessionStorage : localStorage;
-  [TOKEN_KEY, USER_KEY, RIDS_KEY].forEach((k) => other.removeItem(k));
-  store.setItem(TOKEN_KEY, token);
+  [SESSION_KEY, USER_KEY, RIDS_KEY].forEach((k) => other.removeItem(k));
+  if (!isPortalSession(token)) throw new Error('Invalid protected session');
+  store.setItem(SESSION_KEY, token);
   store.setItem(USER_KEY, JSON.stringify(user));
   store.setItem(RIDS_KEY, JSON.stringify(restaurantIds));
 }
 
 export function getToken(): string | null {
-  return readAuthValue(TOKEN_KEY);
+  if (typeof window === 'undefined') return null;
+  for (const storage of [localStorage, sessionStorage]) storage.removeItem(LEGACY_TOKEN_KEY);
+  const value = readAuthValue(SESSION_KEY);
+  return isPortalSession(value) ? value : null;
 }
 
 /** Milliseconds until the stored token's `exp` (negative if already expired),
@@ -2341,13 +2438,13 @@ export async function refreshToken(): Promise<string | null> {
   const user = getStoredUser();
   if (!token || !user) return null;
   try {
-    const res = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+    const res = await portalRequest(API_URL, `${API_URL}/api/v1/auth/refresh`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return null;
     const data = await res.json();
-    if (!data?.token) return null;
+    if (!isPortalSession(data?.token) || getToken() !== token) return null;
     const remember = readAuthValue(REMEMBER_KEY) !== '0';
     const claims = parseJwtClaims(data.token);
     const rids = (claims?.restaurant_ids as number[]) ?? getStoredRestaurantIds();
@@ -2365,6 +2462,9 @@ export async function refreshToken(): Promise<string | null> {
 export class ApiError extends Error {
   status: number;
   details?: string;
+  requestId?: string;
+  licence?: { resource: string; used: number; limit: number; required: number };
+  feature?: string;
   constructor(message: string, status: number, details?: string) {
     super(message);
     this.name = 'ApiError';
@@ -2405,15 +2505,181 @@ export function getOrderPaymentAdjustments(rid: number, oid: number): Promise<Pa
 }
 
 /** Retain request_id on uncertain responses; never submit a replacement command. */
-export function createOrderPaymentAdjustment(rid: number, oid: number, input: {
+export async function createOrderPaymentAdjustment(rid: number, oid: number, input: {
   request_id: string; kind: 'refund' | 'void'; amount_minor: number; reason: string;
 }): Promise<PaymentAdjustment> {
-  return apiFetch(`/api/v1/orders/${oid}/payment/adjustments`, rid, { method: 'POST', body: JSON.stringify(input) });
+  const provider = 'verifone';
+  const { data, requestId } = await commerceRequest<PaymentAdjustment>(
+    `/api/v1/orders/${oid}/payment/adjustments`, rid, { method: 'POST', body: JSON.stringify(input) },
+    { event: 'payment.adjustment_failed', provider },
+  );
+  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { requestId, provider });
+  return data;
 }
 
 /** Reconciliation only: this endpoint never resends a provider money request. */
-export function refreshOrderPaymentAdjustment(rid: number, oid: number, id: string): Promise<PaymentAdjustment> {
-  return apiFetch(`/api/v1/orders/${oid}/payment/adjustments/${encodeURIComponent(id)}/refresh`, rid, { method: 'POST' });
+export async function refreshOrderPaymentAdjustment(rid: number, oid: number, id: string): Promise<PaymentAdjustment> {
+  const provider = 'verifone';
+  const { data, requestId } = await commerceRequest<PaymentAdjustment>(
+    `/api/v1/orders/${oid}/payment/adjustments/${encodeURIComponent(id)}/refresh`, rid, { method: 'POST' },
+    { event: 'payment.adjustment_failed', provider },
+  );
+  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { requestId, provider });
+  return data;
+}
+
+/** Immutable restaurant loyalty contract; amounts are integer minor units. */
+/** Optional activities that share the restaurant member's balance and reward threshold. */
+export interface LoyaltyEarningOptions {
+  purchase_bonus?: {units:number;spend_minor:number};
+  products?: { item_id?: number; category_id?: number; units: number }[];
+  products_only?: boolean;
+  double_days?: number;
+  double_from?: string;
+  double_until?: string;
+  welcome?: number;
+  survey?: number;
+  referral?: number;
+  birthday?: number;
+  birthday_gift?: boolean;
+  welcome_gift?: boolean;
+}
+export interface LoyaltyRules { earning?: LoyaltyEarningOptions; mode: 'points' | 'visits'; currency: string; spend_step_minor: number; units_per_step: number; minimum_purchase_minor: number; reward_threshold: number; reward_type: 'fixed' | 'item'; reward_amount_minor: number; reward_item_id?: number; reward_variant_id?: number; reward_validity_days: number; terms_version: string }
+export interface LoyaltyProgram { id: string; version_id: string; revision: number; enabled: boolean; rules: LoyaltyRules; content: Record<'en' | 'fr' | 'he', { name: string; terms: string }>; updated_at: string }
+export interface LoyaltyProgramState { survey?:{count:number;average:number}; program: LoyaltyProgram | null; restaurant_currency: string; identity_locked: boolean; can_manage_program: boolean }
+export interface LoyaltyProgramInput { program_id: string | null; request_id: string; expected_revision: number; enabled: boolean; rules: LoyaltyRules; content: LoyaltyProgram['content'] }
+/** Read current server authority and the exact program revision with no cache. */
+export async function getLoyaltyProgram(rid: number, signal?: AbortSignal): Promise<LoyaltyProgramState> {
+  return checkedLoyaltyProgramState(await apiFetch<unknown>('/api/v1/loyalty/program', rid, { cache: 'no-store', signal }));
+}
+/** Retain the same scoped request body until its exact acknowledgement is known. */
+export async function saveLoyaltyProgram(saved: PendingLoyaltyProgram): Promise<LoyaltyProgram> {
+  return checkedProgramAck(await apiFetch<unknown>('/api/v1/loyalty/program', saved.restaurant, { method: 'PUT', cache: 'no-store', body: JSON.stringify(saved.input) }), saved);
+}
+
+/** Appearance of one restaurant's visit stamps, independent of the reward threshold. */
+export interface WalletStampStyle {
+  enabled: true;
+  icon: WalletStampIcon;
+  columns: number;
+  paper: string;
+  ink: string;
+}
+
+export interface WalletStudioArtwork {
+  stamp_style?: WalletStampStyle | {enabled: false};
+  composition?: import('./wallet-composition').Composition | {version:1;template:'classic'};
+  background_color: string;
+  foreground_color: string;
+  hide_restaurant_name?: boolean;
+  logo_png: string | null;
+  banner_png: string | null;
+  banner_original?: string;
+  banner_layout?: import('./wallet-banner').WalletBannerLayout;
+}
+
+export interface WalletStudioDesign extends WalletStudioArtwork {
+  revision: number;
+}
+
+export interface WalletStudioState {
+  composed_visit_stamps?: boolean;
+  visit_stamps?: boolean;
+  composition_version?: number;
+  restaurant_id: number;
+  restaurant_name: string;
+  can_edit: boolean;
+  can_sign_test: boolean;
+  published_revision?: number;
+  design: WalletStudioDesign;
+  program: { enabled?: boolean; mode: LoyaltyRules['mode']; threshold: number; names: Record<'en' | 'fr' | 'he', string>; reward_labels?: Record<string,string> } | null;
+}
+
+const walletStudioPath = '/api/v1/loyalty/wallet-studio';
+
+/** Read a restaurant's private design and Apple test capability. */
+export function getWalletStudio(rid: number, signal?: AbortSignal): Promise<WalletStudioState> {
+  return apiFetch(walletStudioPath, rid, { cache: 'no-store', signal });
+}
+
+/** Published site artwork available to editors of this restaurant's Wallet. */
+export interface WalletWebsiteDesign {
+  restaurant_id: number;
+  palette?: Record<string, unknown>;
+  logo?: string;
+  banner?: string;
+  missing_images: boolean;
+}
+
+/** Read the website's existing brand assets without saving or publishing a Wallet draft. */
+export function getWalletWebsiteDesign(rid: number, signal: AbortSignal): Promise<WalletWebsiteDesign> {
+  return apiFetch(`${walletStudioPath}/website-design`, rid, { cache: 'no-store', signal });
+}
+
+/** Replace the draft only if its saved revision still matches. */
+export function saveWalletStudio(rid: number, revision: number, artwork: WalletStudioArtwork & { composed_visit_stamps?: boolean; poster_png?: string; apple_strip_png?: string; google_hero_png?: string }, signal?: AbortSignal): Promise<WalletStudioDesign> {
+  return apiFetch(walletStudioPath, rid, {
+    method: 'PUT', cache: 'no-store', signal,
+    body: JSON.stringify({ expected_revision: revision, ...artwork }),
+  });
+}
+
+/** Publish the specified saved design for eligible customer Wallet passes. */
+export async function publishWalletStudio(rid: number, revision: number, signal?: AbortSignal): Promise<number> {
+  const result = await apiFetch<{ published_revision: number }>(`${walletStudioPath}/publish`, rid, {
+    method: 'POST', cache: 'no-store', signal,
+    body: JSON.stringify({ expected_revision: revision }),
+  });
+  if (result?.published_revision !== revision) {
+    throw new ApiError('wallet_studio_invalid_publication', 502);
+  }
+  return result.published_revision;
+}
+
+/** Request the native archive without putting staff credentials in a URL. */
+export async function generateWalletStudioTest(rid: number, revision: number, signal?: AbortSignal, sample?: number): Promise<Blob> {
+  const response = await apiResponse(`${walletStudioPath}/apple-test`, rid, {
+    method: 'POST', cache: 'no-store', signal,
+    body: JSON.stringify({ expected_revision: revision, sample }),
+  });
+  if (response.headers.get('content-type') !== 'application/vnd.apple.pkpass') {
+    throw new ApiError('wallet_studio_invalid_pass', 502);
+  }
+  return response.blob();
+}
+
+export interface LoyaltyCheckoutView {
+  order_id: number;
+  checkout_state: string;
+  reward_state: string;
+  payment_state: string;
+  fulfillment_state: string;
+  provider?: string;
+  expected_amount_minor?: number | null;
+  currency?: string;
+  next_step: string;
+  reason_code?: string;
+  revision: string;
+  latest_request?: { request_id: string; status: 'pending' | 'completed'; last_error_code?: string; updated_at: string } | null;
+}
+export interface LoyaltyCheckoutDetail extends LoyaltyCheckoutView { can_request_close: boolean }
+export interface LoyaltyCheckoutPage { items: LoyaltyCheckoutView[]; next_after?: number }
+export interface LoyaltyCloseInput { request_id: string; expected_revision: string; reason: string }
+export type LoyaltyCloseResult = { request_id: string; order_id: number; state: 'closed' | 'settled'; status?: never } | { request_id: string; order_id: number; status: 'pending'; state?: never };
+
+/** Read a bounded local projection; it does not ask a provider to change a payment. */
+export async function listLoyaltyCheckouts(rid: number, after = 0, signal?: AbortSignal): Promise<LoyaltyCheckoutPage> {
+  return parseLoyaltyCheckoutPage(await apiFetch<unknown>(`/api/v1/loyalty/checkout-resolutions?after=${after}&limit=50`, rid, { cache: 'no-store', signal }), after);
+}
+
+/** The API supplies current close authority; role names in the browser are insufficient. */
+export async function getLoyaltyCheckout(rid: number, oid: number, signal?: AbortSignal): Promise<LoyaltyCheckoutDetail> {
+  return parseLoyaltyCheckoutDetail(await apiFetch<unknown>(`/api/v1/loyalty/checkout-resolutions/${oid}`, rid, { cache: 'no-store', signal }), oid);
+}
+
+/** Send the original stored body on every retry, including after a lost response. */
+export async function closeLoyaltyCheckout(rid: number, oid: number, input: LoyaltyCloseInput): Promise<LoyaltyCloseResult> {
+  return parseLoyaltyCloseResult(await apiFetch<unknown>(`/api/v1/loyalty/checkout-resolutions/${oid}/close`, rid, { method: 'POST', cache: 'no-store', body: JSON.stringify(input) }), oid, input.request_id);
 }
 
 export async function apiFetch<T>(
@@ -2422,7 +2688,48 @@ export async function apiFetch<T>(
   options?: RequestInit,
   _retried = false,
 ): Promise<T> {
-  const token = getToken();
+  const res = await apiResponse(path, restaurantId, options, _retried);
+  return readApiResponse<T>(res);
+}
+
+async function readApiResponse<T>(res: Response, commerce?: CommerceFailure): Promise<T> {
+  if (res.status === 204 || res.headers.get('content-length') === '0') {
+    return undefined as T;
+  }
+  try {
+    return await res.json();
+  } catch (error) {
+    if ((error as Error | null)?.name !== 'AbortError') {
+      reportRequestFailure('api', 'invalid_response', {
+        requestId: telemetryRequestId(res.headers.get('X-Request-ID')),
+        commerce,
+      });
+    }
+    throw error;
+  }
+}
+
+async function commerceRequest<T>(path: string, restaurantId: number, options: RequestInit, failure: CommerceFailure) {
+  const res = await apiResponse(path, restaurantId, options, false, failure);
+  const data = await readApiResponse<T>(res, failure);
+  return { data, requestId: telemetryRequestId(res.headers.get('X-Request-ID')) };
+}
+
+async function updateOrderRequest<T>(path: string, restaurantId: number, options: RequestInit): Promise<T> {
+  const { data, requestId } = await commerceRequest<T>(path, restaurantId, options, { event: 'order.update_failed' });
+  reportCommerceEvent('order.updated', { requestId });
+  return data;
+}
+
+async function apiResponse(
+  path: string,
+  restaurantId?: number,
+  options?: RequestInit,
+  retried = false,
+  commerce?: CommerceFailure,
+): Promise<Response> {
+  const anonymous = /^\/api\/v1\/auth\/(login|setup-account|reset-password|webauthn\/login\/)/.test(path);
+  const token = anonymous ? null : getToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -2430,7 +2737,7 @@ export async function apiFetch<T>(
     ...(options?.headers as Record<string, string>),
   };
 
-  const res = await fetch(`${API_URL}${path}`, { ...options, headers });
+  const res = await portalRequest(API_URL, `${API_URL}${path}`, { ...options, headers }, commerce);
   if (!res.ok) {
     // Auth endpoints (login, refresh, setup, reset) use 401 to mean "bad
     // credentials" — surface that to the caller instead of hijacking it.
@@ -2438,9 +2745,9 @@ export async function apiFetch<T>(
     if (res.status === 401 && typeof window !== 'undefined' && !isAuthEndpoint) {
       // Token expired mid-session: try one silent refresh and replay the
       // request before forcing a re-login.
-      if (!_retried) {
+      if (!retried) {
         const refreshed = await refreshToken();
-        if (refreshed) return apiFetch<T>(path, restaurantId, options, true);
+        if (refreshed) return apiResponse(path, restaurantId, options, true, commerce);
       }
       // Refresh impossible (beyond grace window / revoked) — clear and re-login.
       logout();
@@ -2450,12 +2757,16 @@ export async function apiFetch<T>(
     }
     const body = await res.json().catch(() => ({}));
     const detail = typeof body.details === 'string' ? body.details : undefined;
-    throw new ApiError(body.error || body.message || `API error ${res.status}`, res.status, detail);
+    const failure = new ApiError(body.error || body.message || `API error ${res.status}`, res.status, detail);
+    failure.requestId = telemetryRequestId(res.headers.get('X-Request-ID'));
+    if (body.error === 'foody_licence_required' && body.licence && typeof body.licence.resource === 'string') failure.licence = body.licence;
+    if (body.error === 'foody_feature_required' && typeof body.feature === 'string') failure.feature = body.feature;
+    if (typeof window !== 'undefined' && restaurantId && failure.feature && !['GET', 'HEAD'].includes((options?.method ?? 'GET').toUpperCase())) {
+      window.dispatchEvent(new CustomEvent('foody-feature-denied', { detail: { restaurantId, feature: failure.feature } }));
+    }
+    throw failure;
   }
-  if (res.status === 204 || res.headers.get('content-length') === '0') {
-    return undefined as T;
-  }
-  return res.json();
+  return res;
 }
 
 // ─── Order workflow builder ──────────────────────────────────────────────────
@@ -2633,12 +2944,14 @@ export async function login(
   email: string,
   password: string,
   remember = true,
+  mfa?: MFAPrompt,
 ): Promise<LoginResponse> {
-  const data = await apiFetch<{ token: string; user: User }>('/api/v1/auth/login', undefined, {
+  const reply = await apiFetch<MFAReply>('/api/v1/auth/login', undefined, {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
 
+  const data = await resolveMFASignIn(reply, mfa);
   // Decode JWT to get restaurant_ids from claims
   const claims = parseJwtClaims(data.token);
   const restaurantIds: number[] = (claims?.restaurant_ids as number[]) ?? [];
@@ -2647,17 +2960,20 @@ export async function login(
     throw new Error('Access denied. Your account is not linked to any restaurant.');
   }
 
-  persistSession(data.token, data.user, restaurantIds, remember);
+  const session = await bindPortalSession(API_URL, data.token, remember);
+  persistSession(session, data.user, restaurantIds, remember);
 
-  return { token: data.token, user: data.user, restaurant_ids: restaurantIds };
+  return { token: session, user: data.user, restaurant_ids: restaurantIds };
 }
 
 export function logout() {
   if (typeof window === 'undefined') return;
-  [TOKEN_KEY, USER_KEY, RIDS_KEY, REMEMBER_KEY].forEach((k) => {
+  const session = getToken();
+  [SESSION_KEY, LEGACY_TOKEN_KEY, USER_KEY, RIDS_KEY, REMEMBER_KEY].forEach((k) => {
     localStorage.removeItem(k);
     sessionStorage.removeItem(k);
   });
+  if (session) return endPortalSession(API_URL, session);
 }
 
 export function getStoredUser(): User | null {
@@ -2680,7 +2996,7 @@ export interface ValidateInviteResponse {
   valid: boolean;
   // Discriminates the setup flow: 'owner_onboarding' (full wizard) vs 'staff_setup'
   // (password + profile only). Older servers may omit this.
-  kind?: 'owner_onboarding' | 'staff_setup';
+  kind?: 'owner_onboarding' | 'staff_setup' | 'modular_onboarding';
   // Computed from current restaurant permissions, including existing invites.
   pos_pin_required?: boolean;
   user: { email: string; full_name: string; phone: string };
@@ -2717,9 +3033,10 @@ export async function resetPassword(input: {
   const claims = parseJwtClaims(data.token);
   const restaurantIds: number[] = (claims?.restaurant_ids as number[]) ?? [];
 
-  persistSession(data.token, data.user, restaurantIds, true);
+  const session = await bindPortalSession(API_URL, data.token, true);
+  persistSession(session, data.user, restaurantIds, true);
 
-  return { token: data.token, user: data.user, restaurant_ids: restaurantIds };
+  return { token: session, user: data.user, restaurant_ids: restaurantIds };
 }
 
 /** Complete account setup: set password, profile, restaurant details, and POS choice. */
@@ -2734,25 +3051,27 @@ export async function setupAccount(input: {
   restaurant_phone?: string;
   pos_platform?: string;
   pos_pin?: string;
-}): Promise<LoginResponse> {
-  const data = await apiFetch<{ token: string; user: User }>('/api/v1/auth/setup-account', undefined, {
+}, mfa?: MFAPrompt): Promise<LoginResponse> {
+  const reply = await apiFetch<MFAReply>('/api/v1/auth/setup-account', undefined, {
     method: 'POST',
     body: JSON.stringify(input),
   });
 
+  const data = await resolveMFASignIn(reply, mfa);
   // Store auth just like login
   const claims = parseJwtClaims(data.token);
   const restaurantIds: number[] = (claims?.restaurant_ids as number[]) ?? [];
 
-  persistSession(data.token, data.user, restaurantIds, true);
+  const session = await bindPortalSession(API_URL, data.token, true);
+  persistSession(session, data.user, restaurantIds, true);
 
-  return { token: data.token, user: data.user, restaurant_ids: restaurantIds };
+  return { token: session, user: data.user, restaurant_ids: restaurantIds };
 }
 
 function parseJwtClaims(token: string): Record<string, unknown> | null {
   try {
     const payload = token.split('.')[1];
-    return JSON.parse(atob(payload));
+    return JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
   } catch {
     return null;
   }
@@ -2834,26 +3153,28 @@ export async function registerPasskey(name: string): Promise<PasskeyCredential> 
 
 /** Password-less, usernameless sign-in: the device offers the passkeys for this
  *  site and the user picks one with Face ID — no email needed. */
-export async function loginWithPasskey(remember = true): Promise<LoginResponse> {
+export async function loginWithPasskey(remember = true, mfa?: MFAPrompt): Promise<LoginResponse> {
   const begin = await apiFetch<{ options: { publicKey: PasskeyAuthOptions }; session_id: string }>(
     '/api/v1/auth/webauthn/login/begin',
     undefined,
     { method: 'POST' },
   );
   const assertion = await startAuthentication({ optionsJSON: begin.options.publicKey });
-  const data = await apiFetch<{ token: string; user: User }>(
+  const reply = await apiFetch<MFAReply>(
     `/api/v1/auth/webauthn/login/finish?session_id=${encodeURIComponent(begin.session_id)}`,
     undefined,
     { method: 'POST', body: JSON.stringify(assertion) },
   );
+  const data = await resolveMFASignIn(reply, mfa);
   const claims = parseJwtClaims(data.token);
   const restaurantIds: number[] = (claims?.restaurant_ids as number[]) ?? [];
   if (!canAccessAdmin(data.user, restaurantIds)) {
     throw new Error('Access denied. Your account is not linked to any restaurant.');
   }
-  persistSession(data.token, data.user, restaurantIds, remember);
+  const session = await bindPortalSession(API_URL, data.token, remember);
+  persistSession(session, data.user, restaurantIds, remember);
   markPasskeyOnDevice();
-  return { token: data.token, user: data.user, restaurant_ids: restaurantIds };
+  return { token: session, user: data.user, restaurant_ids: restaurantIds };
 }
 
 /** Lists the signed-in user's registered passkeys, newest first. */
@@ -2882,7 +3203,7 @@ export interface POSDownloads {
 
 /** Fetch POS download URLs from the server (public, no auth). */
 export async function getPosDownloads(): Promise<POSDownloads> {
-  const res = await fetch(`${API_URL}/api/v1/public/pos-downloads`);
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/public/pos-downloads`);
   if (!res.ok) return {};
   return res.json();
 }
@@ -2890,10 +3211,10 @@ export async function getPosDownloads(): Promise<POSDownloads> {
 // ─── Restaurant ───────────────────────────────────────────────────────────────
 
 export async function getRestaurant(id: number): Promise<Restaurant> {
-  const data = await apiFetch<{ restaurant: Restaurant }>(
+  const data = await apiFetch<{ restaurant: Restaurant; module_access?: FoodyModuleAccess }>(
     `/api/v1/restaurants/${id}`, id
   );
-  return data.restaurant;
+  return data.module_access ? { ...data.restaurant, module_access: data.module_access } : data.restaurant;
 }
 
 /** Loads public navigation eligibility without blocking protected admin flows. */
@@ -3340,6 +3661,7 @@ export interface BatchFulfillmentDayInfo {
 }
 
 export interface BatchCycleSummary {
+  series_key?: string;
   open_at: string;   // ISO 8601 datetime
   cutoff_at: string; // ISO 8601 datetime
   fulfillment_days: BatchFulfillmentDayInfo[];
@@ -3559,10 +3881,16 @@ export async function applyTranslations(
 
 // ─── Menu ─────────────────────────────────────────────────────────────────────
 
-export async function getMenu(restaurantId: number): Promise<Menu[]> {
-  const data = await apiFetch<{ menus: Menu[] }>(
-    `/api/v1/menu/?restaurant_id=${restaurantId}`, restaurantId
+/** Loads the POS catalogue, optionally for the series containing a fulfillment day. */
+export async function getMenu(restaurantId: number, seriesDate?: string): Promise<Menu[]> {
+  const query = new URLSearchParams({ restaurant_id: String(restaurantId) });
+  if (seriesDate) query.set('serie_date', seriesDate);
+  const data = await apiFetch<{ menus: Menu[]; serie_date?: string }>(
+    `/api/v1/menu/?${query}`, restaurantId, seriesDate ? { cache: 'no-store' } : undefined,
   );
+  if (seriesDate && (data.serie_date !== seriesDate || !Array.isArray(data.menus))) {
+    throw new ApiError('menu_series_mismatch', 502);
+  }
   return data.menus ?? [];
 }
 
@@ -3570,13 +3898,15 @@ export async function getMenu(restaurantId: number): Promise<Menu[]> {
  * Returns all item categories for a restaurant (global, independent of menus).
  * Pass `withRecipeOnly: true` to scope to items that can be costed standalone —
  * excludes combos, combo-only items, and items without any ingredients.
+ * Pass `comboConfiguration: true` to read saved combo choices for editing.
  */
 export async function getAllCategories(
   restaurantId: number,
-  opts: { withRecipeOnly?: boolean } = {},
+  opts: { withRecipeOnly?: boolean; comboConfiguration?: boolean } = {},
 ): Promise<MenuCategory[]> {
   const params = new URLSearchParams({ restaurant_id: String(restaurantId) });
   if (opts.withRecipeOnly) params.set("with_recipe_only", "true");
+  if (opts.comboConfiguration) params.set("combo_configuration", "true");
   const data = await apiFetch<{ categories: MenuCategory[] }>(
     `/api/v1/menu/item-categories?${params.toString()}`,
     restaurantId,
@@ -3607,14 +3937,16 @@ export interface ComboStepPreviewItem {
  *  drift from checkout the way the old client-side estimate did. */
 export async function resolveComboStepPreview(
   restaurantId: number,
-  params: { sourceType: 'group'; sourceId: number; variantLabel?: string; serieDate?: string },
+  params: { sourceType: 'group'; sourceId: number; sizeId?: number; variantLabel?: string; serieDate?: string },
 ): Promise<{ items: ComboStepPreviewItem[]; count: number }> {
   const qs = new URLSearchParams({
     restaurant_id: String(restaurantId),
     source_type: params.sourceType,
     source_id: String(params.sourceId),
   });
-  if (params.variantLabel && params.variantLabel.trim()) {
+  if (params.sizeId) {
+    qs.set('size_id', String(params.sizeId));
+  } else if (params.variantLabel && params.variantLabel.trim()) {
     qs.set('variant_label', params.variantLabel.trim());
   }
   // Scope a rotating carte's group step to the batch/série the caller is ordering
@@ -4118,7 +4450,7 @@ export async function uploadMenuItemImage(restaurantId: number, itemId: number, 
   const form = new FormData();
   form.append('image', file);
   const token = getToken();
-  const res = await fetch(`${API_URL}/api/v1/menu/items/${itemId}/image?restaurant_id=${restaurantId}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/menu/items/${itemId}/image?restaurant_id=${restaurantId}`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
@@ -4135,7 +4467,7 @@ export async function uploadCategoryImage(restaurantId: number, categoryId: numb
   const form = new FormData();
   form.append('image', file);
   const token = getToken();
-  const res = await fetch(`${API_URL}/api/v1/menu/categories/${categoryId}/image?restaurant_id=${restaurantId}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/menu/categories/${categoryId}/image?restaurant_id=${restaurantId}`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
@@ -4152,7 +4484,7 @@ export async function uploadGroupImage(restaurantId: number, groupId: number, fi
   const form = new FormData();
   form.append('image', file);
   const token = getToken();
-  const res = await fetch(`${API_URL}/api/v1/menu/groups/${groupId}/image?restaurant_id=${restaurantId}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/menu/groups/${groupId}/image?restaurant_id=${restaurantId}`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
@@ -4163,6 +4495,27 @@ export async function uploadGroupImage(restaurantId: number, groupId: number, fi
   }
   const data = await res.json();
   return data.image_url as string;
+}
+
+/** Prepares a group or tile image without changing the saved menu or POS layout. */
+export async function uploadMenuImage(restaurantId: number, file: File, signal: AbortSignal): Promise<string> {
+  const form = new FormData();
+  form.append('image', file);
+  const token = getToken();
+  const response = await portalRequest(API_URL, `${API_URL}/api/v1/menu/upload/image`, {
+    method: 'POST',
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      'X-Restaurant-ID': String(restaurantId),
+    },
+    body: form,
+    signal,
+  });
+  if (!response.ok) throw new ApiError('Upload failed', response.status);
+
+  const data = await response.json();
+  if (typeof data?.image_url !== 'string' || !data.image_url) throw new Error('Missing uploaded image URL');
+  return data.image_url;
 }
 
 // ─── Modifiers ────────────────────────────────────────────────────────────────
@@ -4212,6 +4565,7 @@ export interface ModifierInSetInput {
   customer_note?: CustomerNoteConfig | null;
   name: string;
   kitchen_name?: string;
+  kitchen_color?: string;
   action?: 'add' | 'remove';
   price_delta?: number;
   is_active?: boolean;
@@ -4350,7 +4704,30 @@ export async function migrateLegacyModifiers(restaurantId: number): Promise<{ se
 
 // ─── Option Sets (reusable variant groups — Square "Item Options") ───────────
 
+export interface CatalogSize {
+  id: number;
+  name: string;
+  translations?: TranslationMap;
+}
+
+/** Lists the shared sizes owned by the restaurant. */
+export async function listCatalogSizes(restaurantId: number): Promise<CatalogSize[]> {
+  const data = await apiFetch<{ sizes: CatalogSize[] }>('/api/v1/menu/catalog-sizes', restaurantId);
+  return data.sizes;
+}
+
+/** Creates a shared size or renames an existing size by ID. */
+export async function saveCatalogSize(restaurantId: number, name: string, id?: number): Promise<CatalogSize> {
+  const data = await apiFetch<{ size: CatalogSize }>(
+    id ? `/api/v1/menu/catalog-sizes/${id}` : '/api/v1/menu/catalog-sizes',
+    restaurantId,
+    { method: id ? 'PUT' : 'POST', body: JSON.stringify({ name }) },
+  );
+  return data.size;
+}
+
 export interface OptionSetOption {
+  size_id?: number | null;
   customer_note?: CustomerNoteConfig | null;
   id: number;
   option_set_id: number;
@@ -4391,6 +4768,7 @@ export interface OptionSet {
 }
 
 export interface OptionInSetInput {
+  size_id?: number;
   customer_note?: CustomerNoteConfig | null;
   name: string;
   price: number;
@@ -4685,7 +5063,7 @@ export async function importMenuAI(restaurantId: number, file: File): Promise<Ri
   const formData = new FormData();
   formData.append('file', file);
   const params = new URLSearchParams({ restaurant_id: String(restaurantId) });
-  const res = await fetch(`${API_URL}/api/v1/menu/import?${params}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/menu/import?${params}`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -4828,8 +5206,9 @@ export interface ListOrdersParams {
   type?: string;
   from?: string;
   to?: string;
-  /** Which date the from/to window filters on: 'created' (default) or 'serie'. */
+  /** Date used for the from/to window. Defaults to order creation. */
   date_field?: DateBasis;
+  series_key?: string;
   limit?: number;
   offset?: number;
   sort_by?: string;
@@ -4851,7 +5230,8 @@ export async function listOrders(restaurantId: number, params?: ListOrdersParams
   if (params?.type) qs.set('type', params.type);
   if (params?.from) qs.set('from', params.from);
   if (params?.to) qs.set('to', params.to);
-  if (params?.date_field === 'serie') qs.set('date_field', 'serie');
+  if (params?.series_key) qs.set('series_key', params.series_key);
+  if (params?.date_field && params.date_field !== 'created') qs.set('date_field', params.date_field);
   if (params?.limit != null) qs.set('limit', String(params.limit));
   if (params?.offset != null) qs.set('offset', String(params.offset));
   if (params?.sort_by) qs.set('sort_by', params.sort_by);
@@ -4876,7 +5256,7 @@ export interface AcceptOrderResult {
 }
 
 export async function acceptOrder(restaurantId: number, orderId: number): Promise<AcceptOrderResult> {
-  return apiFetch<AcceptOrderResult>(`/api/v1/orders/${orderId}/accept?restaurant_id=${restaurantId}`, restaurantId, { method: 'POST' });
+  return updateOrderRequest<AcceptOrderResult>(`/api/v1/orders/${orderId}/accept?restaurant_id=${restaurantId}`, restaurantId, { method: 'POST' });
 }
 
 export async function rejectOrder(
@@ -4885,7 +5265,7 @@ export async function rejectOrder(
   reasonCode: string,
   note = '',
 ): Promise<void> {
-  await apiFetch<void>(`/api/v1/orders/${orderId}/reject?restaurant_id=${restaurantId}`, restaurantId, {
+  await updateOrderRequest<void>(`/api/v1/orders/${orderId}/reject?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'POST',
     body: JSON.stringify({ reason_code: reasonCode, note }),
   });
@@ -4897,11 +5277,15 @@ export async function reactivateOrder(
   restaurantId: number,
   orderId: number,
 ): Promise<{ order: Order; payment_url?: string; payment_link_error?: string }> {
-  return apiFetch<{ order: Order; payment_url?: string; payment_link_error?: string }>(
+  const { data, requestId } = await commerceRequest<{ order: Order; payment_url?: string; payment_link_error?: string }>(
     `/api/v1/orders/${orderId}/reactivate?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
+    { event: 'order.update_failed' },
   );
+  reportCommerceEvent('order.updated', { requestId });
+  reportCommercePaymentLink(data?.payment_url, { requestId, provider: 'sumit' }, Boolean(data?.payment_link_error));
+  return data;
 }
 
 // Permanently deletes an order (hard delete, not archive). Restricted to
@@ -4911,7 +5295,7 @@ export async function deleteOrder(restaurantId: number, orderId: number): Promis
 }
 
 export async function updateOrderStatus(restaurantId: number, orderId: number, status: OrderStatus): Promise<Order> {
-  const data = await apiFetch<{ order: Order }>(`/api/v1/orders/${orderId}/status?restaurant_id=${restaurantId}`, restaurantId, {
+  const data = await updateOrderRequest<{ order: Order }>(`/api/v1/orders/${orderId}/status?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'PUT',
     body: JSON.stringify({ status }),
   });
@@ -4929,7 +5313,7 @@ export async function overrideOrderStatus(
   status: OrderStatus,
   note = '',
 ): Promise<Order> {
-  const data = await apiFetch<{ order: Order }>(`/api/v1/orders/${orderId}/status/override?restaurant_id=${restaurantId}`, restaurantId, {
+  const data = await updateOrderRequest<{ order: Order }>(`/api/v1/orders/${orderId}/status/override?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'PUT',
     body: JSON.stringify({ status, note }),
   });
@@ -5058,6 +5442,10 @@ export async function correctOrderPaymentMethod(
 
 /** Fields staff can correct on an order's customer, from the order screen. */
 export interface OrderCustomerDetailsInput {
+  retry_delivery_position?: boolean;
+  expected_updated_at?: string;
+  update_customer_profile?: boolean;
+  reuse_delivery_entrance?: boolean;
   name: string;
   /** Delivery fields are only applied for delivery orders (ignored otherwise). */
   delivery_address?: string;
@@ -5066,6 +5454,8 @@ export interface OrderCustomerDetailsInput {
   delivery_apt?: string;
   delivery_entry_code?: string;
   delivery_notes?: string;
+  /** True when staff explicitly supplies the destination pin for this address. */
+  delivery_pin_confirmed?: boolean;
   /** Verified map coordinates; both values must be supplied together. */
   delivery_latitude?: number;
   delivery_longitude?: number;
@@ -5189,6 +5579,7 @@ export interface CreateOrderModifierInput {
 /** One line on a manually-built order. Price is recomputed server-side from the
  *  menu item, selected variant, and modifiers — the client value is ignored. */
 export interface CreateOrderItemInput {
+  source_menu_id?: number;
   option_selections?: OptionSelection[];
   dining_option?: string;
   seat_number?: number | null;
@@ -5223,6 +5614,8 @@ export interface CreateOrderComboInput {
 }
 
 export interface CreateOrderInput {
+  delivery_address_token?: string;
+  address_choice_observation?: import('./address-field-observation').AddressChoiceOutcome;
   order_type: 'pickup' | 'delivery';
   customer_name: string;
   customer_phone: string;
@@ -5234,6 +5627,9 @@ export interface CreateOrderInput {
   /** When true the server holds the order pending payment and returns a
    *  payment_url to forward to the customer. */
   payment_required?: boolean;
+  /** Staff-prepared Sumit checkout; the server enforces provider and payment authority. */
+  internal_checkout?: 'link' | 'card';
+  event_config?: OrderEventConfig;
   // Delivery-only address fields.
   delivery_address?: string;
   delivery_city?: string;
@@ -5245,15 +5641,21 @@ export interface CreateOrderInput {
    *  staff endpoint has no delivery-zone resolution, so this is the only way a
    *  manual delivery order gets a non-zero fee. Ignored server-side for pickup. */
   delivery_fee?: number;
+  /** Preserve this explicit staff fee through private-link address validation. */
+  delivery_fee_fixed?: boolean;
   /** When true the order is created as scheduled (status "scheduled") for
    *  `scheduled_for`. The server persists these for any order. */
   is_scheduled?: boolean;
-  scheduled_for?: string;                 // "YYYY-MM-DD"
+  scheduled_for?: string;
+  fulfillment_series_key?: string;                 // "YYYY-MM-DD"
   scheduled_pickup_window_start?: string; // "HH:MM"
   scheduled_pickup_window_end?: string;   // "HH:MM"
   /** When true the order is pinned onto the production sheet regardless of
    *  scheduling/payment — the "Ajouter au plan de production" checkbox. */
   force_production?: boolean;
+  /** Explicit staff inclusion choice; false suppresses automatic admission.
+   *  Omitted by legacy clients to retain their existing production rules. */
+  production_plan?: boolean;
   items: CreateOrderItemInput[];
   combos?: CreateOrderComboInput[];
   discount_code?: string;
@@ -5265,12 +5667,22 @@ export interface CreateOrderInput {
 export async function createOrder(
   restaurantId: number,
   input: CreateOrderInput,
-): Promise<{ order: Order; payment_url?: string }> {
-  return apiFetch<{ order: Order; payment_url?: string }>(
+): Promise<{ order: Order; payment_url?: string; checkout_url?: string }> {
+  const { data, requestId } = await commerceRequest<{ order: Order; payment_url?: string; checkout_url?: string }>(
     `/api/v1/orders?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST', body: JSON.stringify(input) },
+    { event: 'order.create_failed' },
   );
+  if (data?.order?.id != null) {
+    reportCommerceEvent('order.created', { requestId });
+    const provider = input.internal_checkout ? 'sumit' : commerceProvider(data.order.payment_method);
+    reportCommercePaymentLink(data.checkout_url ?? data.payment_url, { requestId, provider },
+      Boolean(input.internal_checkout || input.payment_required));
+  } else {
+    reportCommerceEvent('order.create_failed', { requestId });
+  }
+  return data;
 }
 
 /** Adds a single line to an existing order. The server recomputes the line
@@ -5281,7 +5693,7 @@ export async function addOrderItem(
   orderId: number,
   input: CreateOrderItemInput,
 ): Promise<{ item: OrderItem }> {
-  return apiFetch<{ item: OrderItem }>(
+  return updateOrderRequest<{ item: OrderItem }>(
     `/api/v1/orders/${orderId}/items?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST', body: JSON.stringify(input) },
@@ -5297,7 +5709,7 @@ export async function updateOrderItem(
   itemId: number,
   input: CreateOrderItemInput,
 ): Promise<{ item: OrderItem }> {
-  return apiFetch<{ item: OrderItem }>(
+  return updateOrderRequest<{ item: OrderItem }>(
     `/api/v1/orders/items/${itemId}?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'PUT', body: JSON.stringify(input) },
@@ -5310,7 +5722,7 @@ export async function removeOrderItem(
   restaurantId: number,
   itemId: number,
 ): Promise<void> {
-  return apiFetch<void>(
+  return updateOrderRequest<void>(
     `/api/v1/orders/items/${itemId}?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'DELETE' },
@@ -5326,7 +5738,8 @@ export async function removeOrderItem(
 export interface ReplaceComboInput {
   seat_number?: number | null;
   seat_numbers?: number[];
-  combo_item_id: number;
+  source_menu_id?: number;
+    combo_item_id: number;
   selections: CreateOrderComboSelectionInput[];
   serie_date?: string; // "YYYY-MM-DD"
 }
@@ -5353,6 +5766,7 @@ export async function replaceOrderCombo(
 export interface FulfillmentUpdateInput {
   order_type: 'pickup' | 'delivery';
   is_scheduled: boolean;
+  fulfillment_series_key?: string;
   scheduled_for?: string;                 // "YYYY-MM-DD"
   scheduled_pickup_window_start?: string; // "HH:MM"
   scheduled_pickup_window_end?: string;   // "HH:MM"
@@ -5412,23 +5826,31 @@ export async function setOrderDiscount(
 export async function initOrderPaymentLink(
   restaurantId: number,
   orderId: number,
+  provider?: CommerceProvider,
 ): Promise<{ payment_url?: string }> {
-  return apiFetch<{ payment_url?: string }>(
+  const { data, requestId } = await commerceRequest<{ payment_url?: string }>(
     `/api/v1/public/orders/${orderId}/payment/init?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
+    { event: 'payment_link.create_failed', provider },
   );
+  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, true);
+  return data;
 }
 
 export async function collectOrderBalance(
   restaurantId: number,
   orderId: number,
+  provider?: CommerceProvider,
 ): Promise<{ balance_due: number; payment_url?: string }> {
-  return apiFetch<{ balance_due: number; payment_url?: string }>(
+  const { data, requestId } = await commerceRequest<{ balance_due: number; payment_url?: string }>(
     `/api/v1/orders/${orderId}/payment/collect-balance?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
+    { event: 'payment_link.create_failed', provider },
   );
+  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, data?.balance_due > 0);
+  return data;
 }
 
 export async function getOrderInvoice(
@@ -5461,7 +5883,7 @@ export async function fetchOrderInvoicePdf(
 ): Promise<Blob> {
   const token = getToken();
   const qs = documentNumber != null ? `?document_number=${documentNumber}` : '';
-  const res = await fetch(`${API_URL}/api/v1/orders/${orderId}/invoice/pdf${qs}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/orders/${orderId}/invoice/pdf${qs}`, {
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       'X-Restaurant-ID': String(restaurantId),
@@ -5482,7 +5904,8 @@ export interface KitchenPlanModifierBreakdown {
 }
 
 export interface KitchenPlanItem {
-  menu_item_id: number;
+  source_menu_id?: number;
+    menu_item_id: number;
   name: string;
   variant?: string;
   variant_portion?: string;
@@ -5605,6 +6028,7 @@ export interface ProductionCellProvenance {
   standalone_portions?: ProductionSheetPortion[]; // weighed items: breakdown of standalone count
 }
 export interface ProductionSheetOrder {
+  is_event?: boolean;
   order_id: number;
   customer_name: string;
   order_type: 'dine_in' | 'pickup' | 'delivery';
@@ -5637,7 +6061,10 @@ export interface ProductionPortioning {
   max_box?: number;
 }
 export interface ProductionSheetResponse {
+  sections?: { menu_id: number; name: string; is_catering: boolean; sheet: ProductionSheetResponse }[];
   date: string;
+  /** Stock pool for sales on this handover date. Empty for persistent stock. */
+  stock_series_key?: string;
   categories: ProductionSheetCategory[];
   items: ProductionSheetItem[];
   orders: ProductionSheetOrder[];
@@ -5654,14 +6081,18 @@ export interface ProductionDay {
 export async function fetchProductionSheet(
   restaurantId: number,
   date: string,
+  seriesKey?: string,
 ): Promise<ProductionSheetResponse> {
   const qs = new URLSearchParams({ restaurant_id: String(restaurantId), date });
+  if (seriesKey) qs.set('series_key', seriesKey);
   const data = await apiFetch<ProductionSheetResponse>(
     `/api/v1/orders/production-sheet?${qs.toString()}`,
     restaurantId,
   );
   return {
     date: data.date,
+    stock_series_key: data.stock_series_key,
+    sections: data.sections ?? [],
     categories: data.categories ?? [],
     items: data.items ?? [],
     orders: data.orders ?? [],
@@ -5757,23 +6188,36 @@ export async function fetchProductionDays(restaurantId: number): Promise<Product
   return data.days ?? [];
 }
 
-// A série = a distinct scheduled_for fulfillment date with its order count,
-// most recent first. Powers the série picker (Date de série mode).
-export interface OrderSerie {
-  date: string; // YYYY-MM-DD
-  order_count: number;
-  revenue: number; // paid revenue only, matches the dashboard KPIs
-  /** Default service date of the current weekly batch, in restaurant time. */
-  is_current?: boolean;
+export interface FulfillmentSeries {
+  key: string;
+  timezone: string;
+  days: BatchFulfillmentDayInfo[];
+  committed_days?: string[];
+  open_at?: string;
+  cutoff_at?: string;
+  revision: number;
+  is_current: boolean;
 }
 
-export async function fetchOrderSeries(restaurantId: number): Promise<OrderSerie[]> {
-  const qs = new URLSearchParams({ restaurant_id: String(restaurantId) });
-  const data = await apiFetch<{ series: OrderSerie[] }>(
-    `/api/v1/orders/series?${qs.toString()}`,
-    restaurantId,
+/** Loads whole lots scoped to the active restaurant. */
+export async function fetchOrderSeries(restaurantId: number): Promise<FulfillmentSeries[]> {
+  const data = await apiFetch<{ series: FulfillmentSeries[] }>(
+    '/api/v1/orders/fulfillment-series', restaurantId, { cache: 'no-store' },
   );
   return data.series ?? [];
+}
+
+/** Counts existing orders promised for a lot's service day. */
+export function getSeriesCommitments(restaurantId: number, key: string, date: string): Promise<{ order_count: number }> {
+  const query = new URLSearchParams({ date });
+  return apiFetch('/api/v1/orders/fulfillment-series/' + encodeURIComponent(key) + '/commitments?' + query, restaurantId, { cache: 'no-store' });
+}
+
+/** Moves future service for a lot after reviewing existing commitments. */
+export function moveSeriesDay(restaurantId: number, key: string, input: { from: string; to: string; revision: number; order_count: number }): Promise<{ ok: boolean }> {
+  return apiFetch('/api/v1/orders/fulfillment-series/' + encodeURIComponent(key) + '/day', restaurantId, {
+    method: 'PUT', body: JSON.stringify(input),
+  });
 }
 
 export interface KitchenPlanVariantCount {
@@ -5894,7 +6338,7 @@ export async function getPeriodSummary(
   basis?: DateBasis,
   /** Explicit previous window for the delta (série mode: the previous série(s)).
    *  When omitted the server uses the equal-length window immediately before. */
-  prev?: { from: string; to: string }
+  prev?: AnalyticsWindow
 ): Promise<PeriodComparison> {
   const params = new URLSearchParams({
     restaurant_id: String(restaurantId),
@@ -5904,6 +6348,7 @@ export async function getPeriodSummary(
   if (prev) {
     params.set('prev_from', prev.from);
     params.set('prev_to', prev.to);
+    if (prev.seriesKey) params.set('prev_series_key', prev.seriesKey);
   }
   return apiFetch<PeriodComparison>(
     `/api/v1/analytics/period?${params}`, restaurantId
@@ -5917,7 +6362,7 @@ export async function getDailySeries(
   basis?: DateBasis,
   /** In série mode, the fulfillment window used to select orders. The API
    *  still groups the matching orders by their created-at day for the chart. */
-  serieScope?: { from: string; to: string }
+  serieScope?: AnalyticsWindow
 ): Promise<DaySummary[]> {
   const params = new URLSearchParams({
     restaurant_id: String(restaurantId),
@@ -5928,6 +6373,7 @@ export async function getDailySeries(
   if (basis === 'serie' && serieScope) {
     params.set('from', serieScope.from);
     params.set('to', serieScope.to);
+    if (serieScope.seriesKey) params.set('series_key', serieScope.seriesKey);
   }
   const data = await apiFetch<{ days: DaySummary[] }>(
     `/api/v1/analytics/daily?${params}`, restaurantId
@@ -6241,7 +6687,7 @@ export async function uploadRestaurantLogo(restaurantId: number, file: File): Pr
   const token = getToken();
   const formData = new FormData();
   formData.append('image', file);
-  const res = await fetch(`${API_URL}/api/v1/restaurants/${restaurantId}/logo`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/restaurants/${restaurantId}/logo`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -6261,7 +6707,7 @@ export async function uploadRestaurantBackground(restaurantId: number, file: Fil
   const token = getToken();
   const formData = new FormData();
   formData.append('image', file);
-  const res = await fetch(`${API_URL}/api/v1/restaurants/${restaurantId}/background`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/restaurants/${restaurantId}/background`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -6281,7 +6727,7 @@ export async function uploadQrHeroImage(restaurantId: number, file: File): Promi
   const token = getToken();
   const formData = new FormData();
   formData.append('image', file);
-  const res = await fetch(`${API_URL}/api/v1/restaurants/${restaurantId}/qr-hero`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/restaurants/${restaurantId}/qr-hero`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -6301,7 +6747,7 @@ export async function uploadSectionImage(restaurantId: number, file: File): Prom
   const token = getToken();
   const formData = new FormData();
   formData.append('image', file);
-  const res = await fetch(`${API_URL}/api/v1/restaurants/${restaurantId}/sections/upload-image`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/restaurants/${restaurantId}/sections/upload-image`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -6322,7 +6768,7 @@ export async function uploadSectionVideo(restaurantId: number, file: File): Prom
   const token = getToken();
   const formData = new FormData();
   formData.append('video', file);
-  const res = await fetch(`${API_URL}/api/v1/restaurants/${restaurantId}/sections/upload-video`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/restaurants/${restaurantId}/sections/upload-video`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -6348,7 +6794,7 @@ export async function uploadWebsiteFont(
   const token = getToken();
   const formData = new FormData();
   formData.append('font', file);
-  const res = await fetch(`${API_URL}/api/v1/restaurants/${restaurantId}/website-fonts`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/restaurants/${restaurantId}/website-fonts`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -6371,7 +6817,7 @@ export async function deleteWebsiteFonts(restaurantId: number, keys: string[]): 
   const clean = keys.filter(Boolean);
   if (clean.length === 0) return;
   const token = getToken();
-  const res = await fetch(`${API_URL}/api/v1/restaurants/${restaurantId}/website-fonts`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/restaurants/${restaurantId}/website-fonts`, {
     method: 'DELETE',
     headers: {
       'Content-Type': 'application/json',
@@ -6457,7 +6903,7 @@ export async function reorderWebsiteSections(
 }
 
 export async function listSiteStyles(): Promise<SiteStylePreset[]> {
-  const res = await fetch(`${API_URL}/api/v1/public/site-styles`);
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/public/site-styles`);
   if (!res.ok) return [];
   const data = await res.json();
   return data.styles || [];
@@ -6510,6 +6956,7 @@ export type DraftStatePayload = {
 
 export type DraftResponse = {
   state: DraftStatePayload;
+  revision?: string;
   draft_dirty: boolean;
   draft_saved_at?: string | null;
   published_at?: string | null;
@@ -6517,16 +6964,16 @@ export type DraftResponse = {
 
 export async function getWebsiteDraft(restaurantId: number): Promise<DraftResponse> {
   return apiFetch<DraftResponse>(
-    `/api/v1/restaurants/${restaurantId}/website-draft`, restaurantId
+    `/api/v1/restaurants/${restaurantId}/website-draft`, restaurantId, { cache: "no-store" }
   );
 }
 
 export async function saveWebsiteDraft(
-  restaurantId: number, payload: DraftStatePayload
+  restaurantId: number, payload: DraftStatePayload, revision: string
 ): Promise<DraftResponse> {
   return apiFetch<DraftResponse>(
     `/api/v1/restaurants/${restaurantId}/website-draft`, restaurantId,
-    { method: 'PUT', body: JSON.stringify(payload) }
+    { method: 'PUT', body: JSON.stringify(payload), headers: { 'X-Website-Draft-Revision': revision } }
   );
 }
 
@@ -6556,17 +7003,17 @@ export async function setWebsitePageSettings(
   );
 }
 
-export async function publishWebsiteDraft(restaurantId: number): Promise<DraftResponse> {
+export async function publishWebsiteDraft(restaurantId: number, revision: string): Promise<DraftResponse> {
   return apiFetch<DraftResponse>(
     `/api/v1/restaurants/${restaurantId}/website-publish`, restaurantId,
-    { method: 'POST' }
+    { method: 'POST', headers: { 'X-Website-Draft-Revision': revision } }
   );
 }
 
-export async function discardWebsiteDraft(restaurantId: number): Promise<DraftResponse> {
+export async function discardWebsiteDraft(restaurantId: number, revision: string): Promise<DraftResponse> {
   return apiFetch<DraftResponse>(
     `/api/v1/restaurants/${restaurantId}/website-discard`, restaurantId,
-    { method: 'POST' }
+    { method: 'POST', headers: { 'X-Website-Draft-Revision': revision } }
   );
 }
 
@@ -6644,7 +7091,7 @@ export async function uploadStockItemImage(restaurantId: number, itemId: number,
   const form = new FormData();
   form.append('image', file);
   const token = getToken();
-  const res = await fetch(`${API_URL}/api/v1/stock/items/${itemId}/image?restaurant_id=${restaurantId}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/stock/items/${itemId}/image?restaurant_id=${restaurantId}`, {
     method: 'POST',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
@@ -6758,7 +7205,7 @@ export async function importDelivery(restaurantId: number, file: File, lang?: st
   if (method) params.set('method', method);
   if (supplier) params.set('supplier', supplier);
   if (supplierId) params.set('supplier_id', String(supplierId));
-  const res = await fetch(`${API_URL}/api/v1/stock/import/delivery?${params}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/stock/import/delivery?${params}`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -6813,7 +7260,7 @@ export async function importDeliveryStream(
   if (opts.lang) params.set('lang', opts.lang);
   if (opts.supplierId) params.set('supplier_id', String(opts.supplierId));
 
-  const res = await fetch(`${API_URL}/api/v1/stock/import/delivery/stream?${params}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/stock/import/delivery/stream?${params}`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -6956,7 +7403,7 @@ export async function importDeliveryVoice(
   const params = new URLSearchParams({ restaurant_id: String(restaurantId) });
   if (lang) params.set('lang', lang);
   if (supplierId) params.set('supplier_id', String(supplierId));
-  const res = await fetch(`${API_URL}/api/v1/stock/import/delivery/voice?${params}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/stock/import/delivery/voice?${params}`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -7023,7 +7470,7 @@ export async function createImportDraft(
   const formData = new FormData();
   formData.append('input', JSON.stringify(input));
   if (file) formData.append('file', file);
-  const res = await fetch(`${API_URL}/api/v1/stock/import/drafts?restaurant_id=${restaurantId}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/stock/import/drafts?restaurant_id=${restaurantId}`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -7117,7 +7564,7 @@ export async function importRecipesFromFile(restaurantId: number, file: File, la
   formData.append('file', file);
   const params = new URLSearchParams({ restaurant_id: String(restaurantId) });
   if (lang) params.set('lang', lang);
-  const res = await fetch(`${API_URL}/api/v1/stock/import/recipes?${params}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/stock/import/recipes?${params}`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -7199,9 +7646,9 @@ export async function listPrepItems(
   return data.items ?? [];
 }
 
+/** Fetch the preparation details for the given restaurant. */
 export async function getPrepItem(restaurantId: number, id: number): Promise<PrepItem> {
-  const data = await apiFetch<{ item: PrepItem }>(`/api/v1/prep/items/${id}?restaurant_id=${restaurantId}`, restaurantId);
-  return data.item;
+  return apiFetch<PrepItem>(`/api/v1/prep/items/${id}?restaurant_id=${restaurantId}`, restaurantId);
 }
 
 export async function createPrepItem(restaurantId: number, input: PrepItemInput): Promise<PrepItem> {
@@ -7648,7 +8095,7 @@ export async function streamAiChat(
   onDelta: (delta: string) => void,
 ): Promise<void> {
   const token = getToken();
-  const res = await fetch(`${API_URL}/api/v1/ai/chat/stream?restaurant_id=${restaurantId}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/ai/chat/stream?restaurant_id=${restaurantId}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -8490,7 +8937,7 @@ export async function uploadRecipeStepImage(restaurantId: number, menuItemId: nu
   const token = getToken();
   const formData = new FormData();
   formData.append('image', file);
-  const res = await fetch(`${API_URL}/api/v1/recipes/items/${menuItemId}/steps/${stepId}/image`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/recipes/items/${menuItemId}/steps/${stepId}/image`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -8551,7 +8998,7 @@ export async function uploadPrepStepImage(restaurantId: number, prepItemId: numb
   const token = getToken();
   const formData = new FormData();
   formData.append('image', file);
-  const res = await fetch(`${API_URL}/api/v1/prep/items/${prepItemId}/steps/${stepId}/image`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/prep/items/${prepItemId}/steps/${stepId}/image`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -8826,7 +9273,7 @@ async function avivSalesImportRequest<T>(
   formData: FormData,
 ): Promise<T> {
   const token = getToken();
-  const res = await fetch(`${API_URL}/api/v1/stock/daily-reports/${reportId}/sales/import/aviv${suffix}`, {
+  const res = await portalRequest(API_URL, `${API_URL}/api/v1/stock/daily-reports/${reportId}/sales/import/aviv${suffix}`, {
     method: 'POST',
     headers: {
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -8986,7 +9433,7 @@ export async function searchGlobal(
     'X-Restaurant-ID': String(restaurantId),
   };
   const url = `${API_URL}/api/v1/restaurants/${restaurantId}/search?q=${encodeURIComponent(q)}&limit=5`;
-  const res = await fetch(url, { headers, signal });
+  const res = await portalRequest(API_URL, url, { headers, signal });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || body.message || `Search failed (${res.status})`);
@@ -9519,7 +9966,7 @@ export function deleteWhatsAppMedia(rid: number,id: string): Promise<{deleted: b
 }
 async function privateMetaFileRequest(rid: number,path: string,options?: RequestInit,retried=false): Promise<Response> {
  const token=getToken();
- const response=await fetch(`${API_URL}/api/v1/restaurants/${rid}/whatsapp/meta/${path}`,{...options,cache:'no-store',headers:{...(token?{Authorization:`Bearer ${token}`} : {}),'X-Restaurant-ID':String(rid)}});
+ const response=await portalRequest(API_URL, `${API_URL}/api/v1/restaurants/${rid}/whatsapp/meta/${path}`,{...options,cache:'no-store',headers:{...(token?{Authorization:`Bearer ${token}`} : {}),'X-Restaurant-ID':String(rid)}});
  if(response.status===401 && typeof window!=='undefined') {
   if(!retried && await refreshToken())return privateMetaFileRequest(rid,path,options,true);
   logout();window.location.href='/login';return new Promise<never>(()=>{});
@@ -9756,7 +10203,7 @@ export async function editMenuItemImage(
   if (input.prompt_id != null) form.append('prompt_id', String(input.prompt_id));
   if (input.prompt_override) form.append('prompt_override', input.prompt_override);
   const token = getToken();
-  const res = await fetch(
+  const res = await portalRequest(API_URL,
     `${API_URL}/api/v1/menu/items/${itemId}/ai-image/edit?restaurant_id=${restaurantId}`,
     {
       method: 'POST',
@@ -9785,16 +10232,29 @@ export async function confirmMenuItemImage(
 
 // --- Delivery Zones ---
 
-export type DeliveryZoneType = 'polygon' | 'radius' | 'cities' | 'departments';
+export type DeliveryZoneType = 'polygon' | 'radius' | 'cities' | 'departments' | 'postal_codes';
 
+export interface DeliveryZoneSameDay {
+  days: number[];
+  transit_minutes: number;
+  time_mode: 'inherit' | 'restaurant';
+}
+
+export interface OrderingDeadline { days: number[]; days_before: number; time: string }
 export interface DeliverySchedule {
+  order_deadlines?: OrderingDeadline[];
+  same_day?: DeliveryZoneSameDay;
   mode: 'customer' | 'automatic' | 'restaurant';
-  windows: { days: number[]; start: string; end: string }[];
+  days?: number[];
+  /** Legacy policies retain their weekdays; restaurant settings supply slot hours. */
+  windows?: { days: number[]; start: string; end: string }[];
   offer_pickup: boolean;
 }
 
 export interface DeliveryZone {
+  updated_at?: string;
   departments?: string[];
+  postal_codes?: string[];
   schedule?: DeliverySchedule | null;
   id: number;
   restaurant_id: number;
@@ -9810,15 +10270,15 @@ export interface DeliveryZone {
   delivery_fee?: number | null;
   /** Minimum cart subtotal to deliver here. null/undefined = use the global minimum_order_delivery. */
   min_order?: number | null;
-  /** True for a zone that exists only to serve a delivery tour. Such a zone is
-   *  invisible to the classic delivery path, so the city stays undeliverable
-   *  outside a tour. */
+  /** Historical sales-zone marker returned by older API versions. */
   tour_only?: boolean;
   created_at: string;
 }
 
 export interface DeliveryZoneInput {
+  expected_updated_at?: string;
   departments?: string[];
+  postal_codes?: string[];
   schedule?: DeliverySchedule | null;
   name: string;
   type: DeliveryZoneType;
@@ -9830,18 +10290,20 @@ export interface DeliveryZoneInput {
   cities?: string[];
   delivery_fee?: number | null;
   min_order?: number | null;
-  /** Omit to leave the flag untouched on update (the server reads it as a
-   *  pointer). Send true when creating the zone that backs a delivery tour. */
-  tour_only?: boolean;
 }
 
 /** Load the restaurant delivery-zone inventory without masking invalid responses. */
 export async function getDeliveryZones(restaurantId: number): Promise<DeliveryZone[]> {
-  const data = await apiFetch<{ zones: DeliveryZone[] }>(
+  return (await getDeliveryZoneWorkspace(restaurantId)).zones;
+}
+
+/** Reads zone capabilities from the same scoped response as the inventory. */
+export async function getDeliveryZoneWorkspace(restaurantId: number): Promise<{ zones: DeliveryZone[]; order_deadlines_supported?: boolean; zone_same_day_supported?: boolean; legacy_same_day_active?: boolean }> {
+  const data = await apiFetch<{ zones: DeliveryZone[] | null; order_deadlines_supported?: boolean; zone_same_day_supported?: boolean; legacy_same_day_active?: boolean }>(
     `/api/v1/delivery/zones?restaurant_id=${restaurantId}`, restaurantId
   );
   if (!data || !(Array.isArray(data.zones) || data.zones === null)) throw new Error('Invalid delivery zone response');
-  return data.zones ?? [];
+  return { ...data, zones: data.zones ?? [] };
 }
 
 export async function createDeliveryZone(restaurantId: number, input: DeliveryZoneInput): Promise<DeliveryZone> {
@@ -9858,101 +10320,9 @@ export async function updateDeliveryZone(restaurantId: number, id: number, input
   );
 }
 
-export async function deleteDeliveryZone(restaurantId: number, id: number): Promise<void> {
+export async function deleteDeliveryZone(restaurantId: number, id: number, expectedUpdatedAt?: string): Promise<void> {
   await apiFetch<void>(
-    `/api/v1/delivery/zones/${id}?restaurant_id=${restaurantId}`, restaurantId,
-    { method: 'DELETE' }
-  );
-}
-
-// --- Delivery Tours ---
-//
-// A tour is one delivery round to an extended zone on a given day, served with
-// its own carte. The zone (tour_only) and the menu (web_enabled = false) are
-// reusable; the tour is the throwaway instance. While its [opens_at, cutoff_at]
-// window is open and it is published, its carte shows up as an extra tab on the
-// customer site.
-//
-// The server enforces both invariants and answers 400 otherwise: the zone must
-// be tour_only AND active, the menu must NOT be web_enabled. Callers must only
-// ever offer the user zones and cartes that satisfy them.
-
-export interface DeliveryTour {
-  id: number;
-  restaurant_id: number;
-  name: string;
-  /** URL-safe slug, unique per restaurant, generated from the name at creation
-   *  and stable across renames. The tour's dedicated public link is
-   *  /r/<restaurant-slug>/tournee/<slug>. */
-  slug: string;
-  zone_id: number;
-  zone?: DeliveryZone;
-  menu_id: number;
-  menu?: { id: number; name: string };
-  /** RFC3339 timestamp at UTC midnight, NOT "YYYY-MM-DD". Read the calendar day
-   *  off the first 10 characters; `new Date(...)` shifts it a day in any
-   *  negative-offset timezone. */
-  delivery_date: string;
-  /** RFC3339. Ordering opens at this instant. */
-  opens_at: string;
-  /** RFC3339. Ordering closes at this instant. Always after opens_at. */
-  cutoff_at: string;
-  /** Announced delivery window, "HH:MM". null = no window announced. */
-  delivery_start?: string | null;
-  delivery_end?: string | null;
-  /** Overrides the zone's fee. null = fall back to the zone. */
-  delivery_fee?: number | null;
-  /** Overrides the zone's minimum. null = fall back to the zone, then the global. */
-  min_order?: number | null;
-  require_prepayment: boolean;
-  is_published: boolean;
-  created_at: string;
-}
-
-export interface DeliveryTourInput {
-  name: string;
-  zone_id: number;
-  menu_id: number;
-  /** "YYYY-MM-DD" — the server rejects anything else. */
-  delivery_date: string;
-  opens_at: string; // RFC3339
-  cutoff_at: string; // RFC3339, must be after opens_at
-  /** "HH:MM" — REQUIRED, and the server enforces it: a tour with no announced
-   *  window produces orders whose scheduled pickup window is NULL, which the
-   *  scheduled-order activator (`window_start <= now`) can never select. Those
-   *  orders would stay in "Programmées" forever and never reach the kitchen. */
-  delivery_start: string;
-  delivery_end: string; // "HH:MM", must be after delivery_start
-  delivery_fee?: number | null;
-  min_order?: number | null;
-  require_prepayment: boolean;
-  is_published: boolean;
-}
-
-export async function getDeliveryTours(restaurantId: number): Promise<DeliveryTour[]> {
-  const data = await apiFetch<{ tours: DeliveryTour[] }>(
-    `/api/v1/delivery/tours?restaurant_id=${restaurantId}`, restaurantId
-  );
-  return data.tours ?? [];
-}
-
-export async function createDeliveryTour(restaurantId: number, input: DeliveryTourInput): Promise<DeliveryTour> {
-  return apiFetch<DeliveryTour>(
-    `/api/v1/delivery/tours?restaurant_id=${restaurantId}`, restaurantId,
-    { method: 'POST', body: JSON.stringify(input) }
-  );
-}
-
-export async function updateDeliveryTour(restaurantId: number, id: number, input: DeliveryTourInput): Promise<DeliveryTour> {
-  return apiFetch<DeliveryTour>(
-    `/api/v1/delivery/tours/${id}?restaurant_id=${restaurantId}`, restaurantId,
-    { method: 'PUT', body: JSON.stringify(input) }
-  );
-}
-
-export async function deleteDeliveryTour(restaurantId: number, id: number): Promise<void> {
-  await apiFetch<void>(
-    `/api/v1/delivery/tours/${id}?restaurant_id=${restaurantId}`, restaurantId,
+    `/api/v1/delivery/zones/${id}?restaurant_id=${restaurantId}${expectedUpdatedAt ? `&expected_updated_at=${encodeURIComponent(expectedUpdatedAt)}` : ''}`, restaurantId,
     { method: 'DELETE' }
   );
 }
@@ -10037,11 +10407,11 @@ export async function geocodeAddress(
   restaurantId: number,
   address: string,
   city?: string,
-): Promise<{ found: boolean; lat?: number; lng?: number; unavailable?: boolean }> {
+): Promise<{ found: boolean; lat?: number; lng?: number; provider?: 'google'; unavailable?: boolean }> {
   const q = new URLSearchParams({ address, restaurant_id: String(restaurantId) });
   if (city) q.set('city', city);
   try {
-    const res = await fetch(`${API_URL}/api/v1/public/geocode?${q.toString()}`);
+    const res = await portalRequest(API_URL, `${API_URL}/api/v1/public/geocode?${q.toString()}`);
     if (!res.ok) return { found: false, unavailable: res.status >= 500 };
     return res.json();
   } catch {
@@ -10053,18 +10423,23 @@ export async function geocodeAddress(
  * Resolve a delivery address against the restaurant's delivery zones and return
  * the matched zone's fee. Wraps the public `GET /public/delivery/check`. Used to
  * prefill the delivery fee on the manual-order screen (staff can still edit it).
- * Returns `{ deliverable: false }` on any error so callers can degrade to a blank
- * fee field rather than block the order.
+ * A resolved suggestion can supply coordinates for geometry-based zones.
+ * Returns `{ deliverable: false }` when the check fails.
  */
 export async function checkDeliverable(
   restaurantId: number,
   address: string,
   city?: string,
+  position?: { lat: number; lng: number },
 ): Promise<{ deliverable: boolean; resolved?: boolean; delivery_fee?: number }> {
   const q = new URLSearchParams({ restaurant_id: String(restaurantId), address });
   if (city) q.set('city', city);
+  if (position) {
+    q.set('lat', String(position.lat));
+    q.set('lng', String(position.lng));
+  }
   try {
-    const res = await fetch(`${API_URL}/api/v1/public/delivery/check?${q.toString()}`);
+    const res = await portalRequest(API_URL, `${API_URL}/api/v1/public/delivery/check?${q.toString()}`);
     if (!res.ok) return { deliverable: false };
     return res.json();
   } catch {
@@ -10961,7 +11336,7 @@ export function getKitchenDataBackup(rid: number, id: string) { return apiFetch<
 export async function parseKitchenData(rid: number, files: File[], retried = false): Promise<{ rows: KitchenDataRow[]; skipped_files: number }> {
   const body = new FormData(); files.forEach(file => body.append('files', file));
   const token = getToken();
-  const res = await fetch(`${API_URL}${kitchenDataPath}/parse`, { method: 'POST', body, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'X-Restaurant-ID': String(rid) } });
+  const res = await portalRequest(API_URL, `${API_URL}${kitchenDataPath}/parse`, { method: 'POST', body, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'X-Restaurant-ID': String(rid) } });
   if (res.status === 401 && !retried && await refreshToken()) return parseKitchenData(rid, files, true);
   const result = await res.json();
   if (!res.ok) throw new ApiError(result.error || result.message || 'data_workspace_failed', res.status);
@@ -10973,16 +11348,29 @@ export function listWebsiteFormResponses(restaurantId: number, sectionId: number
   return apiFetch<Array<{ id: number; created_at: string; values: Record<string, string> }>>(`/api/v1/restaurants/${restaurantId}/website-forms/${sectionId}/submissions${before ? `?before=${before}` : ""}`, restaurantId);
 }
 
+/** An exception flips the default applied to future kitchen routing choices. */
+export interface KitchenSelection<T> {
+  include_future: boolean;
+  exceptions: T[];
+}
+
 /** Kitchen profile owned by a registered device, shared by Admin and POS. */
 export interface KitchenStationSettings {
+  register_filter?: KitchenSelection<string>;
+  dining_filter?: KitchenSelection<string>;
+  category_filter?: KitchenSelection<number>;
+  modifier_order?: number[];
+  appearance?: {compact: boolean; monochrome: boolean; colors?: Record<string,string>; modifier_color?: string};
+  layout?: 'auto'|'flex'|'tiles'|'one'|'two'|'three'; sound_on_arrival?: boolean; sound_volume?: number;
+  register_ids?: string[]; online_timing?: 'fired'|'placed'|'pickup'; pickup_lead_minutes?: number;
   role: 'prep'|'expo'; completion_scope: 'all'|'device'; columns: number;
   text_size: 'small'|'medium'|'large'; yellow_minutes: number; red_minutes: number;
-  show_held: boolean; separate_held_counts: boolean; sort_items: 'entry'|'seat'|'alpha';
+  show_held: boolean; separate_held_counts: boolean; sort_items: 'entry'|'seat'|'alpha'|'category'|'custom_category'; show_drafts?: boolean; stagger_prep?: boolean; category_order?: number[];
   order_types: string[]; category_ids: number[]; show_pos: boolean; show_online: boolean;
 }
 export interface KitchenStation { device_id: string; restaurant_id: number; name?: string; settings: KitchenStationSettings }
 export const defaultKitchenSettings: KitchenStationSettings = {
-  role:'expo',completion_scope:'all',columns:6,text_size:'medium',yellow_minutes:5,red_minutes:10,
+  role:'expo',layout:'tiles',completion_scope:'all',columns:5,text_size:'medium',yellow_minutes:10,red_minutes:15,
   show_held:false,separate_held_counts:false,sort_items:'entry',order_types:['dine_in','pickup','delivery'],category_ids:[],show_pos:true,show_online:true,
 };
 /** Lists only configured, non-forgotten kitchen devices in the active restaurant. */
@@ -10998,9 +11386,9 @@ export async function saveKitchenStation(rid:number,id:string,settings:KitchenSt
   return data.station;
 }
 
-/** Reports server-side Geoapify availability for the restaurant's delivery form. */
+/** Reports Google Places availability for the restaurant's delivery form. */
 export function getAddressAutocompleteConfig(restaurantId: number) {
-  return apiFetch<{ available: boolean; enabled: boolean; provider: 'geoapify' }>(
+  return apiFetch<{ available: boolean; enabled: boolean; provider: 'google' }>(
     `/api/v1/public/address-autocomplete/config?restaurant_id=${restaurantId}`,
     restaurantId,
   );
@@ -11026,6 +11414,36 @@ export async function previewOrderWhatsApp(restaurantId: number, orderId: number
   return apiFetch<OrderWhatsAppPreview>(`/api/v1/restaurants/${restaurantId}/whatsapp/orders/${orderId}/preview`, restaurantId, {
     method: 'POST', body: JSON.stringify({ kind }), signal,
   });
+}
+
+export type OrderWhatsAppPreviewResult =
+  | { order_id: number; preview: OrderWhatsAppPreview; error?: never }
+  | { order_id: number; error: 'whatsapp_recipient_invalid' | 'whatsapp_preview_unavailable'; preview?: never };
+
+export interface OrderWhatsAppBatchImage {
+  templateId: string;
+  file: Blob;
+}
+
+/** Prepares all selected orders and decodes the verified Meta header image once for the review. */
+export async function previewOrderWhatsAppBatch(restaurantId: number, orderIds: number[], kind: OrderWhatsAppPreview['kind'], signal?: AbortSignal) {
+  const { results, template_image: image } = await apiFetch<{
+    results: OrderWhatsAppPreviewResult[];
+    template_image?: { template_id: string; mime: string; data: string };
+  }>(`/api/v1/restaurants/${restaurantId}/whatsapp/orders/preview`, restaurantId, {
+    method: 'POST', body: JSON.stringify({ kind, order_ids: orderIds }), signal,
+  });
+  let templateImage: OrderWhatsAppBatchImage | undefined;
+  if (image) {
+    if (!['image/jpeg', 'image/png'].includes(image.mime) || !image.data || image.data.length > 4 * Math.ceil(5 * 1024 * 1024 / 3)) {
+      throw new Error('Invalid WhatsApp template image');
+    }
+    const binary = atob(image.data);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < bytes.length; index++) bytes[index] = binary.charCodeAt(index);
+    templateImage = { templateId: image.template_id, file: new Blob([bytes], { type: image.mime }) };
+  }
+  return { results, templateImage };
 }
 
 /** Confirms a reviewed dispatch; repeated requests with the same preview never resend it. */
@@ -11111,56 +11529,6 @@ export async function getCalendarConflicts(restaurantId: number, event: Restaura
   return apiFetch(`/api/v1/restaurants/${restaurantId}/calendar/conflicts`, restaurantId, { method: 'POST', body: JSON.stringify(event) });
 }
 
-export type DeliveryProviderPreference = 'auto' | 'google' | 'geoapify';
-export interface FoodyMapsOffer {
-  version: number;
-  status: 'planned';
-  currency: 'ILS';
-  monthly_price: number;
-  per_establishment: boolean;
-  excluding_tax: boolean;
-  optimization_credits: number;
-  single_stop_credits: number;
-  fleet_stop_credits: number;
-  map_tiles: number;
-  geocoding_requests: number;
-  route_requests: number;
-  automatic_billing: false;
-}
-export interface GeoapifyUsageStatus {
-  configured: boolean;
-  tracking_available: boolean;
-  daily_limit: number;
-  requests_per_second: number;
-  day: string;
-  month: string;
-  next_period_at: string;
-  tracked_since?: string;
-  credits_today: number;
-  credits_month: number;
-  counters: { sku: string; requests: number; credits: number }[];
-}
-export interface DeliveryProviderStatus {
-  preference: DeliveryProviderPreference;
-  active_provider: 'google' | 'geoapify';
-  reason: '' | 'manual' | 'quota' | 'unconfigured' | 'unavailable';
-  google: {
-    available: boolean;
-    month: string;
-    resets_at: string;
-    counters: { sku: string; used: number; limit: number; available: boolean }[];
-  };
-  geoapify?: GeoapifyUsageStatus;
-  foody_offer?: FoodyMapsOffer;
-}
-/** Read this restaurant's map usage and the shared platform's availability. */
-export function getDeliveryProviderStatus(restaurantId: number): Promise<DeliveryProviderStatus> {
-  return apiFetch(`/api/v1/delivery/providers?restaurant_id=${restaurantId}`, restaurantId);
-}
-/** Save the provider preference; every Google request still respects the hard cap. */
-export function updateDeliveryProviderPreference(restaurantId: number, preference: DeliveryProviderPreference): Promise<DeliveryProviderStatus> {
-  return apiFetch(`/api/v1/delivery/providers?restaurant_id=${restaurantId}`, restaurantId, { method: 'PUT', body: JSON.stringify({ preference }) });
-}
 /** Fetch mandatory Google attribution for the visible map bounds. */
 export function getDeliveryMapAttribution(restaurantId: number, bounds: { north: number; south: number; east: number; west: number; zoom: number }): Promise<{ copyright: string }> {
   const query = new URLSearchParams({ restaurant_id: String(restaurantId), ...Object.fromEntries(Object.entries(bounds).map(([key, value]) => [key, String(value)])) });
@@ -11228,7 +11596,331 @@ export const setSalesStockAvailability = (rid: number,date: string,itemId: numbe
 /** Saves remaining stock (empty mode selects recipe) and an optional profile atomically. */
 export const restockSalesStock = (rid: number,date: string,input: SaleStockLimit & { availability_rule_id?: number }) => apiFetch<{revision: number}>(`/api/v1/menu/items/${input.menu_item_id}/sales-stock/restock?serie_date=${encodeURIComponent(date)}`,rid,{method:'POST',body:JSON.stringify({...input,...(input.mode===''?{stock_source:'recipe'}:{})})});
 
-/** Monthly tenant allowances supplement independent provider-wide protection. */
-export interface ExternalApiCounter { id: string; provider: string; unit: string; default_limit: number; used: number; requests: number; limit: number; remaining: number; status: 'available' | 'warning' | 'exhausted' }
-export interface ExternalApiUsage { restaurant_id: number; revision: number; month: string; resets_at: string; tracked_since: string; counters: ExternalApiCounter[] }
-export const getExternalApiUsage = (rid: number) => apiFetch<ExternalApiUsage>(`/api/v1/restaurants/${rid}/api-usage`, rid);
+
+/** Personal actor snapshot for lifecycle requests; the token is memory-only. */
+export interface LifecycleActorContext { actor_id: number; restaurant_id: number; api_origin: string; token: string }
+/** Reject a mismatched stored profile instead of binding a new intent to another principal. */
+export function captureLifecycleActor(restaurantId: number, expectedUserId?: number): LifecycleActorContext {
+  const token = getToken(), user = getStoredUser(), claims = token ? parseJwtClaims(token) : null;
+  if (!token || !user || !claims || claims.sub !== 'user-auth' || !Number.isSafeInteger(claims.user_id) || (claims.user_id as number) <= 0 || claims.user_id !== user.id || expectedUserId !== undefined && expectedUserId !== user.id || !Number.isSafeInteger(restaurantId) || restaurantId <= 0) throw new Error('lifecycleContextChanged');
+  return { actor_id: user.id, restaurant_id: restaurantId, api_origin: API_URL, token };
+}
+/** Token rotation or actor replacement requires a fresh review, never an automatic replay. */
+export function lifecycleActorCurrent(context: LifecycleActorContext): boolean {
+  try { const current = captureLifecycleActor(context.restaurant_id, context.actor_id); return current.token === context.token && current.api_origin === context.api_origin; } catch { return false; }
+}
+/** Only explicit server refusal codes certify that this request did not commit. */
+export class LifecycleOperationApiError extends Error {
+  constructor(public status: number, public code: string) { super('lifecycleOperationFailed'); this.name = 'LifecycleOperationApiError'; }
+}
+async function lifecycleScopedFetch(context: LifecycleActorContext, path: string, input?: unknown, signal?: AbortSignal): Promise<unknown> {
+  if (!lifecycleActorCurrent(context)) throw new Error('lifecycleContextChanged');
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, 20_000);
+  signal?.addEventListener('abort', abort, { once: true });
+  if (signal?.aborted) controller.abort();
+  try {
+    const response = await portalRequest(API_URL, `${API_URL}/api/v1/orders/lifecycle-v2${path}`, {
+      method: input === undefined ? 'GET' : 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${context.token}`, 'X-Restaurant-ID': String(context.restaurant_id) },
+      ...(input === undefined ? {} : { body: JSON.stringify(input) }),
+    });
+    if (!lifecycleActorCurrent(context)) throw new Error('lifecycleContextChanged');
+    const body = await response.json().catch(() => null);
+    if (!lifecycleActorCurrent(context)) throw new Error('lifecycleContextChanged');
+    if (!response.ok) throw new LifecycleOperationApiError(response.status, body && typeof body.details?.code === 'string' ? body.details.code : 'lifecycle_operation_unconfirmed');
+    return body;
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }
+}
+/** Read the exact order/bill/session reviewed by the operator without changing it. */
+export function getLifecycleV2(context: LifecycleActorContext, scope: import('./orders/lifecycle-v2').LifecycleV2Scope, signal?: AbortSignal): Promise<unknown> {
+  return lifecycleScopedFetch(context, `?${new URLSearchParams({ scope: scope.kind, id: scope.id })}`, undefined, signal);
+}
+/** Dispatch once; callers persist the immutable command before invoking this function. */
+export function submitLifecycleV2(context: LifecycleActorContext, command: import('./orders/lifecycle-operations').LifecycleCommand): Promise<unknown> {
+  const input = command.action === 'close_check' ? { request_id: command.request_id, scope: command.scope, expected_revision: command.expected_revision } : command;
+  return lifecycleScopedFetch(context, command.action === 'close_check' ? '/close' : '/handoff', input);
+}
+/** Verify the same request after an uncertain response; this never replays it. */
+export function verifyLifecycleV2(context: LifecycleActorContext, command: import('./orders/lifecycle-operations').LifecycleCommand): Promise<unknown> {
+  return lifecycleScopedFetch(context, `/operations/${encodeURIComponent(command.request_id)}?${new URLSearchParams({ scope: command.scope.kind, id: command.scope.id })}`);
+}
+
+/** Reads the active restaurant's Sumit-only internal checkout capability. */
+export function getInternalCheckoutCapabilities(restaurantId: number): Promise<{ enabled: boolean; hold_enabled?: boolean }> {
+  return apiFetch(`/api/v1/public/internal-checkout-capabilities?restaurant_id=${restaurantId}`, restaurantId);
+}
+
+/** Opens or resumes the one hosted Sumit page bound to a prepared order. */
+export async function payInternalCheckout(restaurantId: number, orderId: number, receiptToken: string, expectedEventRevision?: number, holdConsent?: {authorize_hold:boolean;expected_hold_amount_minor:number}): Promise<{ payment_url: string; completed?: boolean }> {
+  const provider = 'sumit';
+  const { data, requestId } = await commerceRequest<{ payment_url: string; completed?: boolean }>(
+    `/api/v1/public/orders/${orderId}/internal-checkout?restaurant_id=${restaurantId}`, restaurantId, {
+    method: 'POST', headers: { 'X-Receipt-Token': receiptToken }, body: JSON.stringify({expected_event_revision:expectedEventRevision,...holdConsent}),
+  }, { event: 'payment_link.create_failed', provider });
+  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, data?.completed !== true);
+  return data;
+}
+
+/** Capture a cash guarantee only on explicit staff confirmation, or verify its state. */
+export function cashGuaranteeAction(restaurantId: number, orderId: number, action: 'capture' | 'refresh'): Promise<{ order: Order }> {
+  return apiFetch(`/api/v1/orders/${orderId}/cash-guarantee/${action}`, restaurantId, { method: 'POST', body: JSON.stringify(action === 'capture' ? { confirm: true } : {}) });
+}
+
+/** The server calendar used by the read-only ordering simulation. */
+export interface AvailabilitySimulationCalendar {
+  enabled: boolean;
+  prepared_stock_applied?: boolean;
+  evaluated_at?: string;
+  timezone?: string;
+  delivery_mode?: DeliverySchedule['mode'];
+  slots_by_date: Record<string, { start: string; end: string }[]>;
+  lead_time_minutes: number;
+  constrained_by?: { menu_item_id: number; name: string; lead_time_minutes: number };
+  delivery_day_policies?: Record<string, { mode: DeliverySchedule['mode']; estimated_windows?: { start: string; end: string }[]; unavailable_reason?: string }>;
+}
+
+/** Current server clock in the effective restaurant timezone for simulations. */
+export interface OrderingSimulationClock { ordered_at: string; timezone: string }
+/** Loads a fresh server reference without changing restaurant settings. */
+export async function getOrderingSimulationClock(restaurantId: number): Promise<OrderingSimulationClock> {
+  const clock = await apiFetch<OrderingSimulationClock>('/api/v1/delivery/ordering-simulation', restaurantId, { cache: 'no-store' });
+  if (!clock?.timezone || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:/.test(clock.ordered_at) || !Number.isFinite(Date.parse(clock.ordered_at))) throw new Error('Incomplete simulation clock');
+  new Intl.DateTimeFormat('en', { timeZone: clock.timezone });
+  return clock;
+}
+
+/** Computes saved calendars at a restaurant-local ordering minute without creating an order. */
+export async function simulateOrderingAvailability(restaurantId: number, input: { service: 'pickup' | 'delivery'; address: string; date: string; orderedAt: string; items: { id: number; quantity: number }[] }): Promise<{ calendar?: AvailabilitySimulationCalendar; deliverable: boolean; resolved: boolean; zone_id?: number; delivery_fee?: number; reason?: string }> {
+  const result = await apiFetch<{ schedule?: AvailabilitySimulationCalendar; deliverable: boolean; resolved: boolean; zone_id?: number; delivery_fee?: number; reason?: string }>('/api/v1/delivery/ordering-simulation', restaurantId, {
+    method: 'POST', body: JSON.stringify({ service: input.service, address: input.address.trim(), ordered_at: input.orderedAt, items: input.items }),
+  });
+  if (!result || typeof result.deliverable !== 'boolean' || typeof result.resolved !== 'boolean') throw new Error('Incomplete ordering simulation');
+  return { ...result, calendar: result.schedule };
+}
+
+/** Saves the internal carte classification independently from publication. */
+export function setMenuEventUsage(restaurantId: number, menuId: number, isCatering: boolean): Promise<{ is_catering: boolean }> {
+ return apiFetch(`/api/v1/menu/menus/${menuId}/event-usage?restaurant_id=${restaurantId}`,restaurantId,{method:'PUT',body:JSON.stringify({is_catering:isCatering})});
+}
+
+/** Reconciles an existing event transaction without creating a new payment. */
+export function reconcileEventPayment(restaurantId:number,orderId:number,transactionId:string):Promise<{payment_status:PaymentStatus}>{return apiFetch(`/api/v1/orders/${orderId}/event-payment/reconcile?restaurant_id=${restaurantId}`,restaurantId,{method:'POST',body:JSON.stringify({transaction_id:transactionId})});}
+
+/** Saves one restaurant-owned event editor delta atomically against its reviewed version. */
+export async function editEventOrder(restaurantId:number,orderId:number,input:{expected_updated_at:string;event_config?:OrderEventConfig;add:CreateOrderItemInput[];update:{id:number;input:CreateOrderItemInput}[];remove:number[];combos:{group:string;input:Parameters<typeof replaceOrderCombo>[3]}[];fulfillment?:Parameters<typeof updateOrderFulfillment>[2];discount?:{remove?:boolean;type?:'fixed'|'percent';value?:number;reason?:string}}):Promise<Order>{
+ const result=await apiFetch<{order:Order}>(`/api/v1/orders/${orderId}/event`,restaurantId,{method:'PUT',body:JSON.stringify(input)});return result.order;
+}
+
+/** Rechecks the event's existing bank authorization without reserving or debiting again. */
+export async function reconcileEventHold(restaurantId: number, orderId: number): Promise<{ hold: NonNullable<OrderEventConfig['hold']> }> {
+  const provider = 'sumit';
+  const { data } = await commerceRequest<{ hold: NonNullable<OrderEventConfig['hold']> }>(
+    `/api/v1/orders/${orderId}/event-hold/reconcile`, restaurantId, { method: 'POST', body: '{}' },
+    { event: 'payment.failed', provider },
+  );
+  return data;
+}
+
+/** Independent remaining shelf stock; null disables the opt-in pool. */
+export interface PreparedStock { available_until: string; quantity: number | null; revision: number }
+/** Read the selected restaurant's current shelf quantity before editing. */
+export async function getPreparedStock(rid: number, itemId: number): Promise<PreparedStock> {
+  return apiFetch<PreparedStock>(`/api/v1/menu/items/${itemId}/prepared-stock`, rid);
+}
+/** Save a reviewed remaining quantity, rejecting concurrent reservation changes. */
+export async function setPreparedStock(rid: number, itemId: number, quantity: number | null, revision: number, availableUntil: string): Promise<PreparedStock> {
+  return apiFetch<PreparedStock>(`/api/v1/menu/items/${itemId}/prepared-stock`, rid, { method: 'PUT', body: JSON.stringify({quantity, expected_revision: revision, available_until: availableUntil}) });
+}
+
+// ─── Private Foody software offer (sandbox) ──────────────────────────────────
+
+export type FoodyBillingCycle = 'monthly' | 'annual';
+export type FoodyBillingPrice = { net_minor: number; vat_minor: number; total_minor: number };
+export type FoodyBillingOffer = {
+  owner_selected?: boolean;
+  commercial_source?: { kind: string; valid_until?: string };
+  id: number; version: number; title: string; includes: string; terms: string; start_date: string;
+ scope?: {modules:FoodyModule[];capabilities:string[];seats:FoodySeatLimits};
+  previous_offer_id?: number; upgrade_minor?: number; upgrade_period_end?: string; upgrade_cycle?: FoodyBillingCycle;
+  monthly: FoodyBillingPrice; annual: FoodyBillingPrice;
+};
+export type FoodyModule = 'restaurant' | 'ordering' | 'kitchen';
+export type FoodySeatLimits = { pos_users_unlimited?: boolean; pos: number; chef: number; kds: number; employees?: number | null; pos_devices?: number | null };
+export type FoodyModuleAccess = {
+  plan_id?: string;
+  plan_name?: Record<'en' | 'fr' | 'he', string>;
+ enforced?: boolean;
+ capabilities?: string[];
+ feature_paths?: Record<string, string>;
+ feature_names?: Record<string, Record<'en' | 'fr' | 'he', string>>;
+ available_offers?: { id: string; name: Record<'en' | 'fr' | 'he', string>; capabilities: string[]; monthly_minor: number }[];
+  status: 'pending' | 'trial' | 'active' | 'expired';
+  modules: FoodyModule[];
+  seats: FoodySeatLimits;
+  trial_ends_at?: string;
+};
+export type FoodyBillingOnboarding = {
+  inherited_access?: boolean;
+  mode: 'public' | 'private';
+  trial_days: number;
+  trial_allowed: FoodyModule[];
+  selection: FoodyModule[];
+  licences: FoodySeatLimits;
+  access: FoodyModuleAccess;
+  catalog: FoodyCommercialCatalog;
+};
+export type FoodyBillingView = {
+  plan_catalog?: FoodyCommercialCatalog;
+  lifecycle?: {state: 'available'|'paid'|'trial'|'expired'; trial_end?: string};
+  offer: FoodyBillingOffer | null;
+  onboarding?: FoodyBillingOnboarding;
+  accepted_offer: FoodyBillingOffer | null;
+  agreement: { offer_id: number; cycle: FoodyBillingCycle; period_end: string; renews: boolean; card_last_four?: string } | null;
+  payment: { id: number; offer_id: number; cycle: FoodyBillingCycle; accept_renewal?: boolean; status: 'creating' | 'pending' | 'review' | 'paid' | 'failed'; amount_minor: number; reference: string } | null;
+  checkout_enabled: boolean;
+  monthly_enabled: boolean;
+  annual_renewal_enabled?: boolean;
+  due: boolean;
+  can_resume: boolean;
+  registration_minor?: number;
+  can_pay_registered_card?: boolean;
+};
+
+export type FoodyBillingUsage = {
+  month: string;
+  observed: Record<string, number>; complete: boolean;
+};
+
+function foodyBillingPath(restaurantId: number) {
+  return '/api/v1/restaurants/' + restaurantId + '/foody-billing';
+}
+
+export type FoodyDocumentState = 'pending' | 'ready' | 'review' | 'legacy';
+export interface FoodySubscriptionDocument {
+  payment_id: number; title: string; cycle: FoodyBillingCycle; kind: 'checkout' | 'upgrade' | 'renewal';
+  paid_at: string; period_start: string; period_end?: string;
+  price: { net_minor: number; vat_minor: number; total_minor: number };
+  issue_state: FoodyDocumentState; mail_state: 'off' | 'pending' | 'sending' | 'sent' | 'review'; number?: number;
+  verifone_invoice?: boolean; resend_available?: boolean;
+}
+export interface FoodyDocumentPage {
+  documents: FoodySubscriptionDocument[]; has_more: boolean; environment: 'sandbox';
+  issuer_configured: boolean; email_available: boolean; email_enabled: boolean;
+  native_invoices?: boolean; archive_connected?: boolean;
+}
+
+/** List the owner's subscription documents and the delivery options for this pilot. */
+export function getFoodyDocuments(rid: number, query: URLSearchParams, signal?: AbortSignal): Promise<FoodyDocumentPage> {
+  return apiFetch(foodyBillingPath(rid) + '/documents?' + query.toString(), rid, { signal, cache: 'no-store' });
+}
+
+/** Retrieve the bytes of a previously issued Invoice4U document or a monthly archive. */
+export async function downloadFoodyDocuments(rid: number, selection: { payment: number } | { month: string }, signal?: AbortSignal): Promise<Blob> {
+  const single = 'payment' in selection;
+  const path = single ? '/' + selection.payment + '/pdf' : '/archive?month=' + encodeURIComponent(selection.month);
+  const response = await apiResponse(foodyBillingPath(rid) + '/documents' + path, rid, { cache: 'no-store', signal });
+  if (response.headers.get('content-type') !== (single ? 'application/pdf' : 'application/zip')) throw new ApiError('foody_document_invalid', 502);
+  return response.blob();
+}
+
+/** Record the owner's consent to send confirmations and documents to the QA mailbox. */
+export function setFoodyDocumentDelivery(rid: number, enabled: boolean): Promise<void> {
+  return apiFetch(foodyBillingPath(rid) + '/document-delivery', rid, { method: 'PUT', body: JSON.stringify({ enabled }) });
+}
+
+/** Queue a new delivery of the same archived PDF. */
+export function resendFoodyDocument(rid: number, payment: number): Promise<void> {
+  return apiFetch(foodyBillingPath(rid) + '/documents/' + payment + '/resend', rid, { method: 'POST' });
+}
+
+/** Return the authenticated owner's private offer, if available. */
+export function getFoodyBilling(rid: number, signal?: AbortSignal): Promise<FoodyBillingView> {
+  return apiFetch(foodyBillingPath(rid), rid, { cache: 'no-store', signal });
+}
+
+/** Confirms the public selection or starts the private trial for the signed-in owner. */
+export function selectFoodyOnboarding(rid: number, input: { modules?: FoodyModule[]; plan_id?: string; extra_pos_licences?: number; extra_licences?: Record<string, number> }): Promise<FoodyBillingView> {
+  return apiFetch(foodyBillingPath(rid) + '/onboarding', rid, { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** Save the owner's public catalogue choice for a separate checkout. */
+export function selectFoodyPublicPlan(rid: number, input: {
+  modules: FoodyModule[]; plan_id: string; extra_pos_licences: number; extra_licences: Record<string, number>;
+  catalog_version: string; expected_offer_id: number;
+}): Promise<FoodyBillingView> {
+  return apiFetch(foodyBillingPath(rid) + '/select-plan', rid, { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** Authorize a specific offer version and ask for the hosted checkout URL. */
+export function startFoodyBillingCheckout(rid: number, input: {
+  offer_id: number; cycle: FoodyBillingCycle; accept_terms: true; accept_renewal: boolean; locale: string;
+}): Promise<{ checkout_url: string }> {
+  return apiFetch(foodyBillingPath(rid) + '/checkout', rid, { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** Read back an existing attempt without initiating a payment. */
+export function reconcileFoodyBilling(rid: number, signal?: AbortSignal): Promise<FoodyBillingView> {
+  return apiFetch(foodyBillingPath(rid) + '/reconcile', rid, { method: 'POST', signal });
+}
+
+/** Pay the accepted amount with the card verified for this specific attempt. */
+export function payFoodyBillingRegisteredCard(rid: number, paymentId: number): Promise<FoodyBillingView> {
+  return apiFetch(foodyBillingPath(rid) + '/pay-registered-card', rid, {
+    method: 'POST', body: JSON.stringify({ payment_id: paymentId }),
+  });
+}
+
+/** Stop subsequent monthly debits while keeping the paid period. */
+export function stopFoodyBillingRenewal(rid: number): Promise<FoodyBillingView> {
+  return apiFetch(foodyBillingPath(rid) + '/stop-renewal', rid, { method: 'POST' });
+}
+
+/** Read observed usage without any billable amount. */
+export function getFoodyBillingUsage(rid: number, signal?: AbortSignal): Promise<FoodyBillingUsage> {
+  return apiFetch(foodyBillingPath(rid) + '/usage', rid, { cache: 'no-store', signal });
+}
+
+export type FoodyCommercialCatalog = {
+ capabilities?: {key:string;category:string}[];
+ version: string; currency: 'ILS'; revision: number; minimum_trial_days: number; extra_pos_minor: number;
+ products: {id: FoodyModule;name:Record<'en'|'fr'|'he',string>;monthly_minor:number;included:FoodySeatLimits;capabilities?:string[]}[];
+ plans?: {id:string;name:Record<'en'|'fr'|'he',string>;modules:FoodyModule[];monthly_minor:number;included:FoodySeatLimits;capabilities?:string[];published:boolean;automatic?:boolean;recommended?:boolean}[];
+ tariffs?: {id:string;name:Record<'en'|'fr'|'he',string>;amount_minor:number|null;unit:string}[];
+};
+/** Loads the current public catalogue for a possible addition, without changing the accepted offer. */
+export function getFoodyCommercialCatalog(rid:number,signal?:AbortSignal):Promise<FoodyCommercialCatalog>{return apiFetch(foodyBillingPath(rid)+'/catalog',rid,{signal,cache:'no-store'});}
+/** Prepares an incremental offer for review. It grants no additional access before confirmed payment. */
+export function prepareFoodyUpgrade(rid:number,input:{catalog_version:string;modules?:FoodyModule[];plan_id?:string;extra_licences:Record<string,number>}):Promise<FoodyBillingView>{return apiFetch(foodyBillingPath(rid)+'/upgrade',rid,{method:'POST',body:JSON.stringify(input)});}
+/** Reads the same tenant-scoped counters used to check employee and POS-device limits. */
+export function getFoodyLicences(rid:number,signal?:AbortSignal):Promise<{used:FoodyLicenceUsage;limits:FoodySeatLimits}|null>{return apiFetch('/api/v1/restaurants/'+rid+'/licences',rid,{signal,cache:'no-store'});}
+export type FoodyLicenceUsage={employees:number;pos:number;chef:number;pos_devices:number;kds:number};
+/** Completes a second-factor challenge before the normal session persistence. */
+async function resolveMFASignIn(reply: MFAReply, prompt?: MFAPrompt, baseURL = API_URL): Promise<MFAResponse> {
+  if (!isMFAChallenge(reply)) return requireCompleteAuth(reply);
+  if (!prompt || !reply.challenge) throw new Error('Second-factor sign-in required');
+  return prompt(reply, async (code) => {
+    const response = await portalRequest(API_URL, `${baseURL}/api/v1/auth/mfa/verify`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ challenge: reply.challenge, code }),
+      credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error('Second-factor verification failed');
+    return requireCompleteAuth(await response.json() as MFAReply);
+  });
+}
+
+/** Returns the current activation and MFA state without secrets. */
+export function getAuthSecurityStatus(): Promise<{ enabled: boolean; mfa_verified: boolean }> {
+  return apiFetch('/api/v1/auth/security');
+}
+/** Confirms a replacement before overwriting the stored session. */
+export async function replaceAuthenticator(password: string, prompt: MFAPrompt): Promise<void> {
+  const remember = typeof window !== 'undefined' && localStorage.getItem(SESSION_KEY) !== null;
+  const reply = await apiFetch<MFAReply>('/api/v1/auth/mfa/replace', undefined, { method: 'POST', body: JSON.stringify({ password }) });
+  const data = await resolveMFASignIn(reply, prompt);
+  const ids = (parseJwtClaims(data.token)?.restaurant_ids as number[]) ?? [];
+  const session = await bindPortalSession(API_URL, data.token, remember);
+  persistSession(session, data.user, ids, remember);
+}

@@ -1,10 +1,13 @@
 "use client";
+import { OrderTypographyFields } from "./OrderTypographyFields";
+import type { TypographyOverrides } from "@/lib/api";
 import { ColorStylePicker } from "./ColorStylePicker";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ArrowLeft, Link as LinkIcon, Star } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import {
   HEADER_LAYOUTS,
+  draftRestaurantLogo,
   restaurantInfoLayout,
   headerFromLegacy,
   orderHeaderPresentation,
@@ -22,6 +25,8 @@ import { InspectorField, ToggleField, controlClass } from "./controls";
 import { HeaderMedia } from "./HeaderMedia";
 import { HeaderLinksEditor, HeaderTargetDialog } from "./HeaderLinkEditor";
 import { headerCopy } from "./header-copy";
+import { useCampaignCapability } from "./CampaignRuntimeContext";
+import {BoundedNumberInput} from "./BoundedNumberInput";
 
 /** Edits the versioned Header component using the same controls as the public renderer. */
 export function HeaderInspector({
@@ -35,6 +40,7 @@ export function HeaderInspector({
   activeElement,
   page,
   onOrderHeaderChange,
+  onOrderFulfillmentScrollChange,
   onOpenOrderJourney,
   orderChoicesAvailable = false,
 }: {
@@ -50,7 +56,9 @@ export function HeaderInspector({
   orderChoicesAvailable?: boolean;
   page?: DraftPagePayload | null;
   onOrderHeaderChange?: (header: ReturnType<typeof orderHeaderPresentation> | null, shared: WebsiteHeader) => void;
+  onOrderFulfillmentScrollChange?: (scroll: WebsiteHeader["fulfillment"]["scroll"]) => void;
 }) {
+  const layoutControlsSupported = useCampaignCapability("campaign_layout_controls");
   const { locale, t } = useI18n(),
     c = headerCopy(locale);
   const root = useRef<HTMLDivElement>(null);
@@ -62,15 +70,13 @@ export function HeaderInspector({
     config.nav_layout && typeof config.nav_layout === "object"
       ? (config.nav_layout as Record<string, unknown>)
       : {};
-  const sharedHeader = headerFromLegacy(
-    config,
-    pages,
-    typeof config.restaurant_logo_url === "string"
-      ? config.restaurant_logo_url
-      : restaurantLogoUrl,
-  );
+  const logoUrl = draftRestaurantLogo(config, restaurantLogoUrl);
+  const sharedHeader = headerFromLegacy(config, pages, logoUrl);
   const customOrderHeader = page?.type === "order" && page.appearance_overrides.order_header?.version === 1;
   const header = resolvePageHeader(sharedHeader, page?.type, page?.appearance_overrides);
+  const pageScroll = page?.appearance_overrides.website_order?.fulfillment_scroll;
+  const fulfillmentScroll = pageScroll === "inherit" || pageScroll === "sticky" || pageScroll === "none"
+    ? pageScroll : sharedHeader.fulfillment.scroll;
   const saveHeader = (value: WebsiteHeader) => page?.type === "order" && onOrderHeaderChange
     ? onOrderHeaderChange(orderHeaderPresentation(value), sharedHeader)
     : onChange(["nav_layout"], { ...nav, header: value });
@@ -135,11 +141,13 @@ export function HeaderInspector({
     label: string,
     checked: boolean,
     change: (v: boolean) => void,
+    fieldId?: string,
   ) => (
     <label className="sqh-check selection-row">
       {label}
       <input
         type="checkbox"
+        data-field-id={fieldId}
         checked={checked}
         onChange={(e) => change(e.target.checked)}
       />
@@ -276,7 +284,7 @@ export function HeaderInspector({
                       onClick={() => layout === "restaurant" ? saveHeader({
                         ...header, layout,
                         background: {...header.background, mode: "image"},
-                        logo: {...header.logo, type: header.logo.image || restaurantLogoUrl ? "image" : header.logo.type, size: 140},
+                        logo: {...header.logo, type: header.logo.image || logoUrl ? "image" : header.logo.type, size: 140},
                         icons: {...header.icons, cart: false, search: false},
                       }) : set("layout", layout)}
                     >
@@ -457,7 +465,7 @@ export function HeaderInspector({
                   restaurantId={restaurantId}
                   framing={header.logo.framing}
                   onFramingChange={framing => patch("logo", {framing})}
-                  value={header.logo.image || (restaurantLayout ? restaurantLogoUrl || "" : "")}
+                  value={header.logo.image || (restaurantLayout ? logoUrl : "")}
                   onChange={(image) => patch("logo", { image, ...(restaurantLayout && !image ? {type: "text" as const} : {}) })}
                   copy={c}
                 />
@@ -509,12 +517,22 @@ export function HeaderInspector({
             "navigation",
             c.navigation,
             <>
+              <fieldset disabled={!layoutControlsSupported} className="min-w-0 space-y-4">
+                {!layoutControlsSupported && <p role="status" className="text-xs">{t("campaignRuntimeUnavailable")}</p>}
+                <InspectorField label={t("headerHamburgerStyle")}><select className={controlClass} data-field-id="site.header.navigation.hamburger_style" value={header.navigation.hamburger_style} onChange={event => patch("navigation", {hamburger_style:event.target.value as "standard" | "staggered"})}><option value="standard">{t("headerHamburgerStandard")}</option><option value="staggered">{t("headerHamburgerStaggered")}</option></select></InspectorField>
+                <InspectorField label={t("headerHamburgerSize")}><BoundedNumberInput fieldId="site.header.navigation.hamburger_size" min={16} max={40} value={header.navigation.hamburger_size} onChange={value=>patch("navigation",{hamburger_size:value})}/></InspectorField>
+                <InspectorField label={t("headerHamburgerStroke")}><BoundedNumberInput fieldId="site.header.navigation.hamburger_stroke" min={1} max={4} step={0.5} value={header.navigation.hamburger_stroke} onChange={value=>patch("navigation",{hamburger_stroke:value})}/></InspectorField>
+              </fieldset>
               {check(c.caps, header.navigation.uppercase, (value) =>
                 patch("navigation", { uppercase: value }),
               )}
               {color(c.textColor, header.navigation.color, (value) =>
                 patch("navigation", { color: value }),
               )}
+              <h4>{t("editorHeaderMenuTypography")}</h4>
+              <OrderTypographyFields restaurantId={restaurantId} role="navigation"
+                base={{}} value={(config.typography ?? {}) as TypographyOverrides}
+                onChange={value => onChange(["typography"], value)} />
             </>,
           )}
           {!customOrderHeader && !restaurantLayout && accordion(
@@ -569,23 +587,41 @@ export function HeaderInspector({
               )}
               {check(c.cart, header.icons.cart, (value) =>
                 patch("icons", { cart: value }),
-              )}
+              "site.header.icons.cart")}
               {onOpenOrderJourney && <button className="sqe-text-button" onClick={onOpenOrderJourney}>{t("editorOrderJourney")}</button>}
               {check(c.search, header.icons.search, (value) =>
                 patch("icons", { search: value }),
               )}
             </>,
           )}
-          {!restaurantLayout && accordion(
+          {(!restaurantLayout || !customOrderHeader || onOrderFulfillmentScrollChange) && accordion(
             "fulfillment",
             c.fulfillment,
             <>
-              <ColorStylePicker value={header.restaurant.info_color_style}
-                inheritedStyle={header.color_style} defaultLabel={c.sameAsHeader}
-                onChange={id => patch("restaurant", {info_color_style: id as WebsiteHeader["restaurant"]["info_color_style"]})} />
-              <p>{c.fulfillmentColorHint}</p>
-              {!customOrderHeader && toggle("fulfillment", c.fulfillment)}
-              <p>{c.fulfillmentHelp}</p><p>{c.rulesHint}</p>
+              {onOrderFulfillmentScrollChange && <HeaderGroup label={c.fulfillmentScroll}>
+                <div className="sqh-radio-stack">
+                  {([
+                    ["inherit", c.fulfillmentScrollInherit],
+                    ["sticky", c.fulfillmentScrollSticky],
+                    ["none", c.fulfillmentScrollNone],
+                  ] as const).map(([scroll, label]) => (
+                    <label key={scroll} className="selection-row">
+                      <span>{label}</span>
+                      <input type="radio" name="fulfillment-scroll" checked={fulfillmentScroll === scroll}
+                        onChange={() => onOrderFulfillmentScrollChange(scroll)} />
+                    </label>
+                  ))}
+                </div>
+                <p>{c.fulfillmentScrollHelp}</p>
+              </HeaderGroup>}
+              {!restaurantLayout && <>
+                <ColorStylePicker value={header.restaurant.info_color_style}
+                  inheritedStyle={header.color_style} defaultLabel={c.sameAsHeader}
+                  onChange={id => patch("restaurant", {info_color_style: id as WebsiteHeader["restaurant"]["info_color_style"]})} />
+                <p>{c.fulfillmentColorHint}</p>
+                {!customOrderHeader && toggle("fulfillment", c.fulfillment)}
+                <p>{c.fulfillmentHelp}</p><p>{c.rulesHint}</p>
+              </>}
             </>,
           )}
         </>

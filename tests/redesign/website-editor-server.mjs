@@ -4,9 +4,17 @@ import http from "node:http";
 import { readFileSync } from "node:fs";
 import { createFixture } from "./fixtures.mjs";
 const base = createFixture();
+if (process.env.FOODY_ITEM_MODAL === "1") {
+  Object.assign(base.items[0], {
+    image_url: "http://localhost:3000/assets/placeholder-item-lg.svg",
+    portion: "6 parts",
+    description: "Produit de démonstration. Informations de composition et de conservation.",
+  });
+}
 const headerChoices = ["1", "batch", "scheduled-pickup"].includes(process.env.FOODY_HEADER_CHOICES);
 const restaurantHeader = process.env.FOODY_RESTAURANT_HEADER === "1" || headerChoices;
 const crispyMenu = process.env.FOODY_CRISPY_MENU === "1";
+const mobileDemo = process.env.FOODY_MOBILE_EXPERIENCE_DEMO === "1";
 const menuTabs = process.env.FOODY_MENU_TABS === "1" ? [
   { id: 1, name: "BASSARI", groups: [
     { id: 11, name: "Sandwichs", translations: { name: { he: "כריכים" } }, items: [{ id: 101, name: "Burger démo", price: 38, is_active: true, is_available: true }] },
@@ -24,6 +32,7 @@ const menuAppearance = crispyMenu ? JSON.parse(readFileSync(new URL("./fixtures/
   ? JSON.parse(readFileSync(new URL("./fixtures/mamie-menu-appearance.json", import.meta.url), "utf8"))
   : null;
 const date = "2026-10-04T12:00:00Z";
+const port = Number(process.env.FOODY_WEBSITE_EDITOR_API_PORT || 18081);
 const image = "http://localhost:3003/images/login/cafe-israel.webp";
 const page = (id, type, slug, title, settings = {}) => ({
   id,
@@ -129,8 +138,9 @@ if (process.env.FOODY_THEME_REGRESSION === "1") {
   draft.config.nav_layout = { content: { desktop: "hidden" }, links: [{ id: "old", label: "Old theme", page_slug: "missing" }] };
 }
 const featuredRegression = process.env.FOODY_FEATURED_REGRESSION === "1";
-const featuredItems = Array.from({length: 6}, (_, index) => ({
-  id: index + 1, category_id: 1, name: ["Double Espresso", "Tall Cold Brew", "Cappuccino", "Drip Coffee", "Croissant", "Apple cake"][index],
+const campaignLayoutRegression = process.env.FOODY_CAMPAIGN_LAYOUT_REGRESSION === "1";
+const featuredItems = Array.from({length: campaignLayoutRegression ? 12 : 6}, (_, index) => ({
+  id: index + 1, category_id: 1, name: ["Double Espresso", "Tall Cold Brew", "Cappuccino", "Drip Coffee", "Croissant", "Apple cake"][index] || `Coffee ${index + 1}`,
   description: "Prepared fresh in our kitchen.", price: 5 + index, is_active: true,
   image_url: "", item_type: "regular", availability_state: index === 5 ? "sold_out" : "available",
   ...(index === 0 ? {option_sets: [{id: 1, name: "Size", is_active: true, options: [{id: 11, name: "Small", price: 5, is_active: true}, {id: 12, name: "Large", price: 9, is_active: true}]}]} : {}),
@@ -198,10 +208,60 @@ if (headerChoices) {
   draft.sections = [section(1, "hero_banner", {headline: "Bienvenue", image_url: image}, "centered")];
   draft.pages[1].appearance_overrides.website_order.prompt_on_entry = false;
 }
+if (mobileDemo) {
+  draft.config.nav_layout = {
+    ...draft.config.nav_layout,
+    mobile_experience: {
+      version: 1,
+      installation: { home: true, confirmation: true, menu: true, benefit: "menu", copy: {} },
+      navigation: {
+        enabled: true, style: "floating", visibility: "standalone",
+        colors: { background: "#fff8f1", foreground: "#351f18", active_background: "#f8d7bf", active_foreground: "#351f18" },
+        items: [
+          { id: "home", target: "home", placement: "bar" },
+          { id: "order", target: "order", placement: "bar" },
+          { id: "loyalty", target: "loyalty", placement: "bar" },
+          { id: "more", target: "more", placement: "bar" },
+          { id: "about", target: "page", value: "about", placement: "more", group: "restaurant" },
+          { id: "orders", target: "orders", placement: "more", group: "account" },
+        ],
+      },
+      more: {
+        groups: [
+          { id: "restaurant", title: { fr: "Le restaurant", en: "Restaurant", he: "המסעדה" } },
+          { id: "account", title: { fr: "Mon compte", en: "My account", he: "החשבון שלי" } },
+        ],
+        banner: {
+          enabled: true,
+          title: { fr: "Maison Sésame", en: "Maison Sésame", he: "מזון שומשום" },
+          subtitle: { fr: "Le goût des choses faites maison.", en: "Made from scratch, every day.", he: "טעם של אוכל ביתי." },
+        },
+      },
+    },
+  };
+  for (const page of draft.pages) {
+    page.title = { home: "Accueil", order: "Commander", about: "Notre histoire" }[page.slug] ?? page.title;
+    page.appearance_overrides = {
+      ...page.appearance_overrides,
+      foody_renderer_version: 1,
+      ...(page.type === "order" ? { website_order: { prompt_on_entry: false } } : {}),
+    };
+  }
+  draft.sections[0].content.headline = "Maison Sésame";
+  draft.sections[0].content.subheadline = "Cuisine maison et petites gourmandises.";
+  draft.sections[0].content.cta_text = "Commander";
+  draft.sections[0].content.cta_link = "/order";
+  draft.sections[0].settings = { ...draft.sections[0].settings, headline_color: "#ffffff", subheadline_color: "#ffffff" };
+  draft.sections[1].content.text = "CUISINE MAISON · À EMPORTER OU EN LIVRAISON";
+}
+
 let published = structuredClone(draft),
-  dirty = false;
+  dirty = false,
+  revision = 0;
+let publishedLogoUrl;
 const response = () => ({
-  state: structuredClone(draft),
+  state: structuredClone(dirty ? draft : published),
+  revision: String(revision),
   draft_dirty: dirty,
   draft_saved_at: date,
   published_at: date,
@@ -215,6 +275,7 @@ const restaurant = () => ({
   logo_url: "",
   cover_url: crispyMenu || process.env.FOODY_THEME_REGRESSION === "1" ? "" : image,
   default_locale: "en",
+  ...(mobileDemo ? { name: "Maison Sésame", default_locale: "fr", description: "Cuisine maison et petites gourmandises." } : {}),
   catering_enabled: false,
   ...(menuAppearance ? {name: crispyMenu ? "Crispy Delivery" : "MAMIE — aperçu local", ...(crispyMenu ? {default_locale: "fr"} : {})} : {}),
   ...(restaurantHeader ? {
@@ -224,12 +285,16 @@ const restaurant = () => ({
     cover_url:"https://foody-menu-images.s3.eu-north-1.amazonaws.com/restaurants/5/background/6b7dbb85-ccf7-417c-a09a-ba21150b5474.JPG",
   } : {}),
   ...(headerChoices ? {name: "Atelier — aperçu local", pickup_enabled: true, delivery_enabled: process.env.FOODY_HEADER_CHOICES !== "scheduled-pickup", scheduling_enabled: true, batch_fulfillment_enabled: process.env.FOODY_HEADER_CHOICES === "batch"} : {}),
-  ...(featuredRegression ? { opening_hours_config: Object.fromEntries(
+  ...(publishedLogoUrl !== undefined ? { logo_url: publishedLogoUrl } : {}),
+  ...((featuredRegression || process.env.FOODY_ITEM_MODAL === "1") ? { opening_hours_config: Object.fromEntries(
     ["dine_in", "pickup", "delivery"].map((service) => [service, Object.fromEntries(
       ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map((day) => [day, {closed: false, open: "00:00", close: "00:00"}]),
     )]),
   ) } : {}),
-  website_config: published.config,
+  website_config: mobileDemo ? {
+    ...published.config,
+    pages: published.pages.map(page => ({ ...page, label: page.title })),
+  } : published.config,
   website_sections: published.sections,
 });
 const publicPages = () =>
@@ -256,9 +321,10 @@ http
         : "http://localhost:3003",
     );
     res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Credentials", "true");
     res.setHeader(
       "Access-Control-Allow-Headers",
-      "content-type, authorization, x-restaurant-id",
+      "content-type, authorization, x-restaurant-id, x-website-draft-revision",
     );
     res.setHeader(
       "Access-Control-Allow-Methods",
@@ -269,7 +335,29 @@ http
       res.end();
       return;
     }
-    const path = new URL(req.url, "http://localhost").pathname;
+    const url = new URL(req.url, "http://localhost");
+    const path = url.pathname;
+    if (path === "/__reel-fixture/clip.mp4" && req.method === "GET") {
+      const clip = readFileSync(new URL("../website-editor/fixtures/video.mp4", import.meta.url));
+      res.setHeader("Content-Type", "video/mp4");
+      res.setHeader("Accept-Ranges", "bytes");
+      const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
+      if (range) {
+        const start = Number(range[1]);
+        const end = range[2] ? Math.min(Number(range[2]), clip.length - 1) : clip.length - 1;
+        if (start > end) {
+          res.writeHead(416, { "Content-Range": `bytes */${clip.length}` }).end();
+          return;
+        }
+        res.writeHead(206, {
+          "Content-Range": `bytes ${start}-${end}/${clip.length}`,
+          "Content-Length": end - start + 1,
+        }).end(clip.subarray(start, end + 1));
+        return;
+      }
+      res.writeHead(200, { "Content-Length": clip.length }).end(clip);
+      return;
+    }
     let raw = "";
     for await (const chunk of req) raw += chunk;
     let body = {};
@@ -280,11 +368,18 @@ http
       res.end("{}");
       return;
     }
+    const expected = req.headers["x-website-draft-revision"];
+    if (expected !== undefined && expected !== String(revision)) {
+      res.writeHead(409, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "website_draft_changed" }));
+      return;
+    }
     let result;
     if (path === "/api/v1/restaurants/1/website-draft") {
       if (req.method === "PUT") {
         draft = body;
         dirty = true;
+        revision += 1;
       }
       result = { json: response() };
     } else if (path === "/api/v1/restaurants/1/website-publish") {
@@ -294,11 +389,17 @@ http
         pages: draft.pages.map(({tmp_id, ...page}, index) => ({...page, id: page.id ?? index + 100})),
         sections: draft.sections.map(({tmp_id, page_tmp_id, ...section}, index) => ({...section, id: section.id ?? index + 1000, ...(page_tmp_id ? {page_id: pageIds.get(page_tmp_id)} : {})})),
       };
+      if (typeof published.config.restaurant_logo_url === "string") {
+        publishedLogoUrl = published.config.restaurant_logo_url;
+        delete published.config.restaurant_logo_url;
+      }
       dirty = false;
+      revision += 1;
       result = { json: response() };
     } else if (path === "/api/v1/restaurants/1/website-discard") {
       draft = structuredClone(published);
       dirty = false;
+      revision += 1;
       result = { json: response() };
     } else if (path === "/api/v1/chain/branches")
       result = {
@@ -324,6 +425,19 @@ http
           { id: 6, name: "Salade aux légumes de saison et accompagnement de la maison", quantity: 1, unit_price: 23, total: 23, notes: "Sans oignons" },
         ],
       } };
+    else if (path === "/api/v1/public/orders/1234")
+      result = url.searchParams.get("restaurant_id") === "1"
+        ? { json: { order: {
+            id: 1234,
+            restaurant_id: 1,
+            order_type: "delivery",
+            order_status: "out_for_delivery",
+            payment_status: "paid",
+            total_amount: 108,
+            created_at: date,
+            items: [],
+          } } }
+        : { status: 404, json: { error: "Order not found" } };
     else if (path.endsWith("/website-pages"))
       result = { json: { pages: publicPages() } };
     else if (path.includes("/website-pages/")) {
@@ -364,6 +478,19 @@ http
     res.writeHead(result.status ?? 200, { "Content-Type": "application/json" });
     res.end(JSON.stringify(result.json ?? {}));
   })
-  .listen(18081, "127.0.0.1", () =>
-    console.log("Website editor synthetic fixture: http://127.0.0.1:18081"),
+  .listen(port, "127.0.0.1", () =>
+    console.log(`Website editor synthetic fixture: http://127.0.0.1:${port}`),
   );
+
+// Opt-in alias for the separately built public renderer's local-only API origin.
+// Both ports share this process's synthetic draft/publication state.
+if (process.env.FOODY_BUILT_WEB_API_ALIAS === "1") {
+  http.createServer((req,res) => {
+    const upstream=http.request({hostname:"127.0.0.1",port,path:req.url,method:req.method,headers:req.headers},response => {
+      res.writeHead(response.statusCode || 502,response.headers);
+      response.pipe(res);
+    });
+    upstream.on("error",() => {res.writeHead(502);res.end("Local fixture unavailable");});
+    req.pipe(upstream);
+  }).listen(43261,"127.0.0.1");
+}

@@ -1,43 +1,49 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
-  getMenu, listAllItems, createOrder, ApiError,
-  getStaffBatchFulfillmentConfig, listGroupMemberships,
+  getMenu, listAllItems, createOrder, ApiError, getInternalCheckoutCapabilities,
+  getStaffBatchFulfillmentConfig,
   type Menu, type MenuItem, type PaymentStatus,
-  type BatchFulfillmentConfigResponse, type MenuGroupMembership,
+  type BatchFulfillmentConfigResponse,
 } from '@/lib/api';
-import { isMembershipActiveOn } from '@/lib/membership';
 import { itemSizeOptions } from '@/lib/item-options';
 import { isItemSoldOut } from '@/lib/orders/itemAvailability';
 import {
-  loadOrderDraft, saveOrderDraft, clearOrderDraft, type DraftCustomer,
+  loadOrderDraft, saveOrderDraft, clearOrderDraft, type DraftCustomer, type OrderDraft,
 } from '@/lib/orders/orderDraft';
 import { rehydrateDraftLines, toDraftLines, type LineIssue } from '@/lib/orders/draftLines';
 import {
   issueLabel, issueTone, issueCanBeAccepted, isSubmissionBlocked,
 } from '@/lib/orders/draftIssuePresentation';
 import { useI18n, useCurrency } from '@/lib/i18n';
+import { useSidebar } from '@/lib/sidebar-context';
 import { usePermissions } from '@/lib/permissions-context';
 import { Badge, Button } from '@/components/ds';
 import { BatchPicker } from '@/components/menu/BatchPicker';
+import { useAuth } from '@/lib/auth-context';
 import { DraftRestoredBanner } from '@/components/orders/DraftRestoredBanner';
 import { cn } from '@/lib/utils';
+import { reportCommerceEvent } from '@/lib/sentry';
 import {
   NewOrderItemModal, lineUnitPrice, lineTotal, type NewOrderLine,
 } from '@/components/orders/NewOrderItemModal';
 import {
-  NewOrderCheckoutDrawer, type CheckoutData, type DrawerDraftState,
-} from '@/components/orders/NewOrderCheckoutDrawer';
+  NewOrderCheckoutPanel, type CheckoutData, type DrawerDraftState,
+} from '@/components/orders/NewOrderCheckoutPanel';
+import { eventOrderCopy } from '@/lib/orders/event-order-copy';
+import { InternalOrderPayment } from '@/components/orders/InternalOrderPayment';
 import { NewOrderComboModal } from '@/components/orders/NewOrderComboModal';
+import checkoutStyles from '@/components/orders/order-checkout.module.css';
 import {
   ArrowLeftIcon, SearchIcon, PlusIcon, MinusIcon, Trash2Icon,
   CopyIcon, CheckIcon, ShoppingBagIcon, XIcon,
-  LayoutGridIcon, CreditCardIcon,
+  LayoutGridIcon, PanelLeftCloseIcon, PanelLeftOpenIcon,
 } from 'lucide-react';
 
 interface Section { id: number; name: string; items: MenuItem[] }
+interface SeriesCatalogue { date: string; menus: Menu[] | null }
 
 function uid(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `l-${Date.now()}-${Math.random()}`;
@@ -61,7 +67,7 @@ const EMPTY_CUSTOMER: DraftCustomer = {
 };
 
 // Categorical palette (from design tokens) used to colour-code sections in the
-// grid — colour the section header, the per-tile accent edge and the chip dot
+// grid — colour the section header and the chip dot
 // so staff can scan the catalog by category the way a real POS does.
 const CAT_TOKENS = ['--cat-1', '--cat-2', '--cat-3', '--cat-4', '--cat-5', '--cat-6', '--cat-7', '--cat-8'];
 function catColor(index: number): string {
@@ -83,18 +89,26 @@ function hasOptions(it: MenuItem): boolean {
 }
 
 export default function NewOrderPage() {
+  const { user } = useAuth();
+  const params = useParams();
+  const restaurantId = Number(params.restaurantId);
+  return user ? <NewStaffOrder key={`${restaurantId}:${user.id}`} restaurantId={restaurantId} staffId={user.id} /> : null;
+}
+
+function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffId: number }) {
   const { money } = useCurrency();
-  const { t, direction } = useI18n();
+  const { t, direction, locale } = useI18n();
   const { hasAnyPermission } = usePermissions();
   const canManage = hasAnyPermission('orders.manage');
-  const params = useParams();
+  const { collapsed, toggleCollapsed } = useSidebar();
+  const continueRef = useRef<HTMLButtonElement>(null);
+  const submittingRef = useRef(false);
   const router = useRouter();
-  const restaurantId = Number(params.restaurantId);
 
   const [menus, setMenus] = useState<Menu[]>([]);
   const [itemMap, setItemMap] = useState<Map<number, MenuItem>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState('');
   const [mobilePane, setMobilePane] = useState<'catalogue' | 'ticket'>('catalogue');
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -112,6 +126,7 @@ export default function NewOrderPage() {
   // is provisional (accept/remove clears it) while the line itself is the
   // durable cart state that gets saved to the draft and sent to the server.
   const [issues, setIssues] = useState<Map<string, LineIssue>>(new Map());
+  const [legacyDraftAvailable, setLegacyDraftAvailable] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const [restoredState, setRestoredState] = useState<DrawerDraftState | null>(null);
   // Prix mémorisés par ligne restaurée. C'est la référence contre laquelle « le
@@ -132,44 +147,58 @@ export default function NewOrderPage() {
   // the next write-back saved B's lines under A's name and address.
   const [drawerResetKey, setDrawerResetKey] = useState(0);
 
+  const [removedLine, setRemovedLine] = useState<{ line: NewOrderLine; index: number; issue?: LineIssue; draftPrice?: number; restored: boolean } | null>(null);
+  useEffect(() => {
+    if (!removedLine) return;
+    const timer = setTimeout(() => setRemovedLine(null), 10000);
+    return () => clearTimeout(timer);
+  }, [removedLine]);
+
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [eventLink,setEventLink] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sumitCheckoutEnabled, setSumitCheckoutEnabled] = useState(false);
+  const [sumitHoldEnabled,setSumitHoldEnabled]=useState(false);
+  const [cardOrder, setCardOrder] = useState<{ id: number; token: string } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setSumitCheckoutEnabled(false);
+    setSumitHoldEnabled(false);
+    getInternalCheckoutCapabilities(restaurantId).then(result => {
+      if (!cancelled) {setSumitCheckoutEnabled(result.enabled === true);setSumitHoldEnabled(result.hold_enabled===true);}
+    }).catch(() => { if (!cancelled) setSumitCheckoutEnabled(false); });
+    return () => { cancelled = true; };
+  }, [restaurantId]);
 
   // Category filter: 'all' shows every section, otherwise a single group id.
   const [activeSection, setActiveSection] = useState<number | 'all'>('all');
   // The library is independent of menu membership, channels and rotation.
   const [activeMenuId, setActiveMenuId] = useState<number | 'library' | null>(null);
-  // Weekly-rotating carte state (only populated when the active carte rotates).
-  const [batchConfig, setBatchConfig] = useState<BatchFulfillmentConfigResponse | null>(null);
   const [selectedCycleIndex, setSelectedCycleIndex] = useState(0);
-  const [membershipsByGroup, setMembershipsByGroup] = useState<Map<number, MenuGroupMembership[]>>(new Map());
-  // The internal order flow deliberately uses the staff config: unlike the
-  // public config, it also exposes the current in-production série after its
-  // ordering cutoff. This lets an admin add a late manual order to that série.
-  // It remains independent of the rotating carte batchConfig below.
+  const [otherSeries, setOtherSeries] = useState<SeriesCatalogue | null>(null);
+  const [seriesLoadAttempt, setSeriesLoadAttempt] = useState(0);
+  // Keep the picker and checkout on the staff schedule, including the current
+  // series in production after the online ordering cutoff.
   const [fulfillmentBatchConfig, setFulfillmentBatchConfig] = useState<BatchFulfillmentConfigResponse | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    getStaffBatchFulfillmentConfig(restaurantId)
-      .then((cfg) => { if (!cancelled) setFulfillmentBatchConfig(cfg); })
-      .catch(() => { if (!cancelled) setFulfillmentBatchConfig(null); });
-    return () => { cancelled = true; };
-  }, [restaurantId]);
 
   useEffect(() => {
     if (!restaurantId) return;
     let cancelled = false;
     (async () => {
       setLoading(true);
-      setLoadError(null);
+      setLoadError(false);
       try {
-        const [menuList, items] = await Promise.all([
-          getMenu(restaurantId),
+        const [config, items] = await Promise.all([
+          getStaffBatchFulfillmentConfig(restaurantId),
           listAllItems(restaurantId),
         ]);
         if (cancelled) return;
+        const currentDay = config.upcoming_cycles?.[0]?.series_key ?? config.upcoming_cycles?.[0]?.fulfillment_days?.[0]?.date;
+        const menuList = await getMenu(restaurantId, currentDay);
+        if (cancelled) return;
+        setFulfillmentBatchConfig(config);
         setMenus(menuList);
         setItemMap(new Map(items.map((it) => [it.id, it])));
         // Default to the first POS carte in sort_order (matches the Cartes page).
@@ -177,9 +206,12 @@ export default function NewOrderPage() {
           [...menuList]
             .filter((m) => m.pos_enabled !== false)
             .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id)[0];
-        setActiveMenuId((prev) => prev ?? firstCarte?.id ?? 'library');
-      } catch (err) {
-        if (!cancelled) setLoadError(err instanceof Error ? err.message : String(err));
+        setActiveMenuId((prev) => {
+          if (prev === 'library' || menuList.some((menu) => menu.id === prev && menu.pos_enabled !== false)) return prev;
+          return firstCarte?.id ?? 'library';
+        });
+      } catch {
+        if (!cancelled) setLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -196,23 +228,35 @@ export default function NewOrderPage() {
   // kitchen" — see the write-back effect below and `forgetDraft`.
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const submittedRef = useRef(false);
-  useEffect(() => {
-    if (didRestore.current || loading || itemMap.size === 0) return;
-    didRestore.current = true;
-
-    const draft = loadOrderDraft(restaurantId);
-    if (!draft) return;
-
+  const restoreDraft = useCallback((draft: OrderDraft) => {
     const rehydrated = rehydrateDraftLines(draft.lines, itemMap);
     setLines(rehydrated.map((r) => r.line));
     setIssues(new Map(rehydrated.filter((r) => r.issue).map((r) => [r.line.uid, r.issue!])));
     setDraftPrices(new Map(rehydrated.map((r) => [r.line.uid, r.unitPriceAtDraft])));
     setRestoredState({
       customer: draft.customer, linked: draft.linked,
-      orderType: draft.orderType, fulfillment: draft.fulfillment,
+      orderType: draft.orderType, fulfillment: draft.fulfillment, eventConfig: draft.eventConfig,
     });
     setDraftRestored(true);
-  }, [loading, itemMap, restaurantId]);
+  }, [itemMap]);
+
+  useEffect(() => {
+    if (didRestore.current || loading || itemMap.size === 0) return;
+    didRestore.current = true;
+    const current = loadOrderDraft(restaurantId, staffId);
+    if (current) restoreDraft(current);
+    else setLegacyDraftAvailable(!!loadOrderDraft(restaurantId));
+  }, [loading, itemMap, restaurantId, staffId, restoreDraft]);
+
+  function recoverLegacyDraft() {
+    const legacy = loadOrderDraft(restaurantId);
+    if (!legacy || lines.length) { setLegacyDraftAvailable(false); return; }
+    saveOrderDraft(restaurantId, legacy, staffId);
+    if (!loadOrderDraft(restaurantId, staffId)) return;
+    clearOrderDraft(restaurantId);
+    restoreDraft(legacy);
+    setLegacyDraftAvailable(false);
+  }
 
   // An issue must never outlive its line: once a flagged line leaves the cart,
   // its entry in `issues` would otherwise linger and keep the checkout button
@@ -260,14 +304,15 @@ export default function NewOrderPage() {
         linked: drawerState?.linked ?? null,
         orderType: drawerState?.orderType ?? 'pickup',
         fulfillment: drawerState?.fulfillment ?? { timing: 'immediate' },
-      });
+        eventConfig: drawerState?.eventConfig,
+      }, staffId);
     }, 500);
     saveTimerRef.current = timer;
     return () => {
       clearTimeout(timer);
       if (saveTimerRef.current === timer) saveTimerRef.current = null;
     };
-  }, [lines, drawerState, draftPrices, restaurantId]);
+  }, [lines, drawerState, draftPrices, restaurantId, staffId]);
 
   // POS-orderable cartes (menus), in the same order as the Cartes page
   // (sort_order, set via "Réorganiser"). Drives the carte selector.
@@ -284,40 +329,34 @@ export default function NewOrderPage() {
 
   // Weekly-rotation context for the active carte.
   const isRotating = !!activeMenu?.is_weekly_rotating;
-  const cycles = batchConfig?.upcoming_cycles ?? [];
+  const cycles = fulfillmentBatchConfig?.upcoming_cycles ?? [];
   const selectedCycle = cycles[Math.min(selectedCycleIndex, Math.max(cycles.length - 1, 0))] ?? null;
-  // The ISO day used to filter rotating items: the cycle's primary fulfilment
-  // day, falling back to its cutoff date.
-  const selectedDay =
-    selectedCycle?.fulfillment_days?.[0]?.date ??
-    (selectedCycle?.cutoff_at ? selectedCycle.cutoff_at.slice(0, 10) : null);
+  const selectedDay = isRotating ? selectedCycle?.fulfillment_days?.[0]?.date ?? null : null;
+  const selectedSeriesKey = isRotating ? selectedCycle?.series_key ?? selectedDay : null;
+  const currentDay = cycles[0]?.series_key ?? cycles[0]?.fulfillment_days?.[0]?.date;
+  const alternateDay = selectedSeriesKey !== currentDay ? selectedSeriesKey : null;
+  const datedResult = otherSeries?.date === alternateDay ? otherSeries : null;
+  const displayedMenu = alternateDay ? datedResult?.menus?.find((menu) => menu.id === activeMenuId) : activeMenu;
+  const catalogueLoading = loading || (!!alternateDay && !datedResult);
+  const catalogueError = loadError || datedResult?.menus === null;
 
-  // When the active carte rotates, load its staff-visible batch cycles + per-group
-  // memberships so items can be filtered to the selected week. The same closed
-  // current série offered at checkout must be selectable here too, otherwise the
-  // operator would browse next week's composition while ordering for this week.
   useEffect(() => {
-    if (!activeMenu?.is_weekly_rotating) {
-      setBatchConfig(null);
-      setMembershipsByGroup(new Map());
-      return;
-    }
+    if (!alternateDay) return;
     let cancelled = false;
-    (async () => {
-      const groupList = activeMenu.groups ?? [];
-      const [config, ...memberships] = await Promise.all([
-        getStaffBatchFulfillmentConfig(restaurantId).catch(() => null),
-        ...groupList.map((g) => listGroupMemberships(restaurantId, g.id).catch(() => [] as MenuGroupMembership[])),
-      ]);
-      if (cancelled) return;
-      setBatchConfig(config);
-      setSelectedCycleIndex(0);
-      const next = new Map<number, MenuGroupMembership[]>();
-      groupList.forEach((g, idx) => next.set(g.id, memberships[idx] ?? []));
-      setMembershipsByGroup(next);
-    })();
+    getMenu(restaurantId, alternateDay)
+      .then((menus) => { if (!cancelled) setOtherSeries({ date: alternateDay, menus }); })
+      .catch(() => { if (!cancelled) setOtherSeries({ date: alternateDay, menus: null }); });
     return () => { cancelled = true; };
-  }, [activeMenu, restaurantId]);
+  }, [restaurantId, alternateDay, seriesLoadAttempt]);
+
+  function retryCatalogue() {
+    if (alternateDay && !loadError) {
+      setOtherSeries(null);
+      setSeriesLoadAttempt((attempt) => attempt + 1);
+    } else {
+      setLoadAttempt((attempt) => attempt + 1);
+    }
+  }
 
   // Customer-facing, orderable sections for the active carte: visible POS groups
   // with active items, filtered to the selected week when the carte rotates.
@@ -330,39 +369,26 @@ export default function NewOrderPage() {
         .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
       return items.length > 0 ? [{ id: 0, name: libraryLabel, items }] : [];
     }
-    if (!activeMenu) return out;
-    // For a weekly-rotating carte, the staff menu endpoint (GET /menu/) pre-filters
-    // each group's items to TODAY. That hides items whose série window opens on a
-    // later fulfilment day (e.g. next Friday's Poissons), so the picker showed far
-    // fewer items than the customer's web menu for the selected batch. Rebuild each
-    // group from the série-aware memberships instead — active on the selected day —
-    // and resolve full item data (variants, modifiers, combos) from itemMap
-    // (GET /menu/items, which is série-agnostic and carries every item). Fall back
-    // to group.items until memberships have loaded to avoid a transient empty grid.
-    const useMemberships = isRotating && !!selectedDay && membershipsByGroup.size > 0;
-    for (const group of activeMenu.groups ?? []) {
+    for (const group of displayedMenu?.groups ?? []) {
       if (group.is_hidden || group.pos_enabled === false) continue;
-      const source: MenuItem[] = useMemberships
-        ? (membershipsByGroup.get(group.id) ?? [])
-            .filter((m) => isMembershipActiveOn(m, selectedDay as string))
-            .map((m) => itemMap.get(m.menu_item_id) ?? m.item)
-            .filter((it): it is MenuItem => !!it)
-        : (group.items ?? []).map((gi) => itemMap.get(gi.id) ?? gi);
+      // A dated carte also carries the selected series' stock and option states.
+      const groupItems = group.items ?? [];
+      const source = selectedDay ? groupItems : groupItems.map((item) => itemMap.get(item.id) ?? item);
       const items = source
         .filter((it) => it.is_active)
         .filter((it) => !q || it.name.toLowerCase().includes(q));
       if (items.length > 0) out.push({ id: group.id, name: group.name, items });
     }
     return out;
-  }, [activeMenuId, activeMenu, itemMap, search, isRotating, selectedDay, membershipsByGroup, libraryLabel]);
+  }, [activeMenuId, displayedMenu, itemMap, search, selectedDay, libraryLabel]);
 
   // Drop the category filter if the active section disappears (e.g. cleared by
   // a search), so the grid never ends up showing nothing unexpectedly.
   useEffect(() => {
-    if (activeSection !== 'all' && !sections.some((s) => s.id === activeSection)) {
+    if (!catalogueLoading && !catalogueError && activeSection !== 'all' && !sections.some((s) => s.id === activeSection)) {
       setActiveSection('all');
     }
-  }, [sections, activeSection]);
+  }, [sections, activeSection, catalogueLoading, catalogueError]);
 
   // Sections actually rendered: a single category when one is picked, else all.
   const displaySections = useMemo(
@@ -390,11 +416,13 @@ export default function NewOrderPage() {
     return m;
   }, [lines]);
 
-  function handleTile(it: MenuItem) {
-    const full = itemMap.get(it.id) ?? it;
+  function handleTile(full: MenuItem) {
     // Defensive: sold-out tiles are rendered disabled, but never let a stale
     // click add a line the order-time guard would reject.
-    if (isItemSoldOut(full)) return;
+    if (isItemSoldOut(full)) {
+      reportCommerceEvent('cart.add_failed');
+      return;
+    }
     if (full.item_type === 'combo') {
       setComboItem(full);
       return;
@@ -407,43 +435,53 @@ export default function NewOrderPage() {
     setDraftRestored(false);
     setLines((prev) => {
       const idx = prev.findIndex(
-        (l) => l.item.id === full.id && !l.selectedVariantId && l.modifiers.length === 0 && !l.notes,
+        (l) => l.sourceMenuId === (typeof activeMenuId === "number" ? activeMenuId : undefined) && l.item.id === full.id && !l.selectedVariantId && l.modifiers.length === 0 && !l.notes,
       );
       if (idx >= 0) {
         const next = [...prev];
         next[idx] = { ...next[idx], quantity: next[idx].quantity + 1 };
         return next;
       }
-      return [...prev, { uid: uid(), item: full, quantity: 1, notes: '', modifiers: [] }];
+      return [...prev, { uid: uid(), item: full, sourceMenuId: typeof activeMenuId === 'number' ? activeMenuId : undefined, quantity: 1, notes: '', modifiers: [] }];
     });
+    if (lines.length === 0) reportCommerceEvent('cart.item_added');
   }
 
   function addLine(line: NewOrderLine) {
     setDraftRestored(false);
-    setLines((prev) => [...prev, line]);
+    setLines((prev) => [...prev, {...line,sourceMenuId:typeof activeMenuId === "number"?activeMenuId:undefined}]);
+    if (lines.length === 0) reportCommerceEvent('cart.item_added');
   }
 
   function changeQty(lineUid: string, delta: number) {
+    const line = lines.find(line => line.uid === lineUid);
+    if (line && line.quantity + delta <= 0) { removeLine(lineUid); return; }
     setDraftRestored(false);
-    setLines((prev) =>
-      prev
-        .map((l) => (l.uid === lineUid ? { ...l, quantity: l.quantity + delta } : l))
-        .filter((l) => l.quantity > 0),
-    );
+    setLines(prev => prev.map(line => line.uid === lineUid ? { ...line, quantity: line.quantity + delta } : line));
   }
 
   function removeLine(lineUid: string) {
-    // Removing a *flagged* line (the row's own "Retirer") is triage, not a
-    // cart edit — it should read the same as Accept below, or the two
-    // resolve actions would leave the banner in different states for doing
-    // the same job. The trash-can on an ordinary line is still a real edit
-    // and hides the banner as before. Either way the checkout gate itself
-    // never depends on this: it reads `issues.size`, pruned synchronously
-    // right here so the disabled button and its reason clear on this same
-    // paint rather than lagging a render behind the effect below.
+    const index = lines.findIndex(line => line.uid === lineUid);
+    if (index < 0) return;
+    setRemovedLine({ line: lines[index], index, issue: issues.get(lineUid), draftPrice: draftPrices.get(lineUid), restored: draftRestored });
     if (!issues.has(lineUid)) setDraftRestored(false);
-    setLines((prev) => prev.filter((l) => l.uid !== lineUid));
-    setIssues((prev) => dropIssue(prev, lineUid));
+    setLines(prev => prev.filter(line => line.uid !== lineUid));
+    setIssues(prev => dropIssue(prev, lineUid));
+  }
+
+  function undoRemove() {
+    if (!removedLine || lines.some(line => line.uid === removedLine.line.uid)) return;
+    const { line, index, issue, draftPrice, restored } = removedLine;
+    setLines(prev => [...prev.slice(0, index), line, ...prev.slice(index)]);
+    if (issue) setIssues(prev => new Map(prev).set(line.uid, issue));
+    if (draftPrice !== undefined) setDraftPrices(prev => new Map(prev).set(line.uid, draftPrice));
+    setDraftRestored(restored);
+    setRemovedLine(null);
+  }
+
+  function backToItems() {
+    setCheckoutOpen(false);
+    requestAnimationFrame(() => continueRef.current?.focus());
   }
 
   // Lifts the block on a `price_changed` line without touching it: the price
@@ -473,7 +511,7 @@ export default function NewOrderPage() {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    clearOrderDraft(restaurantId);
+    clearOrderDraft(restaurantId, staffId);
   }
 
   /** Everything a discard has to put back to zero, cart and customer alike.
@@ -482,6 +520,8 @@ export default function NewOrderPage() {
    *  so the next order was silently composed under the wrong identity. The two
    *  halves of an order are discarded together or not at all. */
   function resetOrderComposition() {
+    setRemovedLine(null);
+    setCheckoutOpen(false);
     setLines([]);
     setIssues(new Map());
     setDraftPrices(new Map());
@@ -491,6 +531,8 @@ export default function NewOrderPage() {
   }
 
   async function handleConfirm(data: CheckoutData) {
+    if (submittingRef.current || !canManage || blockedByIssues || lines.length === 0) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -498,8 +540,9 @@ export default function NewOrderPage() {
       // Cash / card → carry the method (so an uncollected cash order still shows
       // the cash badge) and mark paid or unpaid per the "déjà encaissé ?" toggle.
       const isLink = data.paymentMethod === 'link';
-      const paymentMethod = isLink ? undefined : data.paymentMethod;
-      const paymentStatus: PaymentStatus | undefined = isLink
+      const isSumit = isLink || data.paymentMethod === 'sumit_card';
+      const paymentMethod = isSumit ? undefined : data.paymentMethod;
+      const paymentStatus: PaymentStatus | undefined = isSumit
         ? undefined
         : data.paymentCollected
           ? 'paid'
@@ -507,16 +550,19 @@ export default function NewOrderPage() {
 
       const res = await createOrder(restaurantId, {
         order_type: data.orderType,
+        event_config: data.eventConfig,
         customer_name: data.customerName.trim(),
         customer_phone: data.customerPhone.trim(),
         payment_method: paymentMethod,
         payment_status: paymentStatus,
-        payment_required: isLink,
-        force_production: data.addToProduction,
+        payment_required: false,
+        ...(isSumit ? { internal_checkout: isLink ? 'link' as const : 'card' as const } : {}),
+        production_plan: data.addToProduction,
         ...(data.fulfillment.timing === 'scheduled' && data.fulfillment.scheduledFor
           ? {
               is_scheduled: true,
               scheduled_for: data.fulfillment.scheduledFor,
+              fulfillment_series_key: data.fulfillment.seriesKey,
               scheduled_pickup_window_start: data.fulfillment.windowStart,
               scheduled_pickup_window_end: data.fulfillment.windowEnd,
             }
@@ -524,17 +570,20 @@ export default function NewOrderPage() {
         ...(data.orderType === 'delivery'
           ? {
               delivery_address: data.address.trim(),
+              delivery_address_token: data.addressToken,
+              address_choice_observation: data.addressObservation,
               delivery_city: data.city.trim() || undefined,
               delivery_floor: data.floor.trim() || undefined,
               delivery_apt: data.apt.trim() || undefined,
               delivery_notes: data.deliveryNotes.trim() || undefined,
               delivery_entry_code: data.entryCode.trim() || undefined,
-              delivery_fee: data.deliveryFee,
+              ...(data.deliveryFee !== undefined ? { delivery_fee: data.deliveryFee, ...(isLink ? { delivery_fee_fixed: true } : {}) } : {}),
             }
           : {}),
         items: lines
           .filter((l) => l.comboItemId == null)
           .map((l) => ({
+            source_menu_id: l.sourceMenuId,
             menu_item_id: l.item.id,
             quantity: l.quantity,
             selected_variant_id: l.selectedVariantId,
@@ -549,6 +598,7 @@ export default function NewOrderPage() {
           .flatMap((l) =>
             Array.from({ length: l.quantity }, () => ({
               combo_item_id: l.comboItemId as number,
+              source_menu_id: l.sourceMenuId,
               selections: (l.comboSelections ?? []).map((s) => ({
                 step_id: s.stepId,
                 menu_item_id: s.menuItemId,
@@ -580,8 +630,11 @@ export default function NewOrderPage() {
       setCheckoutOpen(false);
       setDrawerResetKey((k) => k + 1);
 
-      if (res.payment_url) {
-        setPaymentUrl(res.payment_url);
+      if (data.paymentMethod === 'sumit_card' && res.order.receipt_token) {
+        setCardOrder({ id: res.order.id, token: res.order.receipt_token });
+      } else if (res.checkout_url || res.payment_url) {
+        setEventLink(data.eventConfig?.payment_mode === "none");
+        setPaymentUrl(res.checkout_url || res.payment_url || null);
       } else {
         router.push(`/${restaurantId}/orders/all`);
       }
@@ -596,6 +649,7 @@ export default function NewOrderPage() {
             : String(err);
       setSubmitError(msg);
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -611,27 +665,28 @@ export default function NewOrderPage() {
     }
   }
 
+  if (cardOrder) {
+    return <InternalOrderPayment autoOpen restaurantId={restaurantId} orderId={cardOrder.id} receiptToken={cardOrder.token} onOrders={() => router.push(`/${restaurantId}/orders/all`)} />;
+  }
+
   // ─── Post-create payment-link screen ───────────────────────────────────────
   if (paymentUrl) {
     return (
       <div className="flex items-center justify-center py-[var(--s-12)]">
-        <div className="mx-auto flex w-full max-w-md flex-col items-center gap-[var(--s-5)] rounded-r-lg border border-[var(--line)] bg-[var(--surface)] p-[var(--s-8)] text-center duration-150 animate-in fade-in zoom-in-95">
+        <div className="mx-auto flex w-full max-w-md flex-col items-center gap-[var(--s-5)] rounded-xl border border-[var(--line)] bg-[var(--surface)] p-[var(--s-8)] text-center duration-150 animate-in fade-in zoom-in-95">
           <span className="flex size-12 items-center justify-center rounded-full bg-[var(--success-50)] text-[var(--success-500)]">
             <CheckIcon className="size-6" />
           </span>
           <div className="flex flex-col items-center gap-[var(--s-2)]">
-            <Badge tone="success" dot>{t('orderCreated')}</Badge>
-            <h1 className="text-fs-xl font-semibold">{t('paymentLinkReady')}</h1>
-            <p className="text-fs-sm text-[var(--fg-muted)]">{t('paymentLinkHint')}</p>
+            <Badge tone="warning" dot>{eventLink?eventOrderCopy[locale].awaitingDetails:t('orderCheckoutPaymentPending')}</Badge>
+            <h1 className="text-fs-xl font-semibold">{eventLink?eventOrderCopy[locale].linkReady:t('paymentLinkReady')}</h1>
+            <p className="text-fs-sm text-[var(--fg-muted)]">{eventLink?eventOrderCopy[locale].clientHint:t('sumitCustomerLinkHint')}</p>
           </div>
-          <div className="flex w-full items-center gap-2 rounded-lg border border-[var(--line-strong)] bg-[var(--surface-2)] p-[var(--s-2)] ps-[var(--s-3)]">
-            <span className="flex-1 truncate text-start text-fs-xs text-[var(--fg-muted)]">{paymentUrl}</span>
-            <Button variant="secondary" size="sm" onClick={copyPaymentUrl}>
-              {copied ? <CheckIcon /> : <CopyIcon />}
-              {copied ? t('copied') : t('copyLink')}
-            </Button>
-          </div>
-          <Button variant="primary" size="lg" className="w-full justify-center" onClick={() => router.push(`/${restaurantId}/orders/all`)}>
+          <p className="w-full break-all select-all rounded-lg border border-[var(--line)] bg-[var(--surface-2)] p-3 text-start text-fs-xs text-[var(--fg-muted)]">{paymentUrl}</p>
+          <Button size="lg" className="w-full" onClick={copyPaymentUrl}>
+            {copied ? <CheckIcon /> : <CopyIcon />}{copied ? t('copied') : t('copyLink')}
+          </Button>
+          <Button variant="secondary" size="lg" className="w-full justify-center" onClick={() => router.push(`/${restaurantId}/orders/all`)}>
             {t('goToOrders')}
           </Button>
         </div>
@@ -641,13 +696,14 @@ export default function NewOrderPage() {
 
   return (
     <div className="flex min-h-[420px] flex-col" style={{ height: 'calc(100dvh - var(--topbar-total-h) - 64px)' }}>
+      {legacyDraftAvailable && lines.length === 0 && <Button className="mb-2 self-start" variant="secondary" onClick={recoverLegacyDraft}>{t('recoverLegacyOrderDraft')}</Button>}
       <div className="mb-3 flex shrink-0 gap-2 lg:hidden" role="group" aria-label={t('newOrder')}>
-        <Button className="flex-1" variant={mobilePane === 'catalogue' ? 'primary' : 'secondary'} aria-pressed={mobilePane === 'catalogue'} onClick={() => setMobilePane('catalogue')}>{t('items')}</Button>
+        <Button className="flex-1" variant={mobilePane === 'catalogue' ? 'primary' : 'secondary'} aria-pressed={mobilePane === 'catalogue'} disabled={submitting} onClick={() => { setCheckoutOpen(false); setMobilePane('catalogue'); }}>{t('items')}</Button>
         <Button className="flex-1" variant={mobilePane === 'ticket' ? 'primary' : 'secondary'} aria-pressed={mobilePane === 'ticket'} onClick={() => setMobilePane('ticket')}>{t('orderItems')} · {itemCount}</Button>
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-r-lg border border-[var(--line)] bg-[var(--bg)] lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
+      <div className={cn(checkoutStyles.workspace, 'grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-r-lg border border-[var(--line)] bg-[var(--bg)]')}>
         {/* ─── Catalog ──────────────────────────────────────────────────── */}
-        <div className={cn("min-h-0 min-w-0 flex-col border-[var(--line)] lg:flex lg:border-e", mobilePane === 'catalogue' ? 'flex' : 'hidden')}>
+        <fieldset disabled={checkoutOpen || submitting} className={cn(checkoutStyles.catalogue, 'min-h-0 min-w-0 flex-col border-[var(--line)] lg:flex lg:border-e', mobilePane === 'catalogue' ? 'flex' : 'hidden')}>
           {/* Header: back + title + carte tabs + search + category chips */}
           <div className="shrink-0 border-b border-[var(--line)] bg-[var(--surface)] px-[var(--s-4)] pt-[var(--s-3)]">
             <div className="mb-[var(--s-3)] flex items-center gap-[var(--s-3)]">
@@ -656,10 +712,11 @@ export default function NewOrderPage() {
               </Button>
               <div className="min-w-0">
                 <h1 className="text-fs-lg font-semibold leading-tight">{t('newOrder')}</h1>
-                {activeMenuId !== null && (
-                  <p className="truncate text-fs-xs text-[var(--fg-muted)]">{activeMenu?.name ?? libraryLabel}</p>
-                )}
+
               </div>
+              <Button variant="ghost" size="sm" className="ms-auto hidden lg:inline-flex" aria-pressed={collapsed} onClick={toggleCollapsed}>
+                {collapsed ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}{t('orderCheckoutSaleMode')}
+              </Button>
             </div>
             <div className="no-scrollbar -mx-[var(--s-4)] mb-[var(--s-3)] flex gap-[var(--s-1)] overflow-x-auto border-b border-[var(--line)] px-[var(--s-4)]">
               {catalogSources.map((m) => {
@@ -668,7 +725,14 @@ export default function NewOrderPage() {
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => { setActiveMenuId(m.id); setActiveSection('all'); }}
+                    onClick={() => {
+                      if (!active) {
+                        setActiveMenuId(m.id);
+                        setSelectedCycleIndex(0);
+                        setOtherSeries(null);
+                      }
+                      setActiveSection('all');
+                    }}
                     aria-pressed={active}
                     className={cn(
                       'relative shrink-0 whitespace-nowrap px-[var(--s-2)] pb-[var(--s-2)] text-fs-sm font-medium transition-colors',
@@ -705,10 +769,13 @@ export default function NewOrderPage() {
                 )}
               </div>
               {isRotating && cycles.length > 0 && (
-                <BatchPicker cycles={cycles} selectedIndex={selectedCycleIndex} onChange={setSelectedCycleIndex} />
+                <BatchPicker cycles={cycles} selectedIndex={selectedCycleIndex} onChange={(index) => {
+                  setOtherSeries(null);
+                  setSelectedCycleIndex(index);
+                }} />
               )}
             </div>
-            {activeMenuId !== 'library' && sections.length > 0 && (
+            {!catalogueLoading && !catalogueError && activeMenuId !== 'library' && sections.length > 0 && (
               <div className="no-scrollbar -mx-[var(--s-4)] flex gap-[var(--s-2)] overflow-x-auto px-[var(--s-4)] pb-[var(--s-3)]">
                 <button
                   type="button"
@@ -753,22 +820,22 @@ export default function NewOrderPage() {
 
           {/* Scrollable item grid */}
           <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg)] p-[var(--s-4)]">
-            {loading && (
-              <div className="grid grid-cols-2 gap-[var(--s-2)] sm:grid-cols-3 xl:grid-cols-4">
+            {catalogueLoading && (
+              <div className={checkoutStyles.itemGrid}>
                 {Array.from({ length: 8 }).map((_, i) => (
                   <div key={i} className="h-[100px] animate-pulse rounded-lg border border-[var(--line)] bg-[var(--surface-2)]" />
                 ))}
               </div>
             )}
-            {loadError && <div role="alert" className="text-fs-sm text-[var(--danger-500)]"><p>{loadError}</p><Button className="mt-3" onClick={() => setLoadAttempt(n => n + 1)}>{t('retry')}</Button></div>}
-            {!loading && !loadError && sections.length === 0 && (
+            {!catalogueLoading && catalogueError && <div role="alert" className="text-fs-sm text-[var(--danger-500)]"><p>{t('loadFailed')}</p><Button className="mt-3" onClick={retryCatalogue}>{t('retry')}</Button></div>}
+            {!catalogueLoading && !catalogueError && sections.length === 0 && (
               <div className="flex flex-col items-center justify-center gap-[var(--s-2)] py-[var(--s-12)] text-center">
                 <SearchIcon className="size-7 text-[var(--fg-subtle)]" />
                 <p className="text-fs-sm text-[var(--fg-muted)]">{t('noItemsFound')}</p>
               </div>
             )}
 
-            {!loading && (
+            {!catalogueLoading && !catalogueError && (
               <div className="flex flex-col gap-[var(--s-6)]">
                 {displaySections.map((section) => {
                   const color = sectionColorById.get(section.id);
@@ -779,7 +846,7 @@ export default function NewOrderPage() {
                         <h2 className="text-fs-sm font-semibold text-[var(--fg)]">{section.name}</h2>
                         <span className="text-fs-xs font-medium text-[var(--fg-subtle)]">{section.items.length}</span>
                       </div>
-                      <div className="grid grid-cols-2 gap-[var(--s-2)] sm:grid-cols-3 xl:grid-cols-4">
+                      <div className={checkoutStyles.itemGrid}>
                         {section.items.map((it) => {
                           const qty = qtyByItem.get(it.id) ?? 0;
                           const selected = qty > 0;
@@ -792,7 +859,7 @@ export default function NewOrderPage() {
                               disabled={soldOut}
                               aria-disabled={soldOut}
                               className={cn(
-                                'group relative flex min-h-[112px] flex-col gap-3 justify-between overflow-hidden rounded-lg border bg-[var(--surface)] p-[var(--s-3)] ps-[var(--s-4)] text-start transition-colors duration-fast ease-out',
+                                'group relative flex min-h-[96px] flex-col gap-3 justify-between overflow-hidden rounded-lg border bg-[var(--surface)] p-[var(--s-3)] text-start transition-colors duration-fast ease-out',
                                 soldOut
                                   ? 'cursor-not-allowed border-[var(--line)] opacity-55'
                                   : 'active:scale-[0.97] ' +
@@ -801,11 +868,6 @@ export default function NewOrderPage() {
                                       : 'border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)]'),
                               )}
                             >
-                              {/* category accent edge */}
-                              <span
-                                className="absolute inset-y-[var(--s-2)] start-0 w-[3px] rounded-full"
-                                style={{ backgroundColor: selected && !soldOut ? 'var(--brand-500)' : color }}
-                              />
                               {soldOut ? null : selected ? (
                                 <span className="absolute end-[var(--s-2)] top-[var(--s-2)] flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--action)] px-1.5 text-fs-xs font-bold text-[var(--action-fg)] duration-200 animate-in zoom-in-50">
                                   {qty}
@@ -840,12 +902,13 @@ export default function NewOrderPage() {
               </div>
             )}
           </div>
-        </div>
+        </fieldset>
 
         {/* ─── Ticket / receipt ─────────────────────────────────────────── */}
         <aside aria-label={t('orderItems')} className={cn("min-h-0 min-w-0 flex-col bg-[var(--surface)] lg:flex", mobilePane === 'ticket' ? 'flex' : 'hidden')}>
+          <div className={cn('min-h-0 flex-1 flex-col', checkoutOpen ? 'hidden' : 'flex')}>
           {/* Header */}
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--summary-bg)] text-[var(--summary-fg)] px-[var(--s-4)] py-[var(--s-3)]">
+          <div className={cn(checkoutStyles.ticketHeader, 'flex shrink-0 items-center justify-between gap-2 border-b border-[var(--line)]')}>
             <div className="flex items-center gap-[var(--s-2)]">
               <h2 className="text-fs-md font-semibold">{t('orderItems')}</h2>
               {itemCount > 0 && <Badge tone="brand">{itemCount}</Badge>}
@@ -916,7 +979,7 @@ export default function NewOrderPage() {
                       <span className="shrink-0 tabular-nums text-fs-sm font-semibold">{money(lineTotal(l))}</span>
                     </div>
                     <div className="flex items-center gap-[var(--s-2)]">
-                      <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--line-strong)]">
+                      <div className="inline-flex items-center overflow-hidden rounded-lg border border-[var(--line)]">
                         <button type="button" onClick={() => changeQty(l.uid, -1)} aria-label={t('decrease')} className="flex size-10 items-center justify-center text-[var(--fg-muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--fg)]">
                           <MinusIcon className="size-4" />
                         </button>
@@ -952,7 +1015,8 @@ export default function NewOrderPage() {
           </div>
 
           {/* Footer: total + checkout (always visible) */}
-          <div className="shrink-0 border-t border-[var(--line)] bg-[var(--surface)] p-[var(--s-4)]">
+          <div className={cn(checkoutStyles.footer, 'shrink-0 border-t border-[var(--line)] bg-[var(--surface)]')}>
+            {removedLine && <div role="status" className="mb-3 flex items-center justify-between gap-2 text-fs-xs"><span>{t('orderCheckoutLineRemoved').replace('{name}', removedLine.line.item.name)}</span><Button variant="ghost" size="sm" onClick={undoRemove}>{t('orderCheckoutUndo')}</Button></div>}
             <div className="mb-[var(--s-3)] flex items-end justify-between">
               <span className="text-fs-sm font-medium text-[var(--fg-muted)]">{t('total')}</span>
               <span className="tabular-nums text-fs-2xl font-bold">{money(subtotal)}</span>
@@ -965,47 +1029,36 @@ export default function NewOrderPage() {
                   </p>
                 )}
                 <Button
+                  ref={continueRef}
                   variant="primary"
                   size="lg"
-                  className="h-[52px] w-full text-fs-md font-semibold"
+                  className="min-h-12 w-full text-fs-sm font-semibold"
                   disabled={lines.length === 0 || blockedByIssues}
                   onClick={() => { setSubmitError(null); setCheckoutOpen(true); }}
                 >
-                  <span className="flex w-full items-center justify-between">
-                    <span className="inline-flex items-center gap-[var(--s-2)]">
-                      <CreditCardIcon />
-                      {t('checkout')}
-                    </span>
-                    <span className="tabular-nums">{money(subtotal)}</span>
-                  </span>
+                  {t('orderCheckoutContinue')}
                 </Button>
               </>
             )}
           </div>
-        </aside>
-      </div>
-
-      <NewOrderItemModal
-        item={modalItem}
-        open={modalItem !== null}
-        onClose={() => setModalItem(null)}
-        onAdd={addLine}
-      />
-
-      <NewOrderComboModal
-        combo={comboItem}
-        restaurantId={restaurantId}
-        itemMap={itemMap}
-        serieDate={isRotating ? selectedDay : null}
-        open={comboItem !== null}
-        onClose={() => setComboItem(null)}
-        onAdd={addLine}
-      />
-
-      <NewOrderCheckoutDrawer
+          </div>
+      <NewOrderCheckoutPanel
+        cateringDetected={lines.some(line=>menus.some(menu=>menu.id===line.sourceMenuId&&menu.is_catering))}
+        sumitCheckoutEnabled={sumitCheckoutEnabled}
+        sumitHoldEnabled={sumitHoldEnabled}
+        sumitCardEnabled={sumitCheckoutEnabled && hasAnyPermission('payments.manage')}
         key={drawerResetKey}
         open={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
+        onClose={backToItems}
+        itemsSummary={<ul className="space-y-3">{lines.map(line => <li key={line.uid} className="text-fs-xs">
+          <div className="flex justify-between gap-3"><span>{line.quantity} × {line.item.name}</span><span className="shrink-0 tabular-nums">{money(lineTotal(line))}</span></div>
+          {line.optionSelections?.map(option => <p key={`${option.option_set_id}@${option.selection_index}`} className="text-[var(--fg-muted)]">{option.group_name}: {option.name}</p>)}
+          {line.selectedVariantName && <p className="text-[var(--fg-muted)]">{line.selectedVariantName}</p>}
+          {line.comboSelections?.map((selection, index) => <p key={index} className="text-[var(--fg-muted)]">{selection.quantity} × {selection.menuItemName}</p>)}
+          {line.modifiers.length > 0 && <p className="text-[var(--fg-muted)]">{line.modifiers.map(modifier => modifier.name).join(', ')}</p>}
+          {line.notes && <p className="text-[var(--fg-muted)]">{line.notes}</p>}
+        </li>)}</ul>}
+
         total={subtotal}
         itemCount={itemCount}
         submitting={submitting}
@@ -1023,6 +1076,27 @@ export default function NewOrderPage() {
         onStateChange={setDrawerState}
         initialState={restoredState ?? undefined}
       />
+        </aside>
+      </div>
+
+      <NewOrderItemModal
+        item={modalItem}
+        open={modalItem !== null}
+        onClose={() => setModalItem(null)}
+        onAdd={addLine}
+      />
+
+      <NewOrderComboModal
+        combo={comboItem}
+        restaurantId={restaurantId}
+        itemMap={itemMap}
+        serieDate={selectedSeriesKey}
+        open={comboItem !== null}
+        onClose={() => setComboItem(null)}
+        onAdd={addLine}
+      />
+
+
     </div>
   );
 }

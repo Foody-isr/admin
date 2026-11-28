@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -18,7 +18,8 @@ import {
   type CheckoutConfig,
   type AcceptOrderResult,
 } from '@/lib/api';
-import { clampWeekStartDay, getEffectiveWorkdays, isoDate, type WeekStartDay } from '@/lib/weeks';
+import { clampWeekStartDay, getEffectiveWorkdays, isoDate, restaurantCalendarDay, type WeekStartDay } from '@/lib/weeks';
+import { RestaurantTimezone } from '@/lib/restaurant-timezone-context';
 import { useWs, WsEvent } from '@/lib/ws-context';
 import { useOrderSound } from '@/lib/use-order-sound';
 import { useBrowserNotifications } from '@/lib/use-browser-notifications';
@@ -27,11 +28,12 @@ import { EditOrderDrawer } from '@/components/orders/EditOrderDrawer';
 import { OrderWhatsAppComposer } from '@/components/orders/OrderWhatsAppComposer';
 import { Checkbox } from '@/components/ui/checkbox';
 import { OrderDetailModal } from '@/components/orders/detail/OrderDetailModal';
-import { localizeOrderType } from '@/lib/orders/status-presentation';
+import { lifecycleCollectionAllowed, manualCollectionAmount, localizeOrderType } from '@/lib/orders/status-presentation';
+import { orderHandoffKind } from '@/lib/orders/order-actions';
 import { buildCustomFieldLabels } from '@/lib/orders/checkout-fields';
 import { usePermissions } from '@/lib/permissions-context';
 import DateRangePicker, { DateRange } from '@/components/DateRangePicker';
-import { useOrderSeries } from '@/lib/series';
+import { rangeForSeries, useOrderSeries } from '@/lib/series';
 import {
   PauseIcon, PlayIcon,
   ClipboardListIcon, SearchIcon, MessageCircleIcon,
@@ -56,7 +58,7 @@ import {
   type OperationsQueueKey,
 } from '@/lib/orders/operations-board';
 import styles from './orders.module.css';
-import { defaultOrdersTabForBasis } from '@/lib/orders/orders-list-preferences';
+import { initialOrdersTab } from '@/lib/orders/orders-list-preferences';
 import { RestaurantRequestGuard } from '@/lib/restaurant-request-state';
 import {
   PAYMENT_ATTENTION_FILTER,
@@ -64,6 +66,7 @@ import {
   ordersListPath,
   parseOrderIdParam,
   parseOrdersPaymentAttentionQuery,
+  parseOrdersSeriesQuery,
 } from '@/lib/orders/routes';
 import {
   DataTable,
@@ -111,10 +114,10 @@ const PAGE_SIZE = 25;
 
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
-function defaultDateRange(): { from: Date; to: Date } {
-  const from = new Date();
+function defaultDateRange(timeZone: string): DateRange {
+  const from = restaurantCalendarDay(timeZone);
   from.setHours(0, 0, 0, 0);
-  const to = new Date();
+  const to = new Date(from);
   to.setHours(23, 59, 59, 999);
   return { from, to };
 }
@@ -123,8 +126,9 @@ function defaultDateRange(): { from: Date; to: Date } {
 
 /** Restaurant orders list and route-driven detail drawer, sharing one list lifetime. */
 export default function OrdersWorkspace() {
-  const { money } = useCurrency();
+  const { money, code: currencyCode } = useCurrency();
   const { t, locale, direction } = useI18n();
+  const timeZone = useContext(RestaurantTimezone);
   const { hasAnyPermission, isOwner, roleName } = usePermissions();
   const canManage = hasAnyPermission('orders.manage');
   // Manual status correction is a management action — owner or manager only,
@@ -142,6 +146,8 @@ export default function OrdersWorkspace() {
   const paymentAttentionScope = useRef(
     parseOrdersPaymentAttentionQuery(new URLSearchParams(searchQuery)),
   ).current;
+  const linkedSeries = useRef(parseOrdersSeriesQuery(new URLSearchParams(searchQuery))).current;
+  const [dateLinkActive, setDateLinkActive] = useState(Boolean(paymentAttentionScope || linkedSeries));
   const { status: wsStatus, lastEvent, addProcessingGuard, removeProcessingGuard, isProcessing } = useWs();
 
   const { play: playSound, isEnabled: isSoundEnabled, toggle: toggleSound } = useOrderSound();
@@ -159,7 +165,7 @@ export default function OrdersWorkspace() {
   const prevEvent = useRef<WsEvent | null>(null);
 
   // Filters
-  const [activeTab, setActiveTab] = useState('active');
+  const [activeTab, setActiveTab] = useState<string>(() => initialOrdersTab(Boolean(paymentAttentionScope)));
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   const [searchSubmitted, setSearchSubmitted] = useState(() => searchParams.get('q')?.trim() ?? '');
   const [typeFilter, setTypeFilter] = useState('');
@@ -170,15 +176,16 @@ export default function OrdersWorkspace() {
     ? {
       from: new Date(`${paymentAttentionScope.from}T00:00:00`),
       to: new Date(`${paymentAttentionScope.to}T23:59:59.999`),
+      seriesKey: paymentAttentionScope.seriesKey, serviceDay: paymentAttentionScope.serviceDay,
     }
-    : defaultDateRange());
+    : defaultDateRange(timeZone));
   // The shared picker owns both calendar ranges and série ranges. `dateField`
   // only tells the API which order date the selected window applies to.
-  const [dateField, setDateField] = useState<DateBasis>(paymentAttentionScope?.dateField ?? 'created');
+  const [dateField, setDateField] = useState<DateBasis>(paymentAttentionScope?.dateField ?? (linkedSeries ? 'serie' : 'created'));
   const [defaultDateField, setDefaultDateField] = useState<DateBasis>('created');
   const [filtersReady, setFiltersReady] = useState(false);
   const [preferenceSaveFailed, setPreferenceSaveFailed] = useState(false);
-  const serieList = useOrderSeries(rid);
+  const { series: serieList, status: seriesStatus, reload: reloadSeries } = useOrderSeries(rid);
   const [page, setPage] = useState(0);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -198,7 +205,7 @@ export default function OrdersWorkspace() {
   // its direction from the OS rather than the app (wrong in Hebrew), and gave
   // the destructive and the harmless button identical weight.
   const [pendingDelete, setPendingDelete] = useState<number | null>(null);
-  const [pendingClose, setPendingClose] = useState<{ id: number; type: string } | null>(null);
+  const [pendingClose, setPendingClose] = useState<{ id: number; type: Order['order_type'] } | null>(null);
 
   // The URL is the source of truth for the open order. A direct link may point
   // outside today's filtered page, so load that order independently from the
@@ -234,11 +241,11 @@ export default function OrdersWorkspace() {
     setDetailLoadFailed(false);
     getOrder(rid, detailId)
       .then((order) => {
-        if (active) setDirectOrder(order);
+        if (active) setDirectOrder(previous => previous?.id === order.id && previous.restaurant_id === order.restaurant_id ? { ...order, ...(previous.lifecycle !== undefined && order.lifecycle === undefined ? { lifecycle: null } : {}), ...(previous.lifecycle_v2 !== undefined && order.lifecycle_v2 === undefined ? { lifecycle_v2: null } : {}) } : order);
       })
       .catch(() => {
         if (!active) return;
-        setDirectOrder(null);
+        setDirectOrder(previous => previous ? { ...previous, ...(previous.lifecycle !== undefined ? { lifecycle: null } : {}), ...(previous.lifecycle_v2 !== undefined ? { lifecycle_v2: null } : {}) } : null);
         setDetailLoadFailed(true);
       })
       .finally(() => {
@@ -246,7 +253,9 @@ export default function OrdersWorkspace() {
       });
 
     return () => { active = false; };
-  }, [rid, detailId, detailRefreshKey]);
+  // List refreshes follow mutations and WS invalidations. Refresh the detail
+  // too: mutation/WS payloads do not carry the read-only lifecycle projection.
+  }, [rid, detailId, detailRefreshKey, lastUpdated]);
 
   // First day of the week + workdays for the date picker. Loaded with the
   // restaurant; both default to "everything on" until then so the picker
@@ -289,12 +298,14 @@ export default function OrdersWorkspace() {
           setDateRange({
             from: new Date(`${paymentAttentionScope.from}T00:00:00`),
             to: new Date(`${paymentAttentionScope.to}T23:59:59.999`),
+            seriesKey: paymentAttentionScope.seriesKey, serviceDay: paymentAttentionScope.serviceDay,
           });
           setPaymentFilter(PAYMENT_ATTENTION_FILTER);
           setActiveTab('active');
         } else {
-          setDateField(preferences.orders_date_basis);
-          setActiveTab(defaultOrdersTabForBasis(preferences.orders_date_basis));
+          setDateField(linkedSeries ? 'serie' : preferences.orders_date_basis);
+          setActiveTab(initialOrdersTab(false));
+          setDateRange(defaultDateRange(timeZone));
         }
         setPage(0);
         setPreferenceSaveFailed(false);
@@ -307,12 +318,14 @@ export default function OrdersWorkspace() {
           setDateRange({
             from: new Date(`${paymentAttentionScope.from}T00:00:00`),
             to: new Date(`${paymentAttentionScope.to}T23:59:59.999`),
+            seriesKey: paymentAttentionScope.seriesKey, serviceDay: paymentAttentionScope.serviceDay,
           });
           setPaymentFilter(PAYMENT_ATTENTION_FILTER);
           setActiveTab('active');
         } else {
-          setDateField('created');
-          setActiveTab(defaultOrdersTabForBasis('created'));
+          setDateField(linkedSeries ? 'serie' : 'created');
+          setActiveTab(initialOrdersTab(false));
+          setDateRange(defaultDateRange(timeZone));
         }
         setPage(0);
         setPreferenceSaveFailed(true);
@@ -321,7 +334,18 @@ export default function OrdersWorkspace() {
         if (active) setFiltersReady(true);
       });
     return () => { active = false; };
-  }, [rid, paymentAttentionScope]);
+  }, [rid, paymentAttentionScope, linkedSeries, timeZone]);
+
+  useEffect(() => {
+    if (!filtersReady || !dateLinkActive || !linkedSeries || paymentAttentionScope) return;
+    const lot = serieList.find(item => item.key === linkedSeries.key);
+    if (lot) {
+      const day = linkedSeries.day;
+      setDateRange(rangeForSeries(lot, lot.days.some(entry => entry.date === day) || lot.committed_days?.includes(day ?? '') ? day : undefined));
+    } else if (seriesStatus === 'ready') {
+      setDateRange({ ...defaultDateRange(timeZone), seriesKey: linkedSeries.key });
+    }
+  }, [filtersReady, dateLinkActive, linkedSeries, paymentAttentionScope, serieList, seriesStatus, timeZone]);
 
   // Which columns the table shows, and in what order. Shared by every staff
   // account of this restaurant; editing it is a settings change.
@@ -394,7 +418,7 @@ export default function OrdersWorkspace() {
   // ─── Fetch ────────────────────────────────────────────────────────
 
   const fetchOrders = useCallback(async (showLoading = true) => {
-    if (!filtersReady) return;
+    if (!filtersReady || (dateField === 'serie' && !dateRange.seriesKey && !(dateLinkActive && paymentAttentionScope))) return;
     const request = ordersRequest.current.begin(rid);
     if (showLoading) setLoading(true);
     setLoadFailed(false);
@@ -405,14 +429,13 @@ export default function OrdersWorkspace() {
       sort_by: 'created_at',
       sort_dir: paymentFilter === PAYMENT_ATTENTION_FILTER ? 'asc' : 'desc',
     };
-    if (dateField === 'serie') {
-      params.from = isoDate(dateRange.from);
-      params.to = isoDate(dateRange.to);
-      params.date_field = 'serie';
-    } else {
+    const livePaymentLink = dateLinkActive && paymentAttentionScope?.live;
+    if (!livePaymentLink && (dateField !== 'serie' || !dateRange.seriesKey || dateRange.serviceDay)) {
       params.from = isoDate(dateRange.from);
       params.to = isoDate(dateRange.to);
     }
+    if (!livePaymentLink && dateField !== 'created') params.date_field = dateField;
+    if (dateField === 'serie') params.series_key = dateRange.seriesKey;
     if (tab.statuses) params.status = tab.statuses;
     else if (tab.active) params.active = true;
     // Dashboard payment attention also includes preorders before acceptance.
@@ -435,10 +458,11 @@ export default function OrdersWorkspace() {
       setOrders([]);
       setTotal(0);
       setLoadFailed(true);
+      setDirectOrder(previous => previous ? { ...previous, ...(previous.lifecycle !== undefined ? { lifecycle: null } : {}), ...(previous.lifecycle_v2 !== undefined ? { lifecycle_v2: null } : {}) } : previous);
     } finally {
       if (ordersRequest.current.isCurrent(request)) setLoading(false);
     }
-  }, [rid, activeTab, searchSubmitted, typeFilter, paymentFilter, dateRange, dateField, page, setOrders, filtersReady]);
+  }, [rid, activeTab, searchSubmitted, typeFilter, paymentFilter, dateRange, dateField, page, setOrders, filtersReady, paymentAttentionScope, dateLinkActive]);
 
   useEffect(() => {
     const guard = ordersRequest.current;
@@ -453,10 +477,11 @@ export default function OrdersWorkspace() {
     prevEvent.current = lastEvent;
 
     const { type, payload } = lastEvent;
-    if (!type.startsWith('order.')) return;
+    if(type==='production.plan.updated'){void fetchOrders();setDetailRefreshKey(k=>k+1);return;}
+    if (!type.startsWith('order.') && type !== 'payment.completed') return;
 
     const wsOrder = payload as unknown as Order;
-    if (!wsOrder?.id) return;
+    if (!wsOrder?.id || wsOrder.restaurant_id != null && wsOrder.restaurant_id !== rid) return;
     if (isProcessing(wsOrder.id)) return;
 
     // balance_due is computed and omitted by the server once it returns to
@@ -465,7 +490,13 @@ export default function OrdersWorkspace() {
     const liveOrder: Order = { ...wsOrder, balance_due: wsOrder.balance_due };
 
     if (detailId === wsOrder.id) {
-      setDirectOrder((current) => current ? { ...current, ...liveOrder } : liveOrder);
+      setDirectOrder((current) => current ? {
+        ...current, ...liveOrder,
+        // Legacy WS has no projection. Invalidate until the scoped HTTP read.
+        lifecycle: current.lifecycle !== undefined ? null : undefined,
+        lifecycle_v2: current.lifecycle_v2 !== undefined ? null : undefined,
+      } : liveOrder);
+      setDetailRefreshKey(key => key + 1);
     }
 
     // Owner deleted an order elsewhere — drop it from the list and close the
@@ -487,7 +518,7 @@ export default function OrdersWorkspace() {
     // The API applies search, dates, statuses and pagination together. A live
     // order must pass the same filters before it can enter the visible list.
     void fetchOrders(false);
-  }, [lastEvent, isProcessing, playSound, notify, t, fetchOrders, setOrders, detailId, closeOrderDetail]);
+  }, [lastEvent, isProcessing, playSound, notify, t, fetchOrders, setOrders, detailId, closeOrderDetail, rid]);
 
   // ─── Actions ──────────────────────────────────────────────────────
 
@@ -506,6 +537,7 @@ export default function OrdersWorkspace() {
     } finally {
       removeProcessingGuard(orderId);
       await fetchOrders(false);
+      if (detailId === orderId) setDetailRefreshKey(key => key + 1);
       setActionLoading(null);
     }
   };
@@ -692,11 +724,14 @@ export default function OrdersWorkspace() {
   const [paymentMethodOrderId, setPaymentMethodOrderId] = useState<number | null>(null);
   const [editCustomerId, setEditCustomerId] = useState<number | null>(null);
   const [editOpen, setEditOpen] = useState(false);
+  const [editingOrder,setEditingOrder]=useState<Order|null>(null);
+  useEffect(()=>{setEditingOrder(null);setEditOpen(false);},[rid]);
 
   const handleTakePayment = (method: PaymentMethod, reference?: string, amount?: number) => {
     if (!detailOrder) return Promise.resolve();
     const orderId = detailOrder.id;
-    const due = detailOrder.balance_due ?? detailOrder.total_amount;
+    const due = manualCollectionAmount(detailOrder, currencyCode);
+    if (due === undefined || due <= 0 || !lifecycleCollectionAllowed(detailOrder)) return Promise.resolve();
     const nextPaymentStatus: PaymentStatus = amount != null && amount < due - 0.01
       ? 'partially_paid'
       : 'paid';
@@ -736,6 +771,11 @@ export default function OrdersWorkspace() {
     });
     closeOrderDetail();
   };
+  const pendingHandoffKind = pendingClose ? orderHandoffKind(pendingClose.type) : 'service';
+  const handoffLabel = pendingHandoffKind === 'delivery' ? t('confirmOrderDelivery')
+    : pendingHandoffKind === 'pickup' ? t('confirmOrderPickup') : t('confirmOrderService');
+  const handoffDescription = pendingHandoffKind === 'delivery' ? t('confirmOrderDeliveryDesc')
+    : pendingHandoffKind === 'pickup' ? t('confirmOrderPickupDesc') : t('confirmOrderServiceDesc');
 
   // ─── Tab / search ─────────────────────────────────────────────────
 
@@ -746,7 +786,7 @@ export default function OrdersWorkspace() {
   };
 
   const totalPages = Math.ceil(total / PAGE_SIZE);
-  const today = isoDate(new Date());
+  const today = isoDate(restaurantCalendarDay(timeZone));
   const hasDateFilter =
     dateField !== defaultDateField || isoDate(dateRange.from) !== today || isoDate(dateRange.to) !== today;
   const activeFilterCount = [!!typeFilter, !!paymentFilter, hasDateFilter].filter(Boolean).length;
@@ -759,7 +799,8 @@ export default function OrdersWorkspace() {
     setSearchSubmitted('');
     setTypeFilter('');
     setPaymentFilter('');
-    setDateRange(defaultDateRange());
+    setDateLinkActive(false);
+    setDateRange(defaultDateRange(timeZone));
     setDateField(defaultDateField);
     setPage(0);
     router.replace(ordersListPath(rid), { scroll: false });
@@ -767,14 +808,20 @@ export default function OrdersWorkspace() {
 
   const changeDateField = useCallback((nextBasis: DateBasis) => {
     setDateField(nextBasis);
-    setDefaultDateField(nextBasis);
-    setActiveTab(defaultOrdersTabForBasis(nextBasis));
+    setDateLinkActive(false);
     setPage(0);
     closeOrderDetail();
+  }, [closeOrderDetail]);
+
+  const saveDateBasis = async (nextBasis: DateBasis | null) => {
+    const preferences = await updateDisplayPreferences(rid, nextBasis
+      ? { orders_date_basis: nextBasis }
+      : { reset_orders_date_basis: true });
+    setDefaultDateField(preferences.orders_date_basis);
+    if (preferences.orders_date_basis !== dateField) setDateRange(defaultDateRange(timeZone));
+    changeDateField(preferences.orders_date_basis);
     setPreferenceSaveFailed(false);
-    void updateDisplayPreferences(rid, { orders_date_basis: nextBasis })
-      .catch(() => setPreferenceSaveFailed(true));
-  }, [rid, closeOrderDetail]);
+  };
 
   const typeOptions = [{ value: '', label: t('all') }, { value: 'dine_in', label: t('dineIn') }, { value: 'pickup', label: t('pickup') }, { value: 'delivery', label: t('delivery') }];
   const paymentOptions = [{ value: PAYMENT_ATTENTION_FILTER, label: t('ordersPaymentsToProcess') }, { value: 'paid', label: t('paid') }, { value: 'partially_paid', label: t('partiallyPaid') }, { value: 'pending', label: t('pending') }, { value: 'unpaid', label: t('unpaid') }, { value: 'refunded', label: t('refunded') }];
@@ -822,12 +869,12 @@ export default function OrdersWorkspace() {
             </div>
             <Button type="submit" variant="ghost" className={styles.searchButton}>{t('search')}</Button>
           </form>
-          <DateRangePicker value={dateRange} onChange={range => { setDateRange(range); setPage(0); }}
+          <DateRangePicker value={dateRange} onChange={range => { setDateLinkActive(false); setDateRange(range); setPage(0); }}
+            triggerContent={dateLinkActive && paymentAttentionScope?.live ? t('ordersPaymentsToProcess') : undefined}
             triggerClassName={`list-filter-button ${styles.dateFilter}`}
-            triggerContent={<span dir="ltr" title={t(dateField === 'created' ? 'orderDate' : 'dateBasisSerieOption')}>{[dateRange.from, dateRange.to].map(date => `${date.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })} ${date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`).join(' - ')}</span>}
             weekStartDay={weekStartDay} workdays={workdays}
-            restaurantId={rid} basis={dateField} onBasisChange={changeDateField} series={serieList}
-            defaultToCurrentSerie={filtersReady && !paymentAttentionScope} />
+            restaurantId={rid} basis={dateField} onBasisChange={changeDateField} onSaveDefaultBasis={saveDateBasis} series={serieList}
+            seriesStatus={seriesStatus} onSeriesUpdated={hasAnyPermission('settings.edit') ? reloadSeries : undefined} defaultToCurrentSerie={filtersReady && !dateLinkActive} />
           <ListChoiceFilter label={t('type')} options={typeOptions} value={typeFilter} onChange={value => { setTypeFilter(value); setPage(0); }} />
           <div className={styles.secondaryFilters}>
             <ListChoiceFilter label={t('paymentStatus')} options={[{ value: '', label: t('all') }, ...paymentOptions]} value={paymentFilter} onChange={value => { setPaymentFilter(value); setPage(0); }} />
@@ -839,6 +886,7 @@ export default function OrdersWorkspace() {
           <span>{t('total')}: {total}</span>
         </div>
         {wsStatus !== 'connected' && <p role="status" className="text-sm text-[var(--fg-muted)]">{t(wsStatus === 'connecting' ? 'connecting' : 'offline')}</p>}
+        {dateField === 'serie' && (seriesStatus === 'error' || (linkedSeries && dateLinkActive && seriesStatus === 'ready' && !dateRange.seriesKey)) && <p role="alert" className="text-sm text-[var(--danger-600)]">{t('couldNotLoad')}</p>}
         {preferenceSaveFailed && <p role="status" className="text-sm text-[var(--warning-600)]">{t('displayPreferenceSaveFailed')}</p>}
 
         {paused && (
@@ -1021,11 +1069,12 @@ export default function OrdersWorkspace() {
         onMarkServed={() => detailOrder && handleMarkServed(detailOrder.id)}
         onOutForDelivery={() => detailOrder && handleOutForDelivery(detailOrder.id)}
         onMarkDelivered={() => detailOrder && handleMarkDelivered(detailOrder.id)}
+        onRetry={() => setDetailRefreshKey(key => key + 1)}
         onTakePayment={() => setPaymentOpen(true)}
         onCloseOrder={() =>
           detailOrder && setPendingClose({ id: detailOrder.id, type: detailOrder.order_type })
         }
-        onEdit={() => setEditOpen(true)}
+        onEdit={() => {setEditingOrder(detailOrder);setEditOpen(true);}}
         onConfirmWeights={() => setWeightsOpen(true)}
         onEditCustomer={() => detailOrder && setEditCustomerId(detailOrder.id)}
         onToggleForceProduction={() => detailOrder && handleToggleForceProduction(detailOrder.id, !detailOrder.force_production)}
@@ -1038,18 +1087,18 @@ export default function OrdersWorkspace() {
       {/* Edit order items */}
       <EditOrderDrawer
         open={editOpen}
-        order={detailOrder}
+        order={editingOrder}
         restaurantId={rid}
         onClose={() => setEditOpen(false)}
-        onSaved={fetchOrders}
+        onSaved={()=>{void fetchOrders();setDetailRefreshKey(k=>k+1);}}
       />
 
       {/* Take Payment dialog */}
       <TakePaymentDialog
         allowCash={allowCash}
-        open={paymentOpen}
+        open={paymentOpen && !!detailOrder && manualCollectionAmount(detailOrder, currencyCode) !== undefined}
         onOpenChange={setPaymentOpen}
-        totalAmount={detailOrder?.balance_due ?? detailOrder?.total_amount ?? 0}
+        totalAmount={detailOrder ? manualCollectionAmount(detailOrder, currencyCode) ?? 0 : 0}
         onConfirm={handleTakePayment}
         discountAmount={detailOrder?.discount_amount}
         discountLabel={detailOrder?.discount?.code}
@@ -1099,9 +1148,9 @@ export default function OrdersWorkspace() {
       <ConfirmDialog
         open={pendingClose != null}
         onOpenChange={(v) => { if (!v) setPendingClose(null); }}
-        title={t('closeOrder')}
-        description={t('closeOrderConfirm')}
-        confirmLabel={t('confirm')}
+        title={handoffLabel}
+        description={handoffDescription}
+        confirmLabel={handoffLabel}
         cancelLabel={t('cancel')}
         onConfirm={() => {
           const p = pendingClose;
@@ -1151,8 +1200,9 @@ export default function OrdersWorkspace() {
 
       {/* Fix a misspelled customer name / delivery address */}
       <EditCustomerDialog
+        restaurantId={rid}
         open={editCustomerId !== null}
-        order={orders.find((o) => o.id === editCustomerId) ?? null}
+        order={detailOrder?.id === editCustomerId ? detailOrder : orders.find((o) => o.id === editCustomerId) ?? null}
         onOpenChange={(v) => { if (!v) setEditCustomerId(null); }}
         onConfirm={handleEditCustomerConfirm}
       />

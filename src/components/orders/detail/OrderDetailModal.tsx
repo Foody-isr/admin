@@ -10,12 +10,15 @@ import { OrderWhatsAppComposer } from '@/components/orders/OrderWhatsAppComposer
 import type { WhatsAppMessageKind, WhatsAppChannel } from '@/lib/orders/whatsapp-composer';
 import type { AcceptOrderResult, CheckoutConfig, Order } from '@/lib/api';
 
+import { LifecycleOperations } from './LifecycleOperations';
 import { OrderDetailShell } from './OrderDetailShell';
+import { EventOrderSummary } from '../EventOrderSummary';
 import { OrderDetailHead, OrderDetailSummary, OrderDetailLoadingHead } from './OrderDetailHead';
 import { CommandBar } from './CommandBar';
 import { OrderOverflowMenu } from './menus/OrderOverflowMenu';
 import { WorkflowStepper } from './spine/WorkflowStepper';
 import styles from './order-detail.module.css';
+import { usePermissions } from '@/lib/permissions-context';
 import { ActivityTimeline } from './spine/ActivityTimeline';
 import { DeliverySlotAssignment } from '@/components/orders/DeliverySlotAssignment';
 import { ScheduledBanner } from './spine/ScheduledCallout';
@@ -42,6 +45,7 @@ export interface OrderDetailModalProps {
   canOverride?: boolean;
   isLoading: boolean;
   onClose: () => void;
+  onRetry?: () => void;
   onAccept: () => void | Promise<AcceptOrderResult | undefined>;
   onReject: () => void;
   onDelete?: () => void;
@@ -83,13 +87,14 @@ export interface OrderDetailModalProps {
 }
 
 export function OrderDetailModal({
-  order, canManage, canDelete, canOverride, isLoading, onClose, onAccept, onReject, onDelete,
+  order, canManage, canDelete, canOverride, isLoading, onClose, onRetry, onAccept, onReject, onDelete,
   onOverride, onCorrectPayment, onCorrectPaymentMethod, onReactivate, onSendToKitchen, onMarkReady, onMarkServed,
   onOutForDelivery, onMarkDelivered, onTakePayment, onCloseOrder, onEdit, onConfirmWeights,
   onEditCustomer, onToggleForceProduction, restaurantName, restaurantDefaultLocale, customFieldLabels, checkoutConfig,
 }: OrderDetailModalProps) {
   const { t, direction } = useI18n();
-  const { symbol: currencySign } = useCurrency();
+  const {hasAnyPermission}=usePermissions();
+  const { symbol: currencySign, code: currencyCode } = useCurrency();
 
   const [message, setMessage] = useState<{ kind: WhatsAppMessageKind; channel: WhatsAppChannel } | null>(null);
   const [referenceView, setReferenceView] = useState<OrderReferenceView | null>(null);
@@ -122,7 +127,7 @@ export function OrderDetailModal({
 
   const caps = deriveOrderCapabilities(
     order,
-    { canManage, canOverride, canDelete },
+    { canManage, canPlanProduction: hasAnyPermission('kitchen.manage'), canOverride, canDelete, currencyCode },
     {
       onConfirmWeights: !!onConfirmWeights,
       onOverride: !!onOverride,
@@ -237,9 +242,10 @@ export function OrderDetailModal({
             onPrimary={(action) => { void handlePrimary(action); }}
           />
         </OrderDetailHead>}
-        summary={<OrderDetailSummary order={order} isCancelled={caps.isCancelled} />}
+        summary={<OrderDetailSummary order={order} isCancelled={caps.isCancelled} onRetry={onRetry} />}
         center={
           <>
+            <EventOrderSummary key={order.id} order={order}/>
             {/* Alerts head the ticket, and TicketItems opens with its own
                 settlement banners, so the whole alarm stack stays contiguous. */}
             {!canManage && order.delivery_slot_pending && <p role="status" className="mb-4 text-fs-sm">{t('deliverySlotPending')}</p>}
@@ -260,6 +266,7 @@ export function OrderDetailModal({
                 <CancellationCallout order={order} t={t} />
               </div>
             )}
+            <LifecycleOperations order={order} canManage={canManage} disabled={isLoading} onChanged={onRetry} />
             <TicketItems
               order={order}
               categoryGroups={categoryGroups}

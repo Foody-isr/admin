@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import {
@@ -16,7 +16,7 @@ import {
   Store,
 } from "lucide-react";
 import {
-  ApiError,
+  ApiError, setMenuEventUsage,
   getRestaurant,
   listMenus,
   listAllItems,
@@ -42,7 +42,7 @@ import {
   type AvailabilityOverride,
 } from "@/lib/api";
 import { useDialogReturnFocus } from "@/lib/use-dialog-return-focus";
-import { stockErrors } from "@/lib/carte-editor";
+import { carteGroupChildren, carteGroupHasAncestor, stockErrors } from "@/lib/carte-editor";
 import { useCurrency, useI18n } from "@/lib/i18n";
 import { usePermissions } from "@/lib/permissions-context";
 import { Button, ConfirmDialog } from "@/components/ds";
@@ -54,6 +54,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { BatchPicker } from "@/components/menu/BatchPicker";
+import { MenuImageField } from "@/components/menu/MenuImageField";
 import ItemUnsavedDialog from "@/components/menu-item/ItemUnsavedDialog";
 import { useItemLeaveGuard } from "@/components/menu-item/useItemLeaveGuard";
 import { StockPreparation } from "./StockPreparation";
@@ -62,6 +63,7 @@ import { CarteGroups } from "./CarteGroups";
 import { CarteItemPicker } from "./CarteItemPicker";
 import ActionMenu from "@/components/common/ActionMenu";
 import styles from "./CarteEditor.module.css";
+import { eventOrderCopy } from "@/lib/orders/event-order-copy";
 
 type Hour = {
   day_of_week: number;
@@ -148,6 +150,30 @@ const blankGroup = (): CarteDraftGroup => ({
   banner_focal_y: 50,
   item_ids: [],
 });
+
+type PreviewGroup = Pick<CarteDraftGroup, "key" | "parent_key" | "name"> & { items: MenuItem[] };
+
+function previewGroupCards(
+  children: Map<string, PreviewGroup[]>,
+  money: (amount: number) => string,
+  parentKey = "",
+): ReactNode {
+  return children.get(parentKey)?.map((group) => (
+    <section key={group.key} className="space-y-3">
+      <h3 className="text-xl font-semibold">{group.name}</h3>
+      {group.items.length > 0 && <div className="divide-y">
+        {group.items.map((item) => (
+          <div className="flex justify-between gap-4 py-3" key={item.id}>
+            <span>{item.name}</span>
+            <span>{money(item.price)}</span>
+          </div>
+        ))}
+      </div>}
+      {children.has(group.key) && <div className={styles.subgroups}>{previewGroupCards(children, money, group.key)}</div>}
+    </section>
+  ));
+}
+
 export default function CarteEditorPage() {
   const { restaurantId, menuId, groupId } = useParams();
   const pathname = usePathname();
@@ -202,7 +228,7 @@ function CarteEditor({
   const [groupKey, setGroupKey] = useState<string | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
   const [choosePickerTarget, setChoosePickerTarget] = useState(false);
-  const [preview, setPreview] = useState<Menu | null>(null);
+  const [preview, setPreview] = useState<{ name: string; groups: PreviewGroup[] } | null>(null);
   const [historyItem, setHistoryItem] = useState<number | null>(null);
   const [confirmation, setConfirmation] = useState<
     "publish" | "discard" | null
@@ -254,7 +280,7 @@ function CarteEditor({
         setItems(library);
         setBatch(config);
         const key = found.is_weekly_rotating
-          ? config.upcoming_cycles?.[0]?.fulfillment_days?.[0]?.date
+          ? config.upcoming_cycles?.[0]?.series_key ?? config.upcoming_cycles?.[0]?.fulfillment_days?.[0]?.date
           : null;
         if (found.is_weekly_rotating && !key) {
           setError(translation.current("carteBatchRequired"));
@@ -302,6 +328,10 @@ function CarteEditor({
       setDoc((prev) => (prev ? { ...prev, ...patch } : prev));
   };
   const group = doc?.groups.find((g) => g.key === groupKey);
+  const groupsByKey = new Map(doc?.groups.map((entry) => [entry.key, entry]));
+  const parentOptions = group && doc ? doc.groups.filter((entry) =>
+    entry.key !== group.key && !carteGroupHasAncestor(groupsByKey, entry.key, group.key),
+  ) : [];
   const updateGroup = (key: string, patch: Partial<CarteDraftGroup>) => {
     if (doc)
       edit({
@@ -312,6 +342,12 @@ function CarteEditor({
     const row = stock?.rows.find((r) => r.item.id === limit.menu_item_id);
     return !row || stockErrors(limit, row);
   });
+  const hasChanges = dirty || !!state?.has_draft;
+  const seriesNeedsPublication =
+    menu?.publication_enabled && state?.is_weekly_rotating && state.published_revision === 0;
+  const canPublish =
+    canEdit && !busy && !loading && !invalidStock && state?.series_key === date &&
+    (hasChanges || seriesNeedsPublication);
   const run = async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
     if (lock.current) return;
     lock.current = true;
@@ -344,9 +380,9 @@ function CarteEditor({
     return false;
   }
   async function publish() {
-    if (!doc || !state || date === null || !canEdit || invalidStock) return;
+    if (!canPublish || !doc || !state || date === null) return;
     await run(async () => {
-      const saved = dirty
+      const saved = dirty || !state.has_draft
         ? await saveCarteDraft(rid, mid, date, {
             revision: state.revision,
             base_revision: state.base_revision,
@@ -357,6 +393,7 @@ function CarteEditor({
       accept(saved);
       const published = await publishCarteDraft(rid, mid, date, saved.revision);
       accept(published);
+      setMenu((current) => current && { ...current, publication_enabled: true });
       setStock(await getSalesStock(rid, date));
     });
   }
@@ -380,7 +417,16 @@ function CarteEditor({
     if (!doc || date === null) return;
     const result = await run(() => previewCarteDraft(rid, mid, date, doc));
     if (result) {
-      setPreview(result.menu);
+      const groups = doc.groups.flatMap((group, index) => {
+        const projected = result.menu.groups?.[index];
+        return projected && projected.web_enabled && !projected.is_hidden ? [{
+          key: group.key,
+          parent_key: group.parent_key,
+          name: projected.name,
+          items: projected.items ?? [],
+        }] : [];
+      });
+      setPreview({ name: result.menu.name, groups });
       setPanel("preview");
     }
   }
@@ -441,18 +487,17 @@ function CarteEditor({
   const goSeries = (next: number) =>
     guard.requestAction(() => {
       setIndex(next);
-      setDate(batch?.upcoming_cycles[next]?.fulfillment_days?.[0]?.date ?? "");
+      setDate(batch?.upcoming_cycles[next]?.series_key ?? batch?.upcoming_cycles[next]?.fulfillment_days?.[0]?.date ?? "");
       setPanel(null);
       setGroupKey(null);
       setPicker(null);
     });
-  function addGroup() {
-    if (!doc || !canEdit) return;
-    const value = blankGroup();
+  function addGroup(parentKey = "") {
+    if (!doc || !canEdit || busy) return;
+    const value = { ...blankGroup(), parent_key: parentKey };
     edit({ groups: [...doc.groups, value] });
     setGroupKey(value.key);
   }
-  const hasChanges = dirty || !!state?.has_draft;
   const statusText = busy
     ? t("saving")
     : dirty
@@ -461,7 +506,9 @@ function CarteEditor({
         ? t("carteSaved")
         : state?.published_revision
           ? t("cartePublished")
-          : t("carteLiveStatus");
+          : seriesNeedsPublication
+            ? t("cartePendingChange")
+            : t("carteLiveStatus");
   const navigate = (path: string) =>
     guard.requestAction(() => router.push(path));
   return (
@@ -586,7 +633,7 @@ function CarteEditor({
             {t("carteSaveDraft")}
           </Button>
           <Button
-            disabled={!canEdit || busy || invalidStock || !hasChanges}
+            disabled={!canPublish}
             onClick={() => setConfirmation("publish")}
           >
             {t("cartePublish")}
@@ -641,7 +688,7 @@ function CarteEditor({
             {
               label: t("carteAddGroup"),
               disabled: !canEdit || busy || !doc,
-              onClick: addGroup,
+              onClick: () => addGroup(),
             },
           ]}
         >
@@ -688,6 +735,7 @@ function CarteEditor({
             busy={busy}
             onEdit={edit}
             onGroupSettings={setGroupKey}
+            onAddSubgroup={addGroup}
             onChooseItems={(key) => {
               setPicker(key);
               setChoosePickerTarget(false);
@@ -709,7 +757,7 @@ function CarteEditor({
               type="button"
               className={styles.addGroup}
               disabled={busy}
-              onClick={addGroup}
+              onClick={() => addGroup()}
             >
               <Plus aria-hidden />
               <span>{t("carteAddGroupCard")}</span>
@@ -736,7 +784,7 @@ function CarteEditor({
               {t("carteSaveDraft")}
             </Button>
             <Button
-              disabled={!canEdit || busy || invalidStock}
+              disabled={!canPublish}
               onClick={() => setConfirmation("publish")}
             >
               {t("cartePublish")}
@@ -778,6 +826,7 @@ function CarteEditor({
           </DialogHeader>
           {panel === "settings" && doc && (
             <div className="space-y-4">
+              {menu&&<label className="flex items-center gap-2"><input type="checkbox" checked={!!menu.is_catering} disabled={!canEdit||busy} onChange={async e=>{const checked=e.target.checked;try{await setMenuEventUsage(rid,menu.id,checked);setMenu({...menu,is_catering:checked});}catch{setError(eventOrderCopy[locale].saveError);}}}/>{eventOrderCopy[locale].carteSetting}</label>}
               <label className="block space-y-1">
                 <span>{t("name")}</span>
                 <input
@@ -837,24 +886,7 @@ function CarteEditor({
           {panel === "preview" && preview && (
             <div className="space-y-6">
               <h2 className="text-2xl font-semibold">{preview.name}</h2>
-              {preview.groups
-                ?.filter((g) => g.web_enabled && !g.is_hidden)
-                .map((g, i) => (
-                  <section key={`${g.id}.${i}`}>
-                    <h3 className="text-xl mb-3 font-semibold">{g.name}</h3>
-                    <div className="divide-y">
-                      {g.items?.map((item) => (
-                        <div
-                          className="py-3 flex justify-between gap-4"
-                          key={item.id}
-                        >
-                          <span>{item.name}</span>
-                          <span>{money(item.price)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                ))}
+              {previewGroupCards(carteGroupChildren(preview.groups), money)}
               {doc?.stocks?.length ? (
                 <p className="text-sm">{t("cartePreviewStocksHint")}</p>
               ) : null}
@@ -890,18 +922,14 @@ function CarteEditor({
                   }
                 />
               </label>
-              <label className="block space-y-1">
-                <span>{t("carteGroupImage")}</span>
-                <input
-                  className="input"
-                  type="url"
-                  value={group.image_url}
-                  disabled={!canEdit || busy}
-                  onChange={(e) =>
-                    updateGroup(group.key, { image_url: e.target.value })
-                  }
-                />
-              </label>
+              <MenuImageField
+                key={group.key}
+                restaurantId={rid}
+                label={t("carteGroupImage")}
+                value={group.image_url}
+                disabled={!canEdit || busy}
+                onChange={(image_url) => updateGroup(group.key, { image_url })}
+              />
               <label className="block space-y-1">
                 <span>{t("carteParentGroup")}</span>
                 <select
@@ -913,8 +941,7 @@ function CarteEditor({
                   }
                 >
                   <option value="">{t("none")}</option>
-                  {doc?.groups
-                    .filter((v) => v.key !== group.key)
+                  {parentOptions
                     .map((v) => (
                       <option value={v.key} key={v.key}>
                         {v.name || t("carteUntitled")}

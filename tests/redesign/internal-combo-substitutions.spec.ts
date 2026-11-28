@@ -18,7 +18,7 @@ async function install(page: Page, locale = 'fr', sized = false) {
  const orders: Record<string, any>[]=[];
  const replacements: Record<string, any>[]=[];
  await page.addInitScript(locale => {
-  localStorage.setItem('foody_restaurant_token','isolated-ui-fixture');
+  localStorage.setItem('foody_restaurant_portal_session','fp1p.e30.fixture.00');
   localStorage.setItem('foody_restaurant_user',JSON.stringify({id:1,full_name:'Équipe démo',role:'owner'}));
   localStorage.setItem('foody_restaurant_ids','[1]');
   localStorage.setItem('foody-admin-locale',locale);
@@ -42,10 +42,13 @@ async function start(page:Page){await page.goto('/1/orders/new');await page.getB
 async function submit(page:Page,state:Awaited<ReturnType<typeof install>>){
  const ticket=page.getByRole('complementary',{name:'Articles de la commande',exact:true});
  await expect(ticket).toContainText('100.00');
- await ticket.getByRole('button',{name:/^Encaisser/}).click();
- await modal(page).getByRole('combobox',{name:'Nom du client',exact:true}).fill('Client démo');
- await modal(page).getByRole('combobox',{name:'Numéro de téléphone',exact:true}).fill('0500000000');
- await modal(page).getByRole('button',{name:/^Créer la commande/}).click();
+ await ticket.getByRole('button',{name:'Continuer',exact:true}).click();
+ await page.getByRole('region',{name:'Finaliser la commande',exact:true}).getByRole('combobox',{name:'Nom du client',exact:true}).fill('Client démo');
+ await page.getByRole('region',{name:'Finaliser la commande',exact:true}).getByRole('combobox',{name:'Numéro de téléphone',exact:true}).fill('0500000000');
+ await page.getByRole('region',{name:'Finaliser la commande',exact:true}).getByRole('button',{name:'Continuer',exact:true}).click();
+ await page.getByRole('region',{name:'Finaliser la commande',exact:true}).getByRole('radio',{name:'Payer plus tard',exact:true}).check();
+ await page.getByRole('group',{name:'Ajouter au plan de production',exact:true}).getByRole('radio',{name:'Non',exact:true}).check();
+ await page.getByRole('region',{name:'Finaliser la commande',exact:true}).getByRole('button',{name:/^Créer la commande/}).click();
  await expect.poll(()=>state.orders.length).toBe(1);
  return state.orders[0].combos[0].selections;
 }

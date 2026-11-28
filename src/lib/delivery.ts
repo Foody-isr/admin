@@ -2,6 +2,13 @@ import { apiFetch } from '@/lib/api';
 import type { Order } from '@/lib/api';
 
 export type RouteStopStatus = 'pending' | 'arrived' | 'delivered' | 'skipped';
+export const deliveryIssueLabels = {
+  customer_absent: 'courierIssueCustomerAbsent',
+  wrong_address: 'courierIssueWrongAddress',
+  other: 'courierIssueOther',
+} as const;
+
+export type DeliveryIssueReason = keyof typeof deliveryIssueLabels;
 export type DeliveryRouteStatus = 'draft' | 'active' | 'completed' | 'cancelled';
 
 export interface RouteStop {
@@ -9,6 +16,10 @@ export interface RouteStop {
   order_id: number;
   sequence: number;
   status: RouteStopStatus;
+  navigation_started_at?: string;
+  destination_locked?: boolean;
+  issue_reason?: DeliveryIssueReason;
+  issue_review_at?: string;
   customer_name: string;
   customer_phone: string;
   address: string;
@@ -26,6 +37,7 @@ export interface RouteStop {
   needs_geocode: boolean;
   coordinate_provider?: string;
   navigation_verified?: boolean;
+  estimated_position?: boolean;
 }
 
 export interface CourierLocationDTO {
@@ -59,13 +71,15 @@ export interface DeliveryRoute {
   est_waiting_s?: number;
   est_service_s?: number;
   needs_recalculation?: boolean;
+  calculation_pending?: boolean;
+  calculation_revision?: number;
   routing_error?: 'location service quota exceeded' | 'routing service unavailable' | 'some deliveries could not be routed';
   stop_service_minutes?: number;
   customer_window_minutes?: number | null;
   respect_order_windows?: boolean;
   stops: RouteStop[];
   last_location?: CourierLocationDTO | null;
-  routing_provider?: 'google' | 'geoapify' | 'approximate';
+  routing_provider?: 'google' | 'approximate';
   route_geometry?: RoadLeg[];
 }
 
@@ -81,13 +95,6 @@ export interface RouteSettingsInput {
   end_address: string;
 }
 
-export interface StopAddressInput {
-  address: string;
-  city: string;
-  lat?: number;
-  lng?: number;
-}
-
 function q(restaurantId: number, extra?: Record<string, string>): string {
   const sp = new URLSearchParams({ restaurant_id: String(restaurantId), ...(extra ?? {}) });
   return sp.toString();
@@ -95,6 +102,33 @@ function q(restaurantId: number, extra?: Record<string, string>): string {
 
 function courierQuery(restaurantId: number, courierId?: number): string {
   return q(restaurantId, courierId === undefined ? undefined : { courier_id: String(courierId) });
+}
+
+/** A compact entry in the restaurant's archive, without stop or customer details. */
+export interface DeliveryHistoryEntry {
+  id: number;
+  date: string;
+  courier_id: number;
+  stop_count: number;
+  status: DeliveryRouteStatus;
+}
+
+export interface DeliveryHistoryPage {
+  routes: DeliveryHistoryEntry[];
+  couriers?: { id: number; name: string }[];
+  next_cursor?: string;
+}
+
+/** Reads an archive page across service dates, optionally restricted to one courier. */
+export function listDeliveryHistory(rid: number, courier: number | null, cursor: string, signal: AbortSignal) {
+  const query = q(rid, { ...(courier ? { courier_id: String(courier) } : {}), ...(cursor ? { cursor } : {}) });
+  return apiFetch<DeliveryHistoryPage>(`/api/v1/delivery/routes/history?${query}`, rid, { signal });
+}
+
+/** Loads the stops of one historic route owned by the restaurant. */
+export async function getDeliveryHistoryRoute(rid: number, id: number, signal: AbortSignal) {
+  const result = await apiFetch<{ route: DeliveryRoute }>(`/api/v1/delivery/routes/history/${id}?${q(rid)}`, rid, { signal });
+  return result.route;
 }
 
 /** The current courier's active or next assigned route. */
@@ -113,7 +147,7 @@ export async function listAvailableDeliveries(restaurantId: number): Promise<Ord
   return data.orders ?? [];
 }
 
-/** Start the current or superadmin-selected courier’s assigned route. */
+/** Start the current or owner- or superadmin-selected courier’s assigned route. */
 export async function startRoute(restaurantId: number, routeId: number, courierId?: number): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/start?${courierQuery(restaurantId, courierId)}`, restaurantId,
@@ -122,7 +156,33 @@ export async function startRoute(restaurantId: number, routeId: number, courierI
   return data.route;
 }
 
-/** Record arrival on the current or superadmin-selected courier’s route. */
+/** Reserve a stop for navigation before leaving Foody. */
+export async function beginStopNavigation(restaurantId: number, routeId: number, stopId: number, courierId?: number): Promise<DeliveryRoute> {
+  const data = await apiFetch<{ route: DeliveryRoute }>(
+    `/api/v1/delivery/routes/${routeId}/stops/${stopId}/navigate?${courierQuery(restaurantId, courierId)}`, restaurantId,
+    { method: 'POST' },
+  );
+  return data.route;
+}
+
+/** Record an unsuccessful delivery attempt for manager follow-up. */
+export async function reportStopIssue(restaurantId: number, routeId: number, stopId: number, reason: DeliveryIssueReason, courierId?: number): Promise<DeliveryRoute> {
+  const data = await apiFetch<{ route: DeliveryRoute }>(
+    `/api/v1/delivery/routes/${routeId}/stops/${stopId}/issue?${courierQuery(restaurantId, courierId)}`, restaurantId,
+    { method: 'POST', body: JSON.stringify({ reason }) },
+  );
+  return data.route;
+}
+
+/** Ask the assigned courier to resume the route via their registered push devices. */
+export function remindRouteCourier(restaurantId: number, routeId: number): Promise<{ accepted: number }> {
+  return apiFetch<{ accepted: number }>(
+    `/api/v1/delivery/routes/${routeId}/courier-reminder?${q(restaurantId)}`, restaurantId,
+    { method: 'POST' },
+  );
+}
+
+/** Record arrival on the current or owner- or superadmin-selected courier’s route. */
 export async function markArrived(restaurantId: number, routeId: number, stopId: number, courierId?: number): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/stops/${stopId}/arrived?${courierQuery(restaurantId, courierId)}`, restaurantId,
@@ -131,7 +191,7 @@ export async function markArrived(restaurantId: number, routeId: number, stopId:
   return data.route;
 }
 
-/** Confirm delivery on the current or superadmin-selected courier’s route. */
+/** Confirm delivery on the current or owner- or superadmin-selected courier’s route. */
 export async function markStopDelivered(restaurantId: number, routeId: number, stopId: number, courierId?: number): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/stops/${stopId}/delivered?${courierQuery(restaurantId, courierId)}`, restaurantId,
@@ -140,18 +200,11 @@ export async function markStopDelivered(restaurantId: number, routeId: number, s
   return data.route;
 }
 
-export async function addStops(restaurantId: number, routeId: number, orderIds: number[]): Promise<DeliveryRoute> {
+/** Insert a delivery at a specific position in an existing draft. */
+export async function insertPlannedStop(restaurantId: number, routeId: number, orderId: number, beforeStopId?: number): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
-    `/api/v1/delivery/routes/${routeId}/stops?${q(restaurantId)}`, restaurantId,
-    { method: 'POST', body: JSON.stringify({ order_ids: orderIds }) },
-  );
-  return data.route;
-}
-
-export async function removeStop(restaurantId: number, routeId: number, stopId: number): Promise<DeliveryRoute> {
-  const data = await apiFetch<{ route: DeliveryRoute }>(
-    `/api/v1/delivery/routes/${routeId}/stops/${stopId}?${q(restaurantId)}`, restaurantId,
-    { method: 'DELETE' },
+    `/api/v1/delivery/routes/${routeId}/insert-stop?${q(restaurantId)}`, restaurantId,
+    { method: 'POST', body: JSON.stringify({ order_id: orderId, before_stop_id: beforeStopId }) },
   );
   return data.route;
 }
@@ -166,10 +219,10 @@ export async function unassignRouteStop(restaurantId: number, routeId: number, s
   return data.route;
 }
 
-/** Save stop order, checking the selected courier when supplied. */
-export async function reorderStops(restaurantId: number, routeId: number, stopIds: number[], courierId?: number): Promise<DeliveryRoute> {
+/** Save stop order, from the dispatcher. */
+export async function reorderStops(restaurantId: number, routeId: number, stopIds: number[]): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
-    `/api/v1/delivery/routes/${routeId}/stops/reorder?${courierQuery(restaurantId, courierId)}`, restaurantId,
+    `/api/v1/delivery/routes/${routeId}/stops/reorder?${q(restaurantId)}`, restaurantId,
     { method: 'PATCH', body: JSON.stringify({ stop_ids: stopIds }) },
   );
   return data.route;
@@ -179,45 +232,22 @@ export async function optimizeRoute(
   restaurantId: number,
   routeId: number,
   from?: { lat: number; lng: number },
-  ownRoute = false,
-  courierId?: number,
 ): Promise<DeliveryRoute> {
-  const action = ownRoute ? 'my-optimize' : 'optimize';
   const data = await apiFetch<{ route: DeliveryRoute }>(
-    `/api/v1/delivery/routes/${routeId}/${action}?${courierQuery(restaurantId, courierId)}`, restaurantId,
+    `/api/v1/delivery/routes/${routeId}/optimize?${q(restaurantId)}`, restaurantId,
     { method: 'POST', body: JSON.stringify(from ? { from } : {}) },
   );
   return data.route;
 }
 
-/** Correct and locate a stop on the current courier's own route. The server
- * persists the order correction and safely recalculates the remaining route. */
-export async function updateMyStopAddress(
-  restaurantId: number,
-  routeId: number,
-  stopId: number,
-  input: StopAddressInput,
-  courierId?: number,
-): Promise<DeliveryRoute> {
-  const data = await apiFetch<{ route: DeliveryRoute }>(
-    `/api/v1/delivery/routes/${routeId}/stops/${stopId}/my-address?${courierQuery(restaurantId, courierId)}`,
-    restaurantId,
-    { method: 'PATCH', body: JSON.stringify(input) },
-  );
-  return data.route;
-}
-
-/** Update a draft route's time and optional endpoints as manager or owner courier. */
+/** Update a draft route's time and optional endpoints from the dispatcher. */
 export async function updateRouteSettings(
   restaurantId: number,
   routeId: number,
   input: RouteSettingsInput,
-  ownRoute = false,
-  courierId?: number,
 ): Promise<DeliveryRoute> {
-  const endpoint = ownRoute ? 'my-settings' : 'settings';
   const data = await apiFetch<{ route: DeliveryRoute }>(
-    `/api/v1/delivery/routes/${routeId}/${endpoint}?${courierQuery(restaurantId, courierId)}`,
+    `/api/v1/delivery/routes/${routeId}/settings?${q(restaurantId)}`,
     restaurantId,
     { method: 'PATCH', body: JSON.stringify(input) },
   );
@@ -291,12 +321,15 @@ export async function changeRouteCourier(
   return data.route;
 }
 
-/** Undo an accidental departure before any stop has begun; keep the assignment. */
-export async function resetRouteDeparture(restaurantId: number, routeId: number): Promise<DeliveryRoute> {
+/** Undo a departure and only the exact mistaken reports reviewed by the manager. */
+export async function resetRouteDeparture(restaurantId: number, routeId: number, startedAt: string | null | undefined, stops: RouteStop[]): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/reset-departure?${q(restaurantId)}`,
     restaurantId,
-    { method: 'POST' },
+    { method: 'POST', body: JSON.stringify({
+      started_at: startedAt,
+      issues: stops.map(stop => ({ stop_id: stop.id, reason: stop.issue_reason, reported_at: stop.issue_review_at })),
+    }) },
   );
   return data.route;
 }
@@ -326,16 +359,18 @@ export async function listOpenDeliveryRoutes(restaurantId: number): Promise<Deli
   return data.routes ?? [];
 }
 
-/** Report the courier's current GPS. 204 (no active route) and 429 (rate-limited)
- *  are both fine; the caller ignores the result. */
+/** Report the current courier's GPS and return the position accepted for an active route. */
 export async function reportLocation(
   restaurantId: number,
   pos: { lat: number; lng: number; heading?: number; speed?: number; accuracy?: number },
-): Promise<void> {
-  await apiFetch<void>(
+): Promise<CourierLocationDTO | null> {
+  const data = await apiFetch<{ location: CourierLocationDTO } | undefined>(
     `/api/v1/delivery/location?${q(restaurantId)}`, restaurantId,
     { method: 'POST', body: JSON.stringify(pos) },
   );
+  if (data === undefined) return null; // 204: no active route to broadcast.
+  if (!data.location) throw new Error('Location report was not acknowledged');
+  return data.location;
 }
 
 /** All unfinished routes assigned to the current courier, including future runs. */
@@ -356,11 +391,22 @@ export async function checkMyRouteNavigation(restaurantId: number, routeId: numb
 }
 
 /** Server-backed address prediction or completed selection. */
-export interface AddressSuggestion { id: string; kind?: string; address: string; city: string; lookup_token?: string }
+export interface AddressSuggestion {
+  token?: string;
+  id: string;
+  kind?: string;
+  address: string;
+  city: string;
+  street?: string;
+  house_number?: string;
+  lat?: number;
+  lng?: number;
+  lookup_token?: string;
+}
 
 /** Search addresses without exposing the provider credential. */
 export async function autocompleteRouteAddress(restaurantId: number, text: string, lang: string, sessionId: string, signal?: AbortSignal): Promise<AddressSuggestion[]> {
-  const data = await apiFetch<{ suggestions: AddressSuggestion[] }>(`/api/v1/public/address-autocomplete?${q(restaurantId)}`, restaurantId, {
+  const data = await apiFetch<{ suggestions: AddressSuggestion[] }>(`/api/v1/delivery/address-autocomplete?${q(restaurantId)}`, restaurantId, {
     method: 'POST', body: JSON.stringify({ text, lang, session_id: sessionId }), signal,
   });
   return data.suggestions;
@@ -368,7 +414,7 @@ export async function autocompleteRouteAddress(restaurantId: number, text: strin
 
 /** Resolve a restaurant-bound prediction before accepting its full address. */
 export async function resolveRouteAddress(restaurantId: number, token: string): Promise<AddressSuggestion> {
-  const data = await apiFetch<{ suggestion: AddressSuggestion }>(`/api/v1/public/address-autocomplete/resolve?${q(restaurantId)}`, restaurantId, {
+  const data = await apiFetch<{ suggestion: AddressSuggestion }>(`/api/v1/delivery/address-autocomplete/resolve?${q(restaurantId)}`, restaurantId, {
     method: 'POST', body: JSON.stringify({ lookup_token: token }),
   });
   return data.suggestion;
@@ -378,4 +424,16 @@ export async function resolveRouteAddress(restaurantId: number, token: string): 
 export async function getDeliveryCustomerWindow(restaurantId: number, orderId: number): Promise<{ start: string; end: string; timezone?: string } | null> {
   const data = await apiFetch<{ window: { start: string; end: string; timezone?: string } | null }>(`/api/v1/delivery/orders/${orderId}/customer-window?${q(restaurantId)}`, restaurantId);
   return data.window ?? null;
+}
+
+/** Reads the active restaurant’s optional address-observation window. */
+export function getAddressObservationPolicy(restaurantId: number, signal: AbortSignal) {
+  return apiFetch<{ observation_until?: string }>(`/api/v1/public/address-autocomplete/config?${q(restaurantId)}`, restaurantId, {signal});
+}
+
+/** Reports an aggregate field outcome through the authenticated order-management route. */
+export function observeOrderAddress(restaurantId: number, event: import('./address-field-observation').AddressFieldEvent) {
+  return apiFetch<void>(`/api/v1/delivery/address-autocomplete/observations?${q(restaurantId)}`, restaurantId, {
+    method:'POST', body:JSON.stringify({event}), keepalive:true,
+  });
 }

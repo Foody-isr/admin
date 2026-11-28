@@ -1,5 +1,6 @@
 "use client";
 import { featuredPickerItems } from "@/lib/website-v3/featured-items";
+import { editorElementContentPath } from "@/lib/website-v3/editor-elements";
 
 import { RUNTIME_WEB_URL } from '@/lib/runtime-origins';
 import { OrderJourneyEditor, type OrderJourneyScreen } from "./OrderJourneyEditor";
@@ -10,13 +11,14 @@ import {
   addNavigationPage,
   removeNavigationPage,
 } from "@/lib/website-v3/navigation-links";
-import { headerFromLegacy, resolvePageHeader } from "@/lib/website-v3/header";
+import { headerFromLegacy, headerSafeUrl, resolvePageHeader, updateWebsiteMainLogo } from "@/lib/website-v3/header";
 import { resolveSelectedPage } from "@/lib/website-v3/editor-selection";
 import { addSiteFooter } from "@/lib/website-v3/footer";
 import { websiteOrderChoicesAvailable } from "@/lib/website-v3/fulfillment";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  ApiError,
   discardWebsiteDraft,
   getPublicRestaurantNavigationState,
   getChainBranches,
@@ -44,6 +46,7 @@ import {
   AutosaveSuspendedError,
   type AutosaveStatus,
 } from "@/lib/website-v3/autosave";
+import { rebaseWebsiteDraft, WebsiteDraftMergeConflict } from "@/lib/website-v3/draft-rebase";
 import {
   recordPreviewAcknowledgement,
   stalePreviewDevices,
@@ -52,6 +55,8 @@ import {
   type PreviewExpectedRevisions,
 } from "@/lib/website-v3/preview-state";
 import { withWebsiteV3PreviewNavigationState } from "@/lib/website-v3/preview-protocol";
+import { mobilePublicationIssue, readMobileExperience, type MobilePreview } from "@/lib/website-v3/mobile-experience";
+import { MobileExperienceEditor } from "./MobileExperienceEditor";
 import { loadOptionalCateringServices } from "@/lib/website-v3/catering-catalog";
 import {
   canDeletePage,
@@ -95,6 +100,7 @@ import { PageSettingsDialog } from "./PageSettingsDialog";
 import { OrderPageEditor } from "./OrderPageEditor";
 import { EditorSidebar } from "./EditorSidebar";
 import { SiteColorContext } from "./ColorStylePicker";
+import { CampaignRuntimeContext } from "./CampaignRuntimeContext";
 import { SiteDesign } from "./SiteDesign";
 import {
   recordDraftEdit,
@@ -107,7 +113,7 @@ import type { SectionPanel } from "./SectionInspector";
 import { MobileUnavailable } from "./MobileUnavailable";
 import { PageDialog } from "./PageDialog";
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
-import { type RailSelection } from "@/lib/website-v3/editor-selection";
+import { type OrderModePreview, type RailSelection } from "@/lib/website-v3/editor-selection";
 import { PreviewCanvas } from "./PreviewCanvas";
 import { BranchWebsitePresence } from "./BranchWebsitePresence";
 import { websiteManagementMode } from "@/lib/website-v3/chain-mode";
@@ -115,6 +121,8 @@ import { resolveWebsiteV3PreviewOrigin } from "@/lib/website-v3/preview-origin";
 import {
   prepareWebsiteV3StateForPublication,
   requireWebsiteV3RuntimeCapabilities,
+  campaignRuntimeErrors,
+  type WebsiteV3RuntimeCapabilities,
 } from "@/lib/website-v3/runtime-capabilities";
 import { useI18n } from "@/lib/i18n";
 
@@ -131,6 +139,7 @@ function describePreviewDevices(devices: PreviewDevice[]): string {
 }
 
 type LoadedBuilder = {
+  runtimeCapabilities: WebsiteV3RuntimeCapabilities;
   draft: DraftResponse;
   restaurant: Restaurant;
   menus: Menu[];
@@ -208,6 +217,7 @@ export function WebsiteV3Builder({ restaurantId }: { restaurantId: number }) {
   }
   return (
     <DesktopWebsiteV3Builder
+      key={restaurantId}
       restaurantId={restaurantId}
       chainOverview={chainOverview}
     />
@@ -255,6 +265,7 @@ function DesktopWebsiteV3Builder({
   );
   const [themePreviewPageKey, setThemePreviewPageKey] = useState<string | null>(null);
   const [previewOrderItem, setPreviewOrderItem] = useState(false);
+  const [requestedOrderModePreview, setOrderModePreview] = useState<OrderModePreview>("entry");
   const [loaded, setLoaded] = useState<LoadedBuilder | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -262,6 +273,7 @@ function DesktopWebsiteV3Builder({
   const [selection, setSelection] = useState<RailSelection>({ kind: "site" });
   const [sectionPanel, setSectionPanel] = useState<SectionPanel>("content");
   const [device, setDevice] = useState<PreviewDevice>("desktop");
+  const [mobilePreview, setMobilePreview] = useState<MobilePreview | null>(null);
   const [receiptLocale, setReceiptLocale] = useState<"en" | "fr" | "he" | null>(null);
   const [journeyScreen, setJourneyScreen] = useState<OrderJourneyScreen>("cart");
   const [journeyOrderType, setJourneyOrderType] = useState<"delivery" | "pickup">("delivery");
@@ -273,8 +285,10 @@ function DesktopWebsiteV3Builder({
     useState<InspectorSurface>("page");
   const [saveStatus, setSaveStatus] = useState<AutosaveStatus>("idle");
   const [globalError, setGlobalError] = useState<string | null>(null);
+  const [draftChanged, setDraftChanged] = useState(false);
   const [serverErrors, setServerErrors] = useState<FieldError[]>([]);
   const [busy, setBusy] = useState(false);
+  const [logoUploading, setLogoUploading] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [pendingDeleteSection, setPendingDeleteSection] = useState<string | null>(null);
   const [sidebarResetRevision, setSidebarResetRevision] = useState(0);
@@ -305,17 +319,34 @@ function DesktopWebsiteV3Builder({
   const editRevisionRef = useRef(0);
   const lifecycleRef = useRef(0);
   const busyRef = useRef(false);
+  const logoUploadInProgress = useRef(false);
+  const localDraft = useRef<DraftStatePayload | null>(null);
   const deviceRef = useRef<PreviewDevice>("desktop");
   const slugManualRef = useRef(new Set<string>());
   const storiesNavigationAvailableRef = useRef<boolean | undefined>(undefined);
 
-  const autosave = useMemo(
-    () =>
-      createSerializedAutosave(async (state) =>
-        normalizeDraftResponse(await saveWebsiteDraft(restaurantId, state)),
-      ),
-    [restaurantId],
-  );
+  const savedDraft = useRef<DraftResponse | null>(null);
+  const saveDraft = useCallback(async (state: DraftStatePayload, base = savedDraft.current) => {
+    const response = normalizeDraftResponse(
+      await saveWebsiteDraft(restaurantId, state, requireDraftRevision(base)),
+    );
+    savedDraft.current = response;
+    return response;
+  }, [restaurantId]);
+  const autosave = useMemo(() => createSerializedAutosave(saveDraft), [saveDraft]);
+
+  const showSaveError = useCallback((error: unknown) => {
+    setSaveStatus("error");
+    setDraftChanged(websiteDraftChanged(error) || error instanceof WebsiteDraftMergeConflict);
+    setGlobalError(
+      websiteDraftChanged(error) ? t("editorDraftChanged")
+        : error instanceof WebsiteDraftMergeConflict ? t("editorDraftMergeConflict")
+        : error instanceof WebsiteDraftRevisionUnavailable ? t("editorDraftRevisionUnavailable")
+        : `${readError(error)} Vos modifications restent dans cet écran.`,
+    );
+  }, [t]);
+  const showSaveErrorRef = useRef(showSaveError);
+  showSaveErrorRef.current = showSaveError;
 
   useEffect(() => {
     let active = true;
@@ -339,7 +370,7 @@ function DesktopWebsiteV3Builder({
     ])
       .then(
         ([
-          _runtimeCapabilities,
+          runtimeCapabilities,
           draft,
           publishedPages,
           restaurant,
@@ -350,6 +381,7 @@ function DesktopWebsiteV3Builder({
         ]) => {
           if (!active) return;
           const normalized = normalizeDraftResponse(draft);
+          savedDraft.current = normalized;
           const reconciled = reconcileLegacyWebsiteDraft(
             normalized.state,
             {
@@ -376,6 +408,7 @@ function DesktopWebsiteV3Builder({
             navigation.storiesNavigationAvailable;
           setStoriesNavigationAvailable(navigation.storiesNavigationAvailable);
           setLoaded({
+            runtimeCapabilities,
             draft: editorDraft,
             restaurant,
             menus,
@@ -404,10 +437,7 @@ function DesktopWebsiteV3Builder({
               })
               .catch((error: unknown) => {
                 if (!active) return;
-                setSaveStatus("error");
-                setGlobalError(
-                  `${readError(error)} Vos modifications restent dans cet écran.`,
-                );
+                showSaveErrorRef.current(error);
               });
           }
         },
@@ -425,6 +455,10 @@ function DesktopWebsiteV3Builder({
   }, [autosave, restaurantId, retryToken, webOrigin]);
 
   const state = loaded?.draft.state ?? null;
+  useLayoutEffect(() => {
+    localDraft.current = state;
+  }, [state]);
+  const supportsMobileExperience = loaded?.runtimeCapabilities.mobile_experience === 1;
   const availableReferences = useMemo(
     () => ({
       menuIds: new Set(
@@ -444,7 +478,12 @@ function DesktopWebsiteV3Builder({
     () => (state ? validateDraftForPublish(state, availableReferences) : []),
     [availableReferences, state],
   );
-  const allErrors = [...validationErrors, ...serverErrors];
+  const mobileIssue = state ? mobilePublicationIssue(state) : undefined;
+  const allErrors = [...validationErrors,
+    ...(mobileIssue ? [{ fieldId: "site.mobile_experience", message: t(mobileIssue) }] : []),
+    ...(state ? campaignRuntimeErrors(state, loaded?.runtimeCapabilities ?? null, t) : []),
+    ...serverErrors,
+  ];
   const activePage = useMemo(
     () => (state ? resolveSelectedPage(state, selection) : null),
     [selection, state],
@@ -507,10 +546,17 @@ function DesktopWebsiteV3Builder({
         : sectionCandidate
           ? insertSection(state, activePage, sectionCandidate)
           : state);
-    return withWebsiteV3PreviewNavigationState(
+    const preview = withWebsiteV3PreviewNavigationState(
       candidate,
       storiesNavigationAvailable,
     );
+    return supportsMobileExperience ? {
+      ...preview,
+      config: {
+        ...preview.config,
+        preview_mobile_experience: mobilePreview ?? { mode: "browser", screen: "page", locale },
+      },
+    } : preview;
   }, [
     state,
     activePage,
@@ -518,6 +564,9 @@ function DesktopWebsiteV3Builder({
     pageCandidate,
     sectionCandidate,
     storiesNavigationAvailable,
+    mobilePreview,
+    supportsMobileExperience,
+    locale,
   ]);
   const activePageType = previewPage?.type;
   const surface = effectiveSurface(
@@ -610,12 +659,15 @@ function DesktopWebsiteV3Builder({
   );
 
   const setLocalState = useCallback(
-    (nextState: DraftStatePayload, recordHistory = true) => {
-      if (!loaded || busyRef.current) return;
+    (edit: DraftStatePayload | ((current: DraftStatePayload) => DraftStatePayload), recordHistory = true) => {
+      const previous = localDraft.current;
+      if (!previous || busyRef.current) return;
+      const nextState = typeof edit === "function" ? edit(previous) : edit;
+      localDraft.current = nextState;
       if (recordHistory)
         historyRef.current = recordDraftEdit(
           historyRef.current,
-          loaded.draft.state,
+          previous,
           nextState,
         );
       const editRevision = editRevisionRef.current + 1;
@@ -635,6 +687,7 @@ function DesktopWebsiteV3Builder({
       );
       setSaveStatus("saving");
       setGlobalError(null);
+      setDraftChanged(false);
       setServerErrors([]);
       setNotice(null);
       bumpPreview();
@@ -663,22 +716,20 @@ function DesktopWebsiteV3Builder({
           if (lifecycle !== lifecycleRef.current) return;
           if (error instanceof AutosaveSuspendedError) return;
           setSaveStatus("error");
-          const mapped = mapWebsiteDraftError(error);
+          const mapped = mapWebsiteDraftError(error, nextState.pages, t("editorDraftSlugTaken"));
           if (mapped) {
             setServerErrors([
               {
                 ...mapped,
-                pageKey: activePage ? pageKey(activePage) : undefined,
+                pageKey: mapped.pageKey ?? (activePage ? pageKey(activePage) : undefined),
               },
             ]);
           } else {
-            setGlobalError(
-              `${readError(error)} Vos modifications restent dans cet écran.`,
-            );
+            showSaveError(error);
           }
         });
     },
-    [activePage, autosave, bumpPreview, loaded],
+    [activePage, autosave, bumpPreview, showSaveError, t],
   );
 
   const updateConfig = (path: StatePath, value: unknown) => {
@@ -686,19 +737,27 @@ function DesktopWebsiteV3Builder({
     setLocalState(updateDraftAtPath(state, ["config", ...path], value));
   };
 
-  const uploadMainLogo = async (file: File) => {
-    if (!state) return;
-    const logoUrl = await uploadRestaurantLogo(restaurantId, file);
-    setLocalState(
-      updateDraftAtPath(state, ["config", "restaurant_logo_url"], logoUrl),
-    );
+  const updateMainLogo = (logoUrl: string) => {
+    setLocalState((current) => ({
+      ...current,
+      config: updateWebsiteMainLogo(current.config, logoUrl),
+    }));
   };
 
-  const removeMainLogo = async () => {
-    if (!state) return;
-    setLocalState(
-      updateDraftAtPath(state, ["config", "restaurant_logo_url"], ""),
-    );
+  const uploadMainLogo = async (file: File) => {
+    if (busyRef.current || logoUploadInProgress.current) {
+      throw new Error("Another website operation is in progress");
+    }
+    logoUploadInProgress.current = true;
+    setLogoUploading(true);
+    try {
+      const logoUrl = headerSafeUrl(await uploadRestaurantLogo(restaurantId, file), true);
+      if (!logoUrl) throw new Error("Logo upload returned no image URL");
+      updateMainLogo(logoUrl);
+    } finally {
+      logoUploadInProgress.current = false;
+      setLogoUploading(false);
+    }
   };
 
   const updatePage = (key: string, path: StatePath, value: unknown) => {
@@ -1054,8 +1113,47 @@ function DesktopWebsiteV3Builder({
     }, 80);
   };
 
-  const retrySave = () => {
-    if (!state) return;
+  const recoverDraft = async (local: DraftStatePayload) => {
+    const base = savedDraft.current;
+    if (!base) throw new WebsiteDraftRevisionUnavailable();
+    const latest = normalizeDraftResponse(await getWebsiteDraft(restaurantId));
+    requireDraftRevision(latest);
+    const merged = rebaseWebsiteDraft(base.state, local, latest.state);
+    const response = merged === latest.state ? latest : await saveDraft(merged, latest);
+    savedDraft.current = response;
+    autosave.reset();
+    historyRef.current = recordDraftEdit({ past: [], future: [] }, latest.state, response.state);
+    setLoaded((current) => current ? { ...current, draft: response } : current);
+    setSelection(selectionAfterReload(response.state, activePage));
+    setRequestedSurface("page");
+    setMobilePreview(null);
+    setSidebarResetRevision(revision => revision + 1);
+    setSaveStatus("saved");
+    setDraftChanged(false);
+    setGlobalError(null);
+    setServerErrors([]);
+    setNotice(t("editorDraftRecovered"));
+    bumpPreview();
+  };
+
+  const retrySave = async () => {
+    if (!state || busyRef.current || logoUploadInProgress.current) return;
+    if (draftChanged) {
+      lockEditor();
+      lifecycleRef.current += 1;
+      setSaveStatus("saving");
+      try {
+        // Stop stale queued writes while we reapply the local editor state.
+        await autosave.beginLifecycle("discard");
+        await recoverDraft(state);
+      } catch (error: unknown) {
+        showSaveError(error);
+      } finally {
+        autosave.endLifecycle();
+        unlockEditor();
+      }
+      return;
+    }
     setSaveStatus("saving");
     setGlobalError(null);
     setServerErrors([]);
@@ -1063,8 +1161,10 @@ function DesktopWebsiteV3Builder({
   };
 
   const publish = async () => {
-    if (!loaded || !state || busyRef.current) return;
+    if (!loaded || !state || busyRef.current || logoUploadInProgress.current) return;
     const errors = validateDraftForPublish(state, availableReferences);
+    const mobileError = mobilePublicationIssue(state);
+    if (mobileError) errors.push({ fieldId: "site.mobile_experience", message: t(mobileError) });
     if (errors.length > 0) {
       focusError(errors[0]);
       setGlobalError(
@@ -1084,50 +1184,61 @@ function DesktopWebsiteV3Builder({
       );
       return;
     }
-    try {
-      await requireWebsiteV3RuntimeCapabilities(webOrigin);
-    } catch (error: unknown) {
-      setGlobalError(readError(error));
-      return;
-    }
     lockEditor();
     lifecycleRef.current += 1;
     setGlobalError(null);
+    let localToRecover = state;
+    let draftSaved = false;
     try {
+      const capabilities = await requireWebsiteV3RuntimeCapabilities(webOrigin);
+      const compatibilityErrors = campaignRuntimeErrors(state, capabilities, t);
+      if (compatibilityErrors.length) throw new Error(compatibilityErrors[0].message);
       await autosave.beginLifecycle("publish");
-      await saveWebsiteDraft(
-        restaurantId,
-        prepareWebsiteV3StateForPublication(state),
-      );
+      const reviewedDraft = await saveDraft(prepareWebsiteV3StateForPublication(state));
+      localToRecover = reviewedDraft.state;
+      draftSaved = true;
       setSaveStatus("saved");
       const activePageBeforePublish = activePage;
       const response = normalizeDraftResponse(
-        await publishWebsiteDraft(restaurantId),
+        await publishWebsiteDraft(restaurantId, requireDraftRevision(reviewedDraft)),
       );
-      const restaurant = await getRestaurant(restaurantId);
+      savedDraft.current = response;
       autosave.reset();
       historyRef.current = { past: [], future: [] };
       setLoaded((current) =>
-        current ? { ...current, draft: response, restaurant } : current,
+        current ? { ...current, draft: response } : current,
       );
       setSaveStatus("saved");
+      setDraftChanged(false);
       setNotice("Le site est publié.");
       setRequestedSurface("page");
+      setMobilePreview(null);
       setSidebarResetRevision(revision => revision + 1);
       setSelection(
         selectionAfterReload(response.state, activePageBeforePublish),
       );
       bumpPreview();
+      const restaurant = await getRestaurant(restaurantId);
+      setLoaded((current) => current ? { ...current, restaurant } : current);
     } catch (error: unknown) {
-      setSaveStatus("saved");
-      const mapped = mapWebsiteDraftError(error);
+      if (websiteDraftChanged(error)) {
+        try {
+          await recoverDraft(localToRecover);
+        } catch (recoveryError: unknown) {
+          showSaveError(recoveryError);
+        }
+        return;
+      }
+      const mapped = mapWebsiteDraftError(error, state.pages, t("editorDraftSlugTaken"));
       if (mapped) {
-        const page = activePage ? pageKey(activePage) : undefined;
+        const page = mapped.pageKey ?? (activePage ? pageKey(activePage) : undefined);
         const fieldError = { ...mapped, pageKey: page };
         setServerErrors([fieldError]);
         focusError(fieldError);
-      } else {
+      } else if (draftSaved) {
         setGlobalError(readError(error));
+      } else {
+        showSaveError(error);
       }
     } finally {
       autosave.endLifecycle();
@@ -1136,7 +1247,7 @@ function DesktopWebsiteV3Builder({
   };
 
   const discard = async () => {
-    if (!loaded || busyRef.current) return;
+    if (!loaded || busyRef.current || logoUploadInProgress.current) return;
     if (
       loaded.draft.draft_dirty &&
       !window.confirm(
@@ -1152,24 +1263,26 @@ function DesktopWebsiteV3Builder({
       await autosave.beginLifecycle("discard");
       const activePageBeforeDiscard = activePage;
       const response = normalizeDraftResponse(
-        await discardWebsiteDraft(restaurantId),
+        await discardWebsiteDraft(restaurantId, requireDraftRevision(savedDraft.current)),
       );
+      savedDraft.current = response;
       autosave.reset();
       historyRef.current = { past: [], future: [] };
       setLoaded((current) =>
         current ? { ...current, draft: response } : current,
       );
       setSaveStatus("idle");
+      setDraftChanged(false);
       setSelection(
         selectionAfterReload(response.state, activePageBeforeDiscard),
       );
       setRequestedSurface("page");
+      setMobilePreview(null);
       setSidebarResetRevision(revision => revision + 1);
       const revision = bumpPreview();
       setDiscardAwaitRevision(revision);
     } catch (error: unknown) {
-      setSaveStatus("error");
-      setGlobalError(readError(error));
+      showSaveError(error);
     } finally {
       autosave.endLifecycle();
       unlockEditor();
@@ -1217,6 +1330,7 @@ function DesktopWebsiteV3Builder({
     setHoveredSectionKey(null);
     setRequestedSurface("page");
     setSelection({ kind: "page", key });
+    setMobilePreview(current => current && current.screen !== "page" ? { ...current, screen: "page" } : current);
     setSectionPanel("content");
     bumpPreview(false);
   };
@@ -1274,6 +1388,10 @@ function DesktopWebsiteV3Builder({
     restaurantSlug: loaded.restaurant.slug || String(restaurantId),
     page: activePage,
   });
+  const orderChoicesAvailable = websiteOrderChoicesAvailable(loaded.restaurant, state.config.checkout_config);
+  const serviceChoicePreviewAvailable = orderChoicesAvailable && Boolean(loaded.restaurant.pickup_enabled && loaded.restaurant.delivery_enabled);
+  const orderModePreview = serviceChoicePreviewAvailable && activePage.appearance_overrides.website_order?.choose_before_menu === true
+    ? requestedOrderModePreview : "fulfillment";
   const previewStatus =
     currentAcknowledgement &&
     currentAcknowledgement.revision >= previewRevision &&
@@ -1290,6 +1408,7 @@ function DesktopWebsiteV3Builder({
     accent: state.config.brand_color || colorTheme?.preview.swatches[2], ink: colorTheme?.preview.swatches[3],
   }};
   return (
+    <CampaignRuntimeContext.Provider value={loaded.runtimeCapabilities}>
     <SiteColorContext.Provider value={colorConfig}>
       <BuilderShell
         status={saveStatus}
@@ -1297,7 +1416,7 @@ function DesktopWebsiteV3Builder({
         device={device}
         publicUrl={publicUrl}
         publishBlockedReason={publishBlockedReason}
-        busy={busy}
+        busy={busy || logoUploading}
         onDeviceChange={changeDevice}
         onDiscard={discard}
         onPublish={() => {
@@ -1325,6 +1444,37 @@ function DesktopWebsiteV3Builder({
         onPreviewChange={setPreviewOnly}
         sidebar={
           <EditorSidebar
+            mobileEditor={supportsMobileExperience ? onClose => (
+              <MobileExperienceEditor
+                experience={readMobileExperience((state.config.nav_layout as { mobile_experience?: unknown } | undefined)?.mobile_experience)}
+                pages={state.pages}
+                activePage={activePage}
+                restaurantId={restaurantId}
+                restaurantName={loaded.restaurant.name}
+                preview={mobilePreview ?? { mode: "browser", screen: "page", locale }}
+                onPreview={(next, key) => {
+                  const pageChanged = key !== undefined && key !== pageKey(activePage);
+                  if (pageChanged) selectPage(key);
+                  setMobilePreview(next);
+                  if (device !== "mobile") changeDevice("mobile");
+                  else if (!pageChanged) bumpPreview(false);
+                }}
+                onChange={next => updateConfig(["nav_layout", "mobile_experience"], next)}
+                onHomeChange={(path, value) => updateConfig(["nav_layout", "mobile_experience", "home", ...path], value)}
+                onClose={onClose}
+              />
+            ) : undefined}
+            onOpenMobile={() => {
+              setSelection({ kind: "page", key: pageKey(activePage) });
+              setRequestedSurface("page");
+              setMobilePreview({ mode: "browser", screen: "page", locale });
+              if (device === "mobile") bumpPreview(false);
+              else changeDevice("mobile");
+            }}
+            onCloseMobile={() => {
+              setMobilePreview(null);
+              bumpPreview(false);
+            }}
             restaurantId={restaurantId}
             state={state}
             resetRevision={sidebarResetRevision}
@@ -1388,8 +1538,8 @@ function DesktopWebsiteV3Builder({
                   <div role="alert" className="sqe-error">
                     {globalError}
                     {saveStatus === "error" && (
-                      <button onClick={retrySave}>
-                        Réessayer l’enregistrement
+                      <button onClick={() => void retrySave()} disabled={busy || logoUploading}>
+                        {draftChanged ? t("editorDraftRecover") : "Réessayer l’enregistrement"}
                       </button>
                     )}
                   </div>
@@ -1411,6 +1561,7 @@ function DesktopWebsiteV3Builder({
                 restaurantName={loaded.restaurant.name}
                 description={loaded.restaurant.description || ""}
                 image={String(loaded.restaurant.cover_url || "")}
+                logo={loaded.restaurant.logo_url || ""}
                 onChange={setLocalState}
                 onPreview={previewTheme}
                 previewPageKey={themePreviewPageKey ?? pageKey(activePage)}
@@ -1435,11 +1586,13 @@ function DesktopWebsiteV3Builder({
               placesAvailable={addressAutocompleteAvailable}
               onChange={value => updateConfig(["checkout_config"], value)}
               onEditCartButton={() => window.dispatchEvent(new Event("foody-edit-site-buttons"))}
-            /> : <OrderPageEditor items={featuredPickerItems(loaded.menus)} restaurantCoverUrl={loaded.restaurant.cover_url || ""} config={state.config} restaurantHeader={resolvePageHeader(headerFromLegacy(state.config, state.pages), activePage.type, activePage.appearance_overrides).layout === "restaurant"} orderChoicesAvailable={websiteOrderChoicesAvailable(loaded.restaurant, state.config.checkout_config)} sharedHeader={Boolean((state.config.nav_layout as {header?: unknown} | undefined)?.header)} onEditHeader={() => {
+            /> : <OrderPageEditor items={featuredPickerItems(loaded.menus)} restaurantCoverUrl={loaded.restaurant.cover_url || ""} config={state.config} restaurantHeader={resolvePageHeader(headerFromLegacy(state.config, state.pages), activePage.type, activePage.appearance_overrides).layout === "restaurant"} orderChoicesAvailable={orderChoicesAvailable} serviceChoicePreviewAvailable={serviceChoicePreviewAvailable} sharedHeader={Boolean((state.config.nav_layout as {header?: unknown} | undefined)?.header)} onEditHeader={() => {
               const header = resolvePageHeader(headerFromLegacy(state.config, state.pages), activePage.type, activePage.appearance_overrides);
               setSelection({kind: "site", pageKey: pageKey(activePage), region: "header", headerElement: region === "order-banner" ? "logo" : header.layout === "restaurant" ? "restaurant" : "fulfillment"});
               setSectionPanel("content");
-            }} restaurantId={restaurantId} page={activePage} region={region} onPreviewItem={setPreviewOrderItem} onChange={(path, value) => updatePage(pageKey(activePage), path, value)} />}
+            }} restaurantId={restaurantId} page={activePage} region={region} onPreviewItem={setPreviewOrderItem} previewMode={orderModePreview} onPreviewMode={setOrderModePreview}
+              onOfferSignInChange={checked => updateConfig(["checkout_config", "offer_sign_in"], checked)}
+              onChange={(path, value) => updatePage(pageKey(activePage), path, value)} />}
             onSelectOrderRegion={region => { setRequestedSurface(region === "order-journey" ? "checkout" : "page"); setSelection({kind: "page", key: pageKey(activePage), region}); }}
             onOpenOrderJourney={openOrderJourney}
             inspector={
@@ -1465,8 +1618,11 @@ function DesktopWebsiteV3Builder({
                 onPageChange={updatePage}
                 onSectionChange={updateSection}
                 onCreateFooter={createFooter}
-                onRestaurantLogoUpload={uploadMainLogo}
-                onRestaurantLogoRemove={removeMainLogo}
+                mainLogo={{
+                  uploading: logoUploading,
+                  onUpload: uploadMainLogo,
+                  onRemove: () => updateMainLogo(""),
+                }}
               />
             }
           />
@@ -1491,7 +1647,9 @@ function DesktopWebsiteV3Builder({
             activeRegion={
               selection.kind === "site" ? selection.region : selection.kind === "page" && (selection.region === "order-banner" || selection.region === "order-items" || selection.region === "order-fulfillment") ? selection.region : undefined
             }
-            orderDialog={selection.kind === "page" && selection.region === "order-fulfillment" ? "fulfillment" : selection.kind === "page" && selection.region === "order-items" && previewOrderItem ? "item" : undefined}
+            orderDialog={selection.kind === "page" && selection.region === "order-fulfillment"
+              ? orderModePreview === "header" ? undefined : orderModePreview
+              : selection.kind === "page" && selection.region === "order-items" && previewOrderItem ? "item" : undefined}
             onSelectRegion={(region, headerElement) => {
               if (region === "order-items" || region === "order-banner" || region === "order-fulfillment") {
                 setSelection({kind: "page", key: pageKey(activePage), region});
@@ -1513,7 +1671,9 @@ function DesktopWebsiteV3Builder({
             }}
             onEditElement={(key, field, value) => {
               setNotice(null);
-              updateSection(key, ["content", field], value);
+              const section=state.sections.find(candidate => sectionKey(candidate) === key);
+              const path=section ? editorElementContentPath(section.section_type,field) : [];
+              if (path.length) updateSection(key, ["content", ...path], value);
             }}
             onClearSelection={() => {
               setRequestedSurface("page");
@@ -1521,7 +1681,7 @@ function DesktopWebsiteV3Builder({
             }}
             previewOnly={
               previewOnly ||
-              Boolean(themePreview || sectionCandidate || pageCandidate)
+              Boolean(themePreview || sectionCandidate || pageCandidate || mobilePreview)
             }
             device={device}
             surface={surface}
@@ -1586,6 +1746,7 @@ function DesktopWebsiteV3Builder({
         onCreate={createPage}
       />
     </SiteColorContext.Provider>
+    </CampaignRuntimeContext.Provider>
   );
 }
 
@@ -1613,6 +1774,17 @@ function readError(error: unknown): string {
   return error instanceof Error
     ? error.message
     : "Une erreur inattendue a interrompu l’opération.";
+}
+
+function websiteDraftChanged(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && error.message === "website_draft_changed";
+}
+
+class WebsiteDraftRevisionUnavailable extends Error {}
+
+function requireDraftRevision(draft: DraftResponse | null): string {
+  if (!draft?.revision) throw new WebsiteDraftRevisionUnavailable();
+  return draft.revision;
 }
 
 function BuilderLoading() {

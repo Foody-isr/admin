@@ -7,6 +7,8 @@
 // eight useState hooks sitting in a component that never read them, so the
 // modal is that much thinner and nothing else can touch them.
 //
+import { readOrderLifecycleV2 } from '@/lib/orders/lifecycle-v2';
+import { LifecycleFacts } from './LifecycleFacts';
 import { useEffect, useState } from 'react';
 import {
   AlertTriangleIcon, CheckIcon, CopyIcon, LinkIcon, MessageCircleIcon, RotateCcwIcon,
@@ -15,12 +17,17 @@ import { Button } from '@/components/ds';
 import { Money } from '../primitives/Money';
 import styles from '../order-detail.module.css';
 import { CashTag } from '@/components/orders/CashTag';
+import { CashGuaranteePanel } from '@/components/orders/CashGuaranteePanel';
 import { PaymentAdjustments } from '@/components/orders/PaymentAdjustments';
 import { initOrderPaymentLink, collectOrderBalance, type Order } from '@/lib/api';
+import { commerceProvider } from '@/lib/sentry';
 import { formatMoney } from '@/lib/format-money';
 import { useCurrency } from '@/lib/i18n';
 import {
   displayedPaymentStatus as getDisplayedPaymentStatus,
+  lifecycleFinancialStateKnown,
+  lifecycleCollectionAllowed,
+  manualCollectionAmount,
   localizePaymentStatus,
 } from '@/lib/orders/status-presentation';
 import { localizePaymentMethod, paymentReference, settledPaymentMethod } from '@/lib/orders/payment';
@@ -50,7 +57,10 @@ export function MoneyPanel({
   totalsLine: number;
   t: (k: string) => string;
 }) {
-  const { symbol } = useCurrency();
+  const { symbol, code: currencyCode } = useCurrency();
+  const v2 = readOrderLifecycleV2(order.lifecycle_v2, order.id);
+  const financialKnown = lifecycleFinancialStateKnown(order);
+  const collectionAllowed = lifecycleCollectionAllowed(order);
 
   // Payment link, for orders awaiting online payment. Regenerated on demand
   // rather than stored, so staff can re-share it any time.
@@ -77,10 +87,11 @@ export function MoneyPanel({
   }, [order.id]);
 
   const fetchPayLink = async () => {
+    if (!collectionAllowed) return;
     setPayLinkLoading(true);
     setPayLinkError(null);
     try {
-      const res = await initOrderPaymentLink(order.restaurant_id, order.id);
+      const res = await initOrderPaymentLink(order.restaurant_id, order.id, commerceProvider(order.payment_method));
       if (res.payment_url) setPayLink(res.payment_url);
       else setPayLinkError(t('noPaymentUrl') || 'No payment link available');
     } catch (err) {
@@ -102,10 +113,11 @@ export function MoneyPanel({
   };
 
   const generateBalanceLink = async () => {
+    if (!collectionAllowed) return;
     setBalanceLinkLoading(true);
     setBalanceLinkError(null);
     try {
-      const res = await collectOrderBalance(order.restaurant_id, order.id);
+      const res = await collectOrderBalance(order.restaurant_id, order.id, commerceProvider(order.payment_method));
       if (res.payment_url) setBalanceLink(res.payment_url);
       else setBalanceLinkError(t('noPaymentUrl') || 'No payment link available');
     } catch (err) {
@@ -142,8 +154,8 @@ export function MoneyPanel({
   const editedAfterPayment = meta[ORDER_META_EDITED_AFTER_PAYMENT] === true;
   const stockOversold = meta[ORDER_META_STOCK_OVERSOLD] === true;
   const chargedAmount = Number(meta[ORDER_META_PAID_AMOUNT]);
-  const hasChargedAmount = editedAfterPayment && Number.isFinite(chargedAmount);
-  const hasPartialPaidAmount = order.payment_status === 'partially_paid' && Number.isFinite(chargedAmount);
+  const hasChargedAmount = v2.kind === 'legacy' && editedAfterPayment && Number.isFinite(chargedAmount);
+  const hasPartialPaidAmount = v2.kind === 'legacy' && order.payment_status === 'partially_paid' && Number.isFinite(chargedAmount);
   const paymentDrift = hasChargedAmount ? totalsLine - chargedAmount : 0;
   const balanceDue = order.balance_due ?? 0;
   const hasBalanceDue = balanceDue > 0.01;
@@ -160,6 +172,7 @@ export function MoneyPanel({
     >
 
       <div className="order-detail-money-body flex flex-col gap-4 text-fs-sm">
+        <CashGuaranteePanel key={`${order.restaurant_id}:${order.id}`} order={order} />
           {/*
             The ledger. A two-column baseline grid rather than a stack of
             flex rows, so every figure lands on one axis and the decimal
@@ -201,7 +214,7 @@ export function MoneyPanel({
                 <Money value={order.hold_amount} className="text-end text-[var(--fg-muted)]" />
               </>
             )}
-            {(order.captured_amount ?? 0) > 0 && (
+            {v2.kind === 'legacy' && (order.captured_amount ?? 0) > 0 && (
               <>
                 <span className="text-[var(--fg-subtle)]">{t('capturedAmount')}</span>
                 <Money value={order.captured_amount} className="text-end text-[var(--fg-muted)]" />
@@ -222,8 +235,10 @@ export function MoneyPanel({
 
           </div>
 
+          {v2.kind === 'available' && <LifecycleFacts value={v2.value} showProgress={false} />}
+          {v2.kind === 'available' && lifecycleCollectionAllowed(order) && manualCollectionAmount(order, currencyCode) === undefined && <p role="status" className="text-fs-sm">{t('lifecycleManualCurrencyUnsupported')}</p>}
           <h3 id={`order-${order.id}-payment-summary`}>{t('permDomain_payments')}</h3>
-          <PaymentAdjustments key={`${order.restaurant_id}:${order.id}`} order={order} />
+          {financialKnown && <PaymentAdjustments key={`${order.restaurant_id}:${order.id}`} order={order} />}
           <div className={styles.paymentHead}>
             <div className={styles.paymentMethod}>
               {settledPaymentMethod(order).toLowerCase() === 'cash' ? (
@@ -231,7 +246,7 @@ export function MoneyPanel({
               ) : localizePaymentMethod(settledPaymentMethod(order) === 'card' ? 'credit_card' : settledPaymentMethod(order), t)}
             </div>
             <div className={styles.paymentAmount}>
-              <Money value={totalsLine} />
+              {v2.kind === 'legacy' && <Money value={totalsLine} />}
               <span>{localizePaymentStatus(displayedPaymentStatus, t)}</span>
             </div>
           </div>
@@ -347,7 +362,7 @@ export function MoneyPanel({
                 {/* Keep the supplement controls on one compact receipt row.
                     The URL remains available to copy/share without adding a
                     nested card that can overflow the fixed context column. */}
-                {hasBalanceDue && (
+                {collectionAllowed && hasBalanceDue && (
                   <div className="mt-1 border-t border-[color-mix(in_oklab,var(--warning-500)_24%,var(--line))] pt-1.5">
                     {balanceLink ? (
                       <div className="flex items-center justify-between gap-2" aria-live="polite">
@@ -423,7 +438,7 @@ export function MoneyPanel({
 
           {/* Payment link — for orders awaiting online payment. Lets staff
               re-fetch and re-share the link any time. */}
-          {!isCancelled && order.payment_status === 'pending' && (
+          {collectionAllowed && !isCancelled && order.payment_status === 'pending' && (
             <div className="mt-[var(--s-2)] flex flex-col gap-[var(--s-2)] border-t border-[var(--line)] pt-[var(--s-3)]">
               <span className="flex items-center gap-1.5 text-fs-xs font-medium uppercase tracking-[.06em] text-[var(--fg-muted)]">
                 <LinkIcon className="size-3.5" /> {t('paymentLink')}

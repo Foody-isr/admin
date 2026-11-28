@@ -67,9 +67,13 @@ for (const remember of [true, false]) test(`password sign-in remembers session: 
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByLabel('Password', { exact: true }).fill('demo-local');
   await page.getByLabel('Keep me signed in').setChecked(remember);
+  const outgoing = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/auth/login');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  const credentials = (await outgoing).postDataJSON();
+  expect({ email: credentials.email === 'demo@foody.test', password: credentials.password === 'demo-local' })
+    .toEqual({ email: true, password: true });
   await expect(page).toHaveURL('/select-restaurant');
-  expect(await page.evaluate(() => ({ local: !!localStorage.getItem('foody_restaurant_token'), session: !!sessionStorage.getItem('foody_restaurant_token') }))).toEqual({ local: remember, session: !remember });
+  expect(await page.evaluate(() => ({ local: !!localStorage.getItem('foody_restaurant_portal_session'), session: !!sessionStorage.getItem('foody_restaurant_portal_session') }))).toEqual({ local: remember, session: !remember });
 });
 
 test('passkey failure leaves email and password sign-in available', async ({ page }) => {
@@ -83,6 +87,68 @@ test('passkey failure leaves email and password sign-in available', async ({ pag
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByLabel('Password', { exact: true })).toBeFocused();
   await expect(page.locator('#login-error')).toHaveCount(0);
+});
+
+test('Sentry correlates a refused login and reports form divergence without credentials', async ({ page }) => {
+  test.skip(process.env.FOODY_TEST_SENTRY !== '1', 'Requires the local Sentry ingestion fixture');
+  const adminOrigin = 'http://admin.foody-pos.co.il:3103';
+  const requestId = '0188f641-45b0-4b52-bc09-aecf427a2ba9';
+  const envelopes: string[] = [];
+  let disconnect = false;
+  await page.addInitScript(() => { localStorage.setItem('foody-admin-locale', 'en'); });
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin === adminOrigin) {
+      const local = new URL(url.pathname + url.search, 'http://127.0.0.1:3103');
+      return route.fulfill({ response: await route.fetch({ url: local.toString() }) });
+    }
+    const cors = {
+      'Access-Control-Allow-Origin': adminOrigin,
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'content-type',
+    };
+    if (url.hostname === 'api.foody-pos.co.il' && url.pathname === '/api/v1/auth/login') {
+      if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+      if (disconnect) return route.abort('failed');
+      return route.fulfill({
+        status: 401,
+        headers: { ...cors, 'Access-Control-Expose-Headers': 'X-Request-ID', 'X-Request-ID': requestId },
+        json: { error: 'invalid credentials' },
+      });
+    }
+    if (url.hostname === 'o0.ingest.de.sentry.io') {
+      if (request.method() !== 'OPTIONS') envelopes.push(request.postData() ?? '');
+      return route.fulfill({ status: request.method() === 'OPTIONS' ? 204 : 200, headers: cors });
+    }
+    return route.abort();
+  });
+  await page.goto(adminOrigin + '/login');
+  await page.getByLabel('Email', { exact: true }).fill('displayed@foody.test');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill('synthetic-state-password');
+  await password.evaluate((element: HTMLInputElement) => {
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    setValue?.call(element, 'synthetic-rendered-password');
+  });
+  const outgoing = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/auth/login');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  expect((await outgoing).postDataJSON().password === 'synthetic-rendered-password').toBe(true);
+  await expect(page.locator('#login-error')).toHaveText('invalid credentials');
+  await expect.poll(() => envelopes.join('\n').includes(requestId), { timeout: 20_000 }).toBe(true);
+  expect(envelopes.join('\n')).toContain('form_state_mismatch');
+  expect(envelopes.join('\n')).toContain('http_error');
+
+  disconnect = true;
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect.poll(() => envelopes.join('\n').includes('transport_error'), { timeout: 20_000 }).toBe(true);
+
+  await page.evaluate(() => {
+    setTimeout(() => { throw new Error('synthetic-browser-private-marker'); }, 0);
+  });
+  await expect.poll(() => envelopes.join('\n').includes('Foody application error'), { timeout: 20_000 }).toBe(true);
+  expect(envelopes.join('\n')).not.toMatch(/displayed@foody\.test|synthetic-(?:state|rendered)-password|synthetic-browser-private-marker/);
 });
 
 test('dismissing a passkey prompt does not display a failure or lose the email', async ({ page }) => {

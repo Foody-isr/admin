@@ -3,68 +3,61 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { useI18n, useCurrency } from '@/lib/i18n';
+import { ApiError } from '@/lib/api';
 import { useWs } from '@/lib/ws-context';
 import {
+  beginStopNavigation,
+  deliveryIssueLabels,
   getMyRoutes,
   checkMyRouteNavigation,
   startRoute,
   markArrived,
   markStopDelivered,
-  reorderStops,
-  optimizeRoute,
-  updateRouteSettings,
-  updateMyStopAddress,
+  reportStopIssue,
+  type DeliveryIssueReason,
   type DeliveryRoute,
-  type RouteSettingsInput,
+  type CourierLocationDTO,
   type RouteStop,
-  type StopAddressInput,
 } from '@/lib/delivery';
 import {
+  isFutureDeliveryRoute,
   deliveryRoutingError,
   deliveryRouteWarning,
   deliveryLocationWarning,
   buildDeliveryEtaLabel,
   buildDeliveryEtaMessage,
   deliveryEtaWindow,
+  isPendingDeliveryStop,
   type DeliveryEtaWindow,
 } from '@/lib/delivery-planning';
-import { callUrl, whatsappUrl } from '@/lib/delivery-links';
+import { callUrl, navigationUrl, type NavigationApp, whatsappUrl, type NavigationDestination } from '@/lib/delivery-links';
 import { NavigationAppMenu } from '@/components/delivery/NavigationAppMenu';
-import { RouteSettingsEditor } from '@/components/delivery/RouteSettingsEditor';
-import { CourierAddressEditor } from '@/components/delivery/CourierAddressEditor';
 import { DeliveryDuration } from '@/components/delivery/DeliveryDuration';
 import { formatDeliveryAddress } from '@/lib/delivery-address';
 import { useLocationReporter } from '@/lib/useLocationReporter';
+import { CourierLocationStatus } from '@/components/delivery/CourierLocationStatus';
 import {
   Button,
   ConfirmDialog,
   Drawer,
   Input,
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuTrigger,
+  Select,
 } from '@/components/ds';
 import {
   PhoneIcon,
   CheckCircle2Icon,
-  CheckIcon,
-  ChevronUpIcon,
   ChevronDownIcon,
   RouteIcon,
-  ZapIcon,
   AlertCircleIcon,
   MapPinIcon,
   FlagIcon,
   PackageIcon,
   MessageCircleIcon,
-  PencilIcon,
   SearchIcon,
-  MoreVerticalIcon,
-  SlidersHorizontalIcon,
   XIcon,
   StickyNoteIcon,
   HomeIcon,
+  LockKeyholeIcon,
 } from 'lucide-react';
 import styles from './CourierItinerary.module.css';
 
@@ -104,66 +97,46 @@ function NoStopsCard({ t }: { t: Translator }) {
 function RouteEndpointRow({
   kind,
   address,
-  lat,
-  lng,
   time,
+  finalDestination,
   t,
 }: {
   kind: 'start' | 'end';
   address: string;
-  lat?: number | null;
-  lng?: number | null;
   time?: string;
+  finalDestination?: NavigationDestination;
   t: Translator;
 }) {
   return (
-    <div className={`${styles.stop} ${styles.endpoint}`}>
+    <div className={styles.endpoint}>
       <div className={styles.rail}>
         {kind === 'start' ? <HomeIcon /> : <FlagIcon />}
-        {time && <span dir="ltr">{time}</span>}
       </div>
       <div className={styles.stopBody}>
         <p className={styles.address}>{address}</p>
         <p className={styles.stopMeta}>
-          {t(kind === 'start' ? 'routeTimelineStartReminder' : 'routeTimelineTerminus')}
+          {t(kind === 'start' ? 'courierPlannedDeparture' : 'routeTimelineTerminus')}
+          {time && <> <bdi>{time}</bdi></>}
         </p>
-        {kind === 'end' && (
-          <div className={styles.stopActions}>
-            <NavigationAppMenu destination={{ address, lat, lng }} label={t('navigate')} t={t} />
-          </div>
+        {finalDestination && (
+          <NavigationAppMenu destination={finalDestination} label={t('navigate')} t={t}
+            onNavigate={(app) => window.location.assign(navigationUrl(app, finalDestination))} />
         )}
       </div>
     </div>
   );
 }
 
-/** One destination in the route timeline; selecting it never changes delivery status. */
-function TimelineStop({
+function OpenStopCard({
   stop,
   route,
-  current,
-  selected,
   busy,
-  index,
-  total,
-  onSelect,
-  onEdit,
-  onMove,
   onArrived,
-  onDelivered,
 }: {
   stop: RouteStop;
   route: DeliveryRoute;
-  current: boolean;
-  selected: boolean;
   busy: boolean;
-  index: number;
-  total: number;
-  onSelect: () => void;
-  onEdit: () => void;
-  onMove: (direction: -1 | 1) => void;
   onArrived: () => void;
-  onDelivered: () => void;
 }) {
   const { t, locale } = useI18n();
   const { money } = useCurrency();
@@ -177,134 +150,64 @@ function TimelineStop({
       entryCode: stop.delivery_entry_code,
     },
     t
-  )?.line2;
-  const finished = stop.status === 'delivered' || stop.status === 'skipped';
-  const canDeliver = route.status === 'active';
+  );
   return (
-    <div
-      data-stop-id={stop.id}
-      aria-current={current ? 'step' : undefined}
-      className={`${styles.stop} ${selected ? styles.selected : ''}`}
-    >
-      <div className={styles.rail}>
-        <strong>
-          {finished ? (
-            <CheckIcon
-              className="h-4 w-4"
-              aria-label={t(stop.status === 'delivered' ? 'stopStatusDelivered' : 'courierSkipped')}
-            />
-          ) : (
-            String(stop.sequence).padStart(2, '0')
+    <div data-stop-id={stop.id} aria-current="step" className={styles.openStop}>
+      <div className={styles.openStopMeta}>
+        <span>{t('courierCurrentDelivery')} {String(stop.sequence).padStart(2, '0')}</span>
+        <span className={styles.order} dir="ltr">#{stop.order_id}</span>
+      </div>
+      <h3 className={styles.address}>{stop.address || stop.customer_name}</h3>
+      {stop.city && <p className={styles.stopMeta}>{stop.city}</p>}
+      <div className={`${styles.stopMeta} ${styles.notes}`}>
+        <StickyNoteIcon aria-hidden="true" />
+        <div>
+          <p>{stop.customer_name}</p>
+          {stop.customer_phone && (
+            <a href={callUrl(stop.customer_phone)} dir="ltr" aria-label={t('callCustomer')}>
+              {stop.customer_phone}
+            </a>
           )}
-        </strong>
-        {eta && <span dir="ltr">{eta.start}</span>}
-      </div>
-      <div className={styles.stopBody}>
-        <button
-          type="button"
-          className={styles.destination}
-          onClick={onSelect}
-          aria-expanded={selected}
-          aria-label={`${t('courierSelectStop')} ${stop.sequence}: ${stop.address || stop.customer_name}`}
-        >
-          <span className={styles.address}>{stop.address || stop.customer_name}</span>
-          <span className={styles.order}>#{stop.order_id}</span>
-        </button>
-        {stop.city && <p className={styles.stopMeta}>{stop.city}</p>}
-        <div className={`${styles.stopMeta} ${styles.notes}`}>
-          <StickyNoteIcon aria-hidden="true" />
-          <div>
-            <p>{stop.customer_name}</p>
-            {stop.customer_phone && (
-              <a href={callUrl(stop.customer_phone)} dir="ltr" aria-label={t('callCustomer')}>
-                {stop.customer_phone}
-              </a>
-            )}
-            {details && <p>{details}</p>}
-            {stop.delivery_notes?.trim() && <p>{stop.delivery_notes.trim()}</p>}
-          </div>
+          {details?.line2 && <p>{details.line2}</p>}
+          {stop.delivery_notes?.trim() && <p>{stop.delivery_notes.trim()}</p>}
         </div>
-        {selected && (
-          <div>
-            {eta && (
-              <p className={`${styles.stopMeta} text-[var(--info-500)]`}>
-                {buildDeliveryEtaLabel(t('deliveryExpectedArrival'), eta)}
-              </p>
-            )}
-            {stop.payment_method === 'cash' && stop.total_amount > 0 && (
-              <p className={styles.stopMeta}>{money(stop.total_amount, { decimals: 0 })}</p>
-            )}
-            {stop.needs_geocode && (
-              <p className="mt-2 text-fs-xs text-[var(--warning-500)]">
-                {deliveryLocationWarning(route, t)}
-              </p>
-            )}
-            {!finished && (
-              <>
-                <div className={styles.stopActions}>
-                  <NavigationAppMenu
-                    destination={stop}
-                    variant="secondary"
-                    size="sm"
-                    label={t('navigate')}
-                    t={t}
-                  />
-                  {stop.customer_phone && (
-                    <Button asChild variant="ghost" size="md" icon>
-                      <a
-                        href={whatsappUrl(stop.customer_phone, stopWhatsappMessage(stop, eta, t))}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={t('deliveryPlanWhatsApp')}
-                      >
-                        <MessageCircleIcon />
-                      </a>
-                    </Button>
-                  )}
-                  <Menu>
-                    <MenuTrigger asChild>
-                      <Button variant="ghost" size="md" icon aria-label={t('courierStopOptions')}>
-                        <MoreVerticalIcon />
-                      </Button>
-                    </MenuTrigger>
-                    <MenuContent side="top">
-                      <MenuItem disabled={busy} onSelect={onEdit}>
-                        <PencilIcon />
-                        {t('correctAddress')}
-                      </MenuItem>
-                      <MenuItem disabled={busy || index === 0} onSelect={() => onMove(-1)}>
-                        <ChevronUpIcon />
-                        {t('moveUp')}
-                      </MenuItem>
-                      <MenuItem disabled={busy || index === total - 1} onSelect={() => onMove(1)}>
-                        <ChevronDownIcon />
-                        {t('moveDown')}
-                      </MenuItem>
-                    </MenuContent>
-                  </Menu>
-                  {canDeliver && current && stop.status !== 'arrived' && (
-                    <Button variant="ghost" size="md" disabled={busy} onClick={onArrived}>
-                      <MapPinIcon />
-                      {t('markArrived')}
-                    </Button>
-                  )}
-                  {!current && (
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      disabled={busy || !canDeliver}
-                      onClick={onDelivered}
-                    >
-                      <CheckCircle2Icon />
-                      {t('markDelivered')}
-                    </Button>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
-        )}
       </div>
+      {eta && (
+        <p className={`${styles.stopMeta} text-[var(--info-500)]`}>
+          {buildDeliveryEtaLabel(t('deliveryExpectedArrival'), eta)}
+        </p>
+      )}
+      {stop.payment_method === 'cash' && stop.total_amount > 0 && (
+        <p className={styles.stopMeta}>{money(stop.total_amount, { decimals: 0 })}</p>
+      )}
+      {stop.estimated_position && <p className={styles.stopMeta}>{t('deliveryEstimatedEntrance')}</p>}
+      {stop.needs_geocode && (
+        <p className="mt-2 text-fs-xs text-[var(--warning-500)]">
+          {deliveryLocationWarning(route, t)}
+        </p>
+      )}
+      {(stop.customer_phone || stop.status !== 'arrived') && (
+        <div className={styles.stopActions}>
+          {stop.customer_phone && (
+            <Button asChild variant="ghost" size="md" icon>
+              <a
+                href={whatsappUrl(stop.customer_phone, stopWhatsappMessage(stop, eta, t))}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t('deliveryPlanWhatsApp')}
+              >
+                <MessageCircleIcon />
+              </a>
+            </Button>
+          )}
+          {stop.status !== 'arrived' && (
+            <Button variant="ghost" size="md" disabled={busy} onClick={onArrived}>
+              <MapPinIcon />
+              {t('markArrived')}
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -333,32 +236,56 @@ function CourierRouteView({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [previewMap, setPreviewMap] = useState(false);
   const [panelHeight, setPanelHeight] = useState(56);
   const [selectionRequest, setSelectionRequest] = useState(0);
   const [selectedStopId, setSelectedStopId] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const plannedRef = useRef<HTMLDetailsElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const dragStart = useRef<number | null>(null);
-  const [addressEditorStop, setAddressEditorStop] = useState<RouteStop | null>(null);
   const [startConfirmOpen, setStartConfirmOpen] = useState(false);
-  const { denied: locationDenied } = useLocationReporter(
+  const [startNavigationStop, setStartNavigationStop] = useState<RouteStop | null>(null);
+  const [issueStopId, setIssueStopId] = useState<number | null>(null);
+  const [issueReason, setIssueReason] = useState<DeliveryIssueReason | ''>('');
+  const reporter = useLocationReporter(
     rid,
     reportLocation && route.status === 'active'
   );
+  const { lastEvent } = useWs();
+  const [location, setLocation] = useState<CourierLocationDTO | null>(() => {
+    const saved = assignedRoute.last_location;
+    return saved && saved.courier_id === assignedRoute.courier_id && (saved.route_id == null || saved.route_id === assignedRoute.id) ? saved : null;
+  });
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    const eventPosition = lastEvent?.type === 'courier.location'
+      ? lastEvent.payload as unknown as CourierLocationDTO : null;
+    for (const position of [assignedRoute.last_location, reporter.location, eventPosition]) {
+      if (!position || position.courier_id !== route.courier_id || (position.route_id != null && position.route_id !== route.id)) continue;
+      setLocation(current => !current || Date.parse(position.updated_at) >= Date.parse(current.updated_at) ? position : current);
+    }
+  }, [assignedRoute.last_location, reporter.location, lastEvent, route.courier_id, route.id]);
 
   const load = onReload;
   useEffect(() => {
     setRoute(assignedRoute);
   }, [assignedRoute]);
 
-  // Completion, reordering and GPS updates must not repeat paid address checks.
+  // Keep the preflight when opening or completing a stop changes which details are visible.
   const navigationKey = JSON.stringify(
-    [...route.stops]
-      .sort((a, b) => a.id - b.id)
-      .map((stop) => [stop.id, stop.address, stop.city, stop.lat, stop.lng])
+    [
+      route.needs_recalculation,
+      route.calculation_revision,
+      route.routing_provider,
+      [...route.stops].sort((a, b) => a.id - b.id).map((stop) => [stop.id, stop.needs_geocode]),
+    ]
   );
   const [navigationChecks, setNavigationChecks] = useState<{
     key: string;
@@ -407,7 +334,13 @@ function CourierRouteView({
     (stop) => stop.status !== 'delivered' && stop.status !== 'skipped' && !stop.navigation_verified
   );
 
-  const currentStop = stops.find((s) => s.status !== 'delivered' && s.status !== 'skipped') ?? null;
+  const awaitingResult = route.status === 'active'
+    ? stops.find((stop) => isPendingDeliveryStop(stop) && stop.navigation_started_at)
+    : undefined;
+  const openStop = awaitingResult && !awaitingResult.destination_locked ? awaitingResult : undefined;
+  const mapStops = useMemo(() => openStop ? [openStop] : [], [openStop]);
+  const reportingStop = openStop && openStop.id === issueStopId ? openStop : null;
+  const currentStop = awaitingResult ?? stops.find(isPendingDeliveryStop) ?? null;
   const delivered = stops.filter((s) => s.status === 'delivered').length;
   const unresolvedStops = stops.filter(
     (s) => s.needs_geocode && s.status !== 'delivered' && s.status !== 'skipped'
@@ -425,54 +358,69 @@ function CourierRouteView({
       return await fn();
     } catch (e) {
       await load();
-      setError(deliveryRoutingError(e, t) ?? t(failureKey));
+      setError(e instanceof ApiError && e.message === 'another stop is awaiting a delivery result'
+        ? t('courierAwaitingResult')
+        : deliveryRoutingError(e, t) ?? t(failureKey));
     } finally {
       busyRef.current = false;
       setBusy(false);
     }
   }
 
-  const onReoptimize = () =>
-    withBusy(async () => {
-      if (!route) return;
-      setRoute(await optimizeRoute(rid, route.id, undefined, true, courierId));
-    });
+  const futureRoute = isFutureDeliveryRoute(route, new Date(now));
+  const serviceDay = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+    .format(new Date(route.date.slice(0, 10) + 'T12:00:00Z'));
+  const needsAddressReview = unresolvedStops.length > 0 || navigationUnverified.length > 0;
 
-  const startNow = () =>
+  const startNow = (stop: RouteStop | null) =>
     withBusy(async () => {
-      if (!route) return;
       setRoute(await startRoute(rid, route.id, courierId));
+      if (stop) {
+        await navigateToStop(stop, 'waze');
+        return;
+      }
       await onReload();
-    });
+    }, stop ? 'courierNavigationFailed' : 'deliveryPlanFailed');
 
-  const onStart = () => {
-    if (unresolvedStops.length > 0 || navigationUnverified.length > 0) {
-      setStartConfirmOpen(true);
+  const onStart = (stop: RouteStop | null = null) => {
+    if (futureRoute || !canStart) return;
+    setStartNavigationStop(stop);
+    setStartConfirmOpen(true);
+  };
+
+  const onOpenStop = (stop: RouteStop) =>
+    withBusy(async () => {
+      setRoute(await beginStopNavigation(rid, route.id, stop.id, courierId));
+      setSearchOpen(false);
+      setQuery('');
+      if (plannedRef.current) plannedRef.current.open = false;
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }, 'courierNavigationFailed');
+
+  async function navigateToStop(previous: RouteStop, app: NavigationApp) {
+    const current = await beginStopNavigation(rid, route.id, previous.id, courierId);
+    setRoute(current);
+    const stop = current.stops.find(item => item.id === previous.id);
+    if (!stop || current.status !== 'active' || stop.destination_locked || stop.status === 'delivered' || stop.status === 'skipped') {
+      throw new Error(t('courierNavigationFailed'));
+    }
+    const sameDestination = stop.address === previous.address && stop.city === previous.city &&
+      stop.lat === previous.lat && stop.lng === previous.lng && stop.needs_geocode === previous.needs_geocode;
+    // A draft hides the address until the courier opens this stop for the first time.
+    // Verify the revealed point when it has no saved confirmation of its own.
+    let verified = stop.navigation_verified;
+    if (verified === undefined && previous.destination_locked) {
+      const checks = await checkMyRouteNavigation(rid, current.id, undefined, courierId);
+      verified = checks.some(check => check.stop_id === stop.id && check.verified);
+    }
+    verified ??= sameDestination && current.calculation_revision === route.calculation_revision && previous.navigation_verified === true;
+    if ((!sameDestination || current.calculation_revision !== route.calculation_revision) && !verified) {
+      // Re-render the new destination and its uncertainty before opening an external app.
+      setError(t('deliveryNavigationChanged'));
       return;
     }
-    void startNow();
-  };
-
-  const onSaveStopAddress = async (input: StopAddressInput) => {
-    if (!route || !addressEditorStop) return;
-    setError(null);
-    const updated = await updateMyStopAddress(rid, route.id, addressEditorStop.id, input, courierId);
-    setRoute(updated);
-  };
-
-  const onSaveSettings = async (input: RouteSettingsInput) => {
-    if (!route) return;
-    setBusy(true);
-    setError(null);
-    try {
-      setRoute(await updateRouteSettings(rid, route.id, input, true, courierId));
-    } catch (cause) {
-      setError(deliveryRoutingError(cause, t) ?? t('routeSettingsSaveFailed'));
-      throw cause;
-    } finally {
-      setBusy(false);
-    }
-  };
+    window.location.assign(navigationUrl(app, { ...stop, navigation_verified: verified }));
+  }
 
   const onArrived = (stop: RouteStop) =>
     withBusy(async () => {
@@ -490,36 +438,27 @@ function CourierRouteView({
       await onReload();
     }, 'courierDeliveryFailed');
 
-  // Move a stop up/down in the sequence and persist the new order.
-  const move = (stop: RouteStop, dir: -1 | 1) =>
-    withBusy(async () => {
-      if (!route) return;
-      const ids = stops.map((s) => s.id);
-      const i = ids.indexOf(stop.id);
-      const j = i + dir;
-      if (j < 0 || j >= ids.length) return;
-      [ids[i], ids[j]] = [ids[j], ids[i]];
-      setRoute(await reorderStops(rid, route.id, ids, courierId));
-    });
+  const onReportIssue = () => {
+    if (!reportingStop || !issueReason) return;
+    void withBusy(async () => {
+      const updated = await reportStopIssue(rid, route.id, reportingStop.id, issueReason, courierId);
+      setIssueStopId(null);
+      setRoute(updated);
+      setSelectedStopId(null);
+      if (updated.status === 'completed') onCompleted(updated);
+      await onReload();
+    }, 'courierIssueFailed');
+  };
 
   const selectedId = stops.some((stop) => stop.id === selectedStopId)
     ? selectedStopId
     : currentStop?.id;
-  const actionStop = stops.find((stop) => stop.id === selectedId) ?? null;
+  const actionStop = awaitingResult ?? stops.find((stop) => stop.id === selectedId) ?? null;
   const actionStopFinished = actionStop?.status === 'delivered' || actionStop?.status === 'skipped';
-  const normalizedQuery = query.trim().toLocaleLowerCase(locale);
-  const filteredStops = stops.filter((stop) =>
-    [
-      stop.address,
-      stop.city,
-      stop.customer_name,
-      stop.customer_phone,
-      String(stop.order_id),
-      stop.delivery_notes,
-    ].some((value) => value?.toLocaleLowerCase(locale).includes(normalizedQuery))
-  );
-  const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).format(
-    new Date(`${route.date.slice(0, 10)}T12:00:00`)
+  const orderQuery = query.trim().replace(/^#/, '');
+  const plannedStops = stops.filter((stop) => stop.id !== openStop?.id);
+  const filteredStops = plannedStops.filter((stop) =>
+    String(stop.order_id).includes(orderQuery)
   );
   const reference = route.eta_reference_at || route.started_at || route.planned_departure_at;
   const finishAt = reference
@@ -572,6 +511,7 @@ function CourierRouteView({
 
   return (
     <div
+      data-preview={route.status === 'draft'} data-preview-map={previewMap}
       className={styles.routeView}
       style={
         {
@@ -583,9 +523,12 @@ function CourierRouteView({
         {visible && (
           <DeliveryMap
             restaurantId={rid}
-            geometry={route.route_geometry}
             routingProvider={route.routing_provider}
-            stops={stops}
+            stops={mapStops}
+            couriers={route.status === 'active' && location ? [{
+              courierId: route.courier_id, color: '#245b8c', lat: location.lat, lng: location.lng,
+              stale: now - Date.parse(location.updated_at) > 60000,
+            }] : []}
             start={
               route.start_lat != null && route.start_lng != null
                 ? { lat: route.start_lat, lng: route.start_lng }
@@ -597,7 +540,7 @@ function CourierRouteView({
                 : undefined
             }
             variant="courier"
-            selectedStopId={selectedId}
+            selectedStopId={openStop?.id}
             onStopClick={(stop) => selectStop(stop, true)}
             className="h-full w-full"
           />
@@ -650,17 +593,24 @@ function CourierRouteView({
           }}
         />
         <div className={styles.summary}>
+          {route.status === 'draft' && <div className={styles.previewBar}>
+            <span><RouteIcon aria-hidden />{t('courierRoutePreview')}</span>
+            <Button variant="secondary" size="sm" aria-pressed={previewMap} onClick={() => setPreviewMap(value => !value)}>
+              {t(previewMap ? 'deliveryPlanShowList' : 'deliveryPlanShowMap')}
+            </Button>
+          </div>}
           <div className={styles.summaryLine}>
             <div className={styles.summaryText}>
               <p>
                 <strong>
-                  {finish
+                  {route.status === 'draft' ? serviceDay : finish
                     ? `${t('courierEstimatedFinish')} ${finish}`
-                    : t(route.status === 'active' ? 'routeStatusActive' : 'routeStatusDraft')}
+                    : t('routeStatusActive')}
                 </strong>
               </p>
               <p>
-                {stops.length} {t('deliveryPlanStops')}
+                {route.status === 'draft' && departureTime && <>{t('courierPlannedDeparture')} <bdi>{departureTime}</bdi> · </>}{stops.length} {t('deliveryPlanStops')}
+                {route.status === 'draft' && finish && <> · {t('courierEstimatedFinish')} {finish}</>}
                 {!route.needs_recalculation && route.total_distance_m > 0 && (
                   <>
                     {' '}
@@ -671,6 +621,9 @@ function CourierRouteView({
                     km
                   </>
                 )}
+                {!route.needs_recalculation && route.est_duration_s > 0 && (
+                  <> · {formatEta(route.est_duration_s, t)}</>
+                )}
               </p>
             </div>
             <div className={styles.tools}>
@@ -680,38 +633,20 @@ function CourierRouteView({
                 aria-label={t('courierSearchStops')}
                 aria-expanded={searchOpen}
                 onClick={() => {
-                  setSearchOpen((value) => !value);
+                  if (!searchOpen && plannedRef.current) plannedRef.current.open = true;
+                  setSearchOpen(!searchOpen);
                   setQuery('');
                 }}
               >
                 <SearchIcon />
               </button>
-              <Menu>
-                <MenuTrigger asChild>
-                  <button
-                    type="button"
-                    className={styles.iconButton}
-                    aria-label={t('courierRouteOptions')}
-                  >
-                    <MoreVerticalIcon />
-                  </button>
-                </MenuTrigger>
-                <MenuContent align="end">
-                  <MenuItem onSelect={() => setSettingsOpen(true)}>
-                    <SlidersHorizontalIcon />
-                    {t('routeSettingsTitle')}
-                  </MenuItem>
-                  <MenuItem
-                    disabled={busy || stops.length === 0}
-                    onSelect={() => void onReoptimize()}
-                  >
-                    <ZapIcon />
-                    {t('reoptimize')}
-                  </MenuItem>
-                </MenuContent>
-              </Menu>
+
             </div>
           </div>
+          <details className="mt-2 text-fs-xs text-[var(--fg-muted)]">
+            <summary className="cursor-pointer py-2">{t('deliveryPlanTotalDuration')}</summary>
+            <DeliveryDuration route={route} t={t} />
+          </details>
           {error && (
             <div role="alert" className={`${styles.notice} ${styles.error}`}>
               <p>{error}</p>
@@ -766,7 +701,14 @@ function CourierRouteView({
         </div>
         <div className={styles.scroll} ref={scrollRef}>
           <div className={styles.notices}>
-            {locationDenied && <p>{t('locationOffNotice')}</p>}
+            {route.status === 'active' && <CourierLocationStatus location={location} />}
+            {reporter.status === 'locating' && <p role="status">{t('courierLocationLocating')}</p>}
+            {['denied', 'unavailable', 'send-error'].includes(reporter.status) && (
+              <div className={styles.notice} role="alert">
+                <p>{t(reporter.status === 'denied' ? 'locationOffNotice' : reporter.status === 'unavailable' ? 'courierLocationUnavailable' : 'courierLocationSendError')}</p>
+                <Button variant="ghost" size="sm" onClick={reporter.retry}>{t('retry')}</Button>
+              </div>
+            )}
             {(route.needs_recalculation || unresolvedStops.length > 0) && (
               <div className={styles.notice}>
                 <p>{deliveryRouteWarning(route, t)}</p>
@@ -774,7 +716,7 @@ function CourierRouteView({
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  onClick={() => void onReoptimize()}
+                  onClick={() => void onReload()}
                 >
                   {t('retry')}
                 </Button>
@@ -806,168 +748,163 @@ function CourierRouteView({
               )
             )}
           </div>
-          {!query && route.start_address && (
-            <RouteEndpointRow
-              kind="start"
-              address={route.start_address}
-              time={departureTime}
-              t={t}
-            />
+          {route.status === 'draft' && route.start_address && (
+            <RouteEndpointRow kind="start" address={route.start_address} time={departureTime} t={t} />
           )}
-          {filteredStops.map((stop) => (
-            <TimelineStop
-              key={stop.id}
-              stop={stop}
+          {openStop && (
+            <OpenStopCard
+              stop={openStop}
               route={route}
-              current={stop.id === currentStop?.id}
-              selected={stop.id === selectedId}
-              index={stops.indexOf(stop)}
-              total={stops.length}
               busy={busy}
-              onSelect={() => selectStop(stop)}
-              onEdit={() => setAddressEditorStop(stop)}
-              onMove={(direction) => void move(stop, direction)}
-              onArrived={() => void onArrived(stop)}
-              onDelivered={() => void onDelivered(stop)}
-            />
-          ))}
-          {filteredStops.length === 0 && (
-            <p role="status" className="px-6 py-8 text-center text-fs-sm text-[var(--fg-muted)]">
-              {t(query ? 'courierNoSearchResults' : 'noStopsYet')}
-            </p>
-          )}
-          {!query && route.end_address && (
-            <RouteEndpointRow
-              kind="end"
-              address={route.end_address}
-              lat={route.end_lat}
-              lng={route.end_lng}
-              t={t}
+              onArrived={() => void onArrived(openStop)}
             />
           )}
+          {plannedStops.length > 0 && (
+            <details className={styles.plannedStops} open={route.status === 'draft'} ref={plannedRef} data-testid="courier-planned-stops">
+              <summary>
+                <LockKeyholeIcon aria-hidden="true" />
+                <span>{t('courierViewPlannedStops')}</span>
+                <span className={styles.plannedCount}>{plannedStops.length}</span>
+                <ChevronDownIcon className={styles.plannedChevron} aria-hidden="true" />
+              </summary>
+              <ul className={styles.plannedList}>
+                {filteredStops.map((stop) => {
+                  const eta = deliveryEtaWindow(route, stop, locale);
+                  const order = t('orderNumber').replace('{id}', String(stop.order_id));
+                  const status = stop.issue_reason
+                    ? t(deliveryIssueLabels[stop.issue_reason])
+                    : stop.status === 'delivered' ? t('stopStatusDelivered')
+                    : stop.status === 'skipped' ? t('courierSkipped')
+                    : null;
+                  return (
+                    <li key={stop.id} data-stop-id={stop.id} aria-current={stop.id === currentStop?.id ? 'step' : undefined}>
+                      <button
+                        type="button"
+                        className={styles.plannedRow}
+                        aria-pressed={stop.id === selectedId}
+                        aria-label={`${t('courierSelectStop')} ${stop.sequence} · ${order}`}
+                        onClick={() => selectStop(stop)}
+                      >
+                        <span className={styles.sequence}>{String(stop.sequence).padStart(2, '0')}</span>
+                        <span className={styles.plannedOrder}>
+                          {order}
+                          {status && <span>{status}</span>}
+                        </span>
+                        {eta && <time dir="ltr">{eta.start}</time>}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {filteredStops.length === 0 && (
+                <p role="status" className={styles.plannedHint}>{t('courierNoSearchResults')}</p>
+              )}
+            </details>
+          )}
+          {route.status === 'draft' && plannedStops.length > 0 && (
+            <p className={styles.plannedHint}>{t('courierPlannedStopsHint')}</p>
+          )}
+          {stops.length === 0 && <NoStopsCard t={t} />}
         </div>
-        <div
-          className={`${styles.dock} ${route.status === 'draft' && canStart ? styles.draftDock : ''}`}
-          data-testid="courier-action-dock"
-        >
-          <div className={styles.dockTop}>
-            <div>
-              <p className={styles.duration}>
-                {route.needs_recalculation ? '—' : formatEta(route.est_duration_s, t)}
-              </p>
-              <p className={styles.date}>{date}</p>
+        <div className={styles.dock} data-testid="courier-action-dock">
+          {route.status === 'draft' && futureRoute && <p role="status" className={styles.futureStart}>
+            <LockKeyholeIcon aria-hidden />{t('courierFutureDeparture').replace('{day}', serviceDay)}
+          </p>}
+          {actionStop && route.status === 'active' && (
+            <div className={styles.dockTop}>
+              <p>{t(awaitingResult ? 'courierCurrentDelivery' : 'courierSelectedStop')} {String(actionStop.sequence).padStart(2, '0')}</p>
+              <span className={styles.order} dir="ltr">#{actionStop.order_id}</span>
             </div>
-            {actionStop && route.status === 'active' && (
-              <div className={styles.nextStop}>
-                <p>
-                  {t('courierSelectedStop')} {String(actionStop.sequence).padStart(2, '0')}
-                </p>
-                <p className="font-semibold text-[var(--fg)]">
-                  {actionStop.address || actionStop.customer_name}
-                </p>
-              </div>
-            )}
-          </div>
-          <div className={styles.dockActions}>
+          )}
+          <div className={`${styles.dockActions} ${route.status === 'active' ? styles.activeDockActions : ''}`}>
             {route.status === 'draft' ? (
               <>
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  disabled={busy}
-                  onClick={() => setSettingsOpen(true)}
-                >
-                  <SlidersHorizontalIcon />
-                  {t('courierRefineRoute')}
-                </Button>
-                <Button
-                  variant="primary"
-                  size="lg"
-                  disabled={busy || !canStart || navigationLoading || stops.length === 0}
-                  onClick={onStart}
-                  aria-label={t('startRoute')}
-                >
-                  <RouteIcon />
+                <Button variant="primary" size="lg"
+                  disabled={busy || !canStart || futureRoute || navigationLoading || !currentStop}
+                  onClick={() => onStart()} aria-label={t('startRoute')}>
                   {t('courierStartAction')}
+                </Button>
+                <Button variant="secondary" size="lg"
+                  disabled={busy || !canStart || futureRoute || navigationLoading || !currentStop}
+                  onClick={() => onStart(currentStop)}>
+                  <RouteIcon />
+                  {t('courierStartAndNavigate')}
                 </Button>
               </>
             ) : actionStop && route.status === 'active' ? (
-              <>
-                <NavigationAppMenu
-                  destination={actionStop}
-                  label={t('navigate')}
-                  size="lg"
-                  t={t}
-                />
-                <Button
-                  variant="primary"
-                  size="lg"
-                  disabled={busy || actionStopFinished}
-                  onClick={() => void onDelivered(actionStop)}
-                >
-                  <CheckCircle2Icon />
-                  {t('markDelivered')}
+              !openStop && !actionStopFinished ? (
+                <Button variant="primary" size="lg" className={styles.navigationAction} disabled={busy} onClick={() => void onOpenStop(actionStop)}>
+                  <MapPinIcon />
+                  {t('courierOpenStop')}
                 </Button>
-              </>
+              ) : (
+                <>
+                  <Button
+                    variant="primary"
+                    size="lg"
+                    disabled={busy || !openStop}
+                    onClick={() => void onDelivered(actionStop)}
+                  >
+                    <CheckCircle2Icon />
+                    {t('markDelivered')}
+                  </Button>
+                  <Button variant="secondary" size="lg" disabled={busy || !openStop} onClick={() => {
+                    setError(null);
+                    setIssueReason('');
+                    setIssueStopId(actionStop.id);
+                  }}>
+                    {t('courierReportIssue')}
+                  </Button>
+                  {openStop && <NavigationAppMenu
+                    destination={openStop}
+                    label={t(awaitingResult ? 'courierResumeNavigation' : 'navigate')}
+                    className={styles.navigationAction}
+                    size="lg"
+                    t={t}
+                    disabled={busy || navigationLoading || actionStopFinished}
+                    onNavigate={(app) => void withBusy(() => navigateToStop(openStop, app), 'courierNavigationFailed')}
+                  />}
+                </>
+              )
             ) : null}
           </div>
-          {route.status === 'draft' && !canStart && (
+          {awaitingResult && <p role="status" className="mt-2 text-fs-xs text-[var(--fg-subtle)]">{t('courierAwaitingResult')}</p>}
+          {route.status === 'draft' && !futureRoute && !canStart && (
             <p className="mt-2 text-fs-xs text-[var(--fg-subtle)]">
               {t('courierFinishCurrentRoute')}
             </p>
           )}
         </div>
       </div>
-      <Drawer
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
-        title={t('routeSettingsTitle')}
-        width={480}
-        closeDisabled={busy}
-      >
-        <RouteSettingsEditor
-          route={route}
-          locale={locale}
-          disabled={busy || route.status !== 'draft'}
-          onSave={onSaveSettings}
-          t={t}
-        />
-        <div className="mt-5">
-          <DeliveryDuration route={route} t={t} />
+      <Drawer open={reportingStop !== null} onOpenChange={(open) => { if (!open) setIssueStopId(null); }}
+        title={t('courierReportIssue')} closeDisabled={busy}>
+        <div className="space-y-4 p-4">
+          <p className="font-medium">{reportingStop?.address || reportingStop?.customer_name}</p>
+          <p>{t('courierIssueExplanation')}</p>
+          <label className="block space-y-1">
+            <span>{t('courierIssueReason')}</span>
+            <Select value={issueReason} disabled={busy} onChange={(event) => setIssueReason(event.target.value as DeliveryIssueReason | '')}>
+              <option value="">{t('courierChooseIssue')}</option>
+              {Object.entries(deliveryIssueLabels).map(([reason, label]) => (
+                <option key={reason} value={reason}>{t(label)}</option>
+              ))}
+            </Select>
+          </label>
+          {error && <p role="alert">{error}</p>}
+          <Button disabled={busy || !issueReason} onClick={onReportIssue}>{t('courierSaveIssue')}</Button>
         </div>
-        <Button
-          variant="secondary"
-          className="mt-5"
-          disabled={busy || stops.length === 0}
-          onClick={() => void onReoptimize()}
-        >
-          <ZapIcon />
-          {t('reoptimize')}
-        </Button>
       </Drawer>
-      <CourierAddressEditor
-        open={addressEditorStop != null}
-        onOpenChange={(open) => {
-          if (!open) setAddressEditorStop(null);
-        }}
-        restaurantId={rid}
-        stop={addressEditorStop}
-        onSave={onSaveStopAddress}
-        t={t}
-      />
       <ConfirmDialog
         open={startConfirmOpen}
         onOpenChange={setStartConfirmOpen}
-        title={t('navigationUnverifiedTitle')}
-        description={t('navigationReviewBeforeStart').replace(
-          '{count}',
-          String(navigationUnverified.length)
-        )}
-        confirmLabel={t('startAnyway')}
+        title={t('courierConfirmDeparture')}
+        description={<>{t('courierConfirmDepartureBody').replace('{day}', serviceDay)}
+          {needsAddressReview && <span className="mt-2 block">{t('navigationReviewBeforeStart').replace('{count}', String(navigationUnverified.length))}</span>}</>}
+        confirmLabel={t(needsAddressReview ? 'startAnyway' : 'courierConfirmDeparture')}
         cancelLabel={t('back')}
         onConfirm={() => {
           setStartConfirmOpen(false);
-          void startNow();
+          void startNow(startNavigationStop);
         }}
       />
     </div>
@@ -1008,6 +945,13 @@ export default function CourierItineraryView({ rid, courierId }: { rid: number; 
   useEffect(() => {
     if (lastEvent?.type === 'route.updated' || lastEvent?.type.startsWith('order.')) void load();
   }, [lastEvent, load]);
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void load();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [load]);
   const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
   const selectedRoute =
     routes?.find((route) => route.id === selectedRouteId) ??
@@ -1056,8 +1000,11 @@ export default function CourierItineraryView({ rid, courierId }: { rid: number; 
             <RouteEndpointRow
               kind="end"
               address={completedDestination.end_address}
-              lat={completedDestination.end_lat}
-              lng={completedDestination.end_lng}
+              finalDestination={{
+                address: completedDestination.end_address,
+                lat: completedDestination.end_lat,
+                lng: completedDestination.end_lng,
+              }}
               t={t}
             />
             <div className="flex justify-end p-2">

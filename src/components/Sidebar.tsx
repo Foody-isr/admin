@@ -1,6 +1,11 @@
 'use client';
 
+import type { FoodyModuleAccess } from '@/lib/api';
+import { deliveryDestinations, isDeliveryPage } from '@/lib/delivery-navigation';
+import { allowsModulePath, hasFoodyBillingPortal } from '@/lib/module-navigation';
+
 import Link from 'next/link';
+import { loyaltyCheckoutEnabled } from '@/lib/loyalty-checkout';
 import SupportLauncher from './help/SupportLauncher';
 import { isSettingsDestinationActive, visibleSettingsNavigation } from '@/lib/settings-navigation';
 import RestaurantAccountMenu from './RestaurantAccountMenu';
@@ -8,16 +13,19 @@ import SearchTriggerButton from './search/SearchTriggerButton';
 import { NavigationFrame, useDesktopNavigation } from './common/NavigationFrame';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/lib/auth-context';
 import { usePermissions } from '@/lib/permissions-context';
 import { useWs } from '@/lib/ws-context';
 import { useI18n } from '@/lib/i18n';
 import { useTheme } from '@/lib/theme-context';
-import { getLowStockCount, getPrepLowStockCount } from '@/lib/api';
+import { getFoodyBilling, getLowStockCount, getPrepLowStockCount } from '@/lib/api';
 import {
+  LockKeyhole,
   Home,
   CalendarDays,
   Menu as MenuIcon,
   ClipboardList,
+  ReceiptText,
   Users,
   BarChart3,
   Settings,
@@ -76,15 +84,17 @@ interface NavItem {
 interface SidebarProps {
   restaurantId: number;
   restaurantName?: string;
+  moduleAccess?: FoodyModuleAccess;
   isOpen: boolean;
   onClose: () => void;
 }
 
 /** Restaurant navigation with permission-scoped destinations and account access. */
-export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose }: SidebarProps) {
+export default function Sidebar({ restaurantId, restaurantName, moduleAccess, isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
-  const { hasAnyPermission, roleName, loading: permissionsLoading } = usePermissions();
+  const userId = useAuth().user?.id;
+  const { hasAnyPermission, isOwner, roleName, loading: permissionsLoading } = usePermissions();
   const { status: wsStatus } = useWs();
   const { t, direction } = useI18n();
   const { collapsed: storedCollapsed, toggleCollapsed, setCollapsed } = useSidebar();
@@ -93,17 +103,37 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
 
   const [lowStockCount, setLowStockCount] = useState(0);
   const [lowPrepCount, setLowPrepCount] = useState(0);
+  const [billingAccessScope, setBillingAccessScope] = useState<string | null>(null);
   const [expansion, setExpansion] = useState<{ pathname: string; overrides: Record<string, boolean> }>({ pathname, overrides: {} });
   const overrides = expansion.pathname === pathname ? expansion.overrides : {};
-  const settingsGroups = visibleSettingsNavigation(restaurantId, hasAnyPermission);
+  const billingScope = !permissionsLoading && isOwner && userId
+    ? `${restaurantId}:${userId}`
+    : null;
+  const settingsGroups = visibleSettingsNavigation(
+    restaurantId, hasAnyPermission, billingScope !== null && billingAccessScope === billingScope,
+  );
+
+  useEffect(() => {
+    if (!billingScope) return;
+    const request = new AbortController();
+    getFoodyBilling(restaurantId, request.signal)
+      .then((view) => {
+        if (!request.signal.aborted) setBillingAccessScope(hasFoodyBillingPortal(view) ? billingScope : null);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setBillingAccessScope(null);
+      });
+    return () => request.abort();
+  }, [billingScope, restaurantId]);
 
   useEffect(() => {
     if (permissionsLoading || isCourierRoleName(roleName)) return;
-    getLowStockCount(restaurantId).then(setLowStockCount).catch(() => {});
-    getPrepLowStockCount(restaurantId).then(setLowPrepCount).catch(() => {});
-  }, [permissionsLoading, restaurantId, roleName]);
+    if (!moduleAccess?.enforced || moduleAccess.capabilities?.includes('stock_management')) getLowStockCount(restaurantId).then(setLowStockCount).catch(() => {});
+    if (!moduleAccess?.enforced || moduleAccess.capabilities?.includes('preparation')) getPrepLowStockCount(restaurantId).then(setLowPrepCount).catch(() => {});
+  }, [permissionsLoading, restaurantId, roleName, moduleAccess]);
 
   const base = `/${restaurantId}`;
+  const deliveryHome = deliveryDestinations(restaurantId, moduleAccess, hasAnyPermission)[0];
   const isRtl = direction === 'rtl';
 
   function toggleKey(key: string, expanded: boolean) {
@@ -153,15 +183,12 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
       clickHref: `${base}/orders/all`,
       subItems: [
         { href: `${base}/orders/all`, labelKey: 'orders' },
-        { href: `${base}/orders/deliveries`, labelKey: 'deliveries' },
-        {
-          href: `${base}/orders/courier-mode`,
-          labelKey: 'courierMode',
-          perm: ['orders.manage'],
-        },
         { href: `${base}/orders/production`, labelKey: 'productionTitle' },
       ],
     },
+    ...(deliveryHome ? [{ href: base + deliveryHome.path, labelKey: 'deliveries', icon: Truck }] : []),
+    { href: `${base}/transactions`, labelKey: 'transactions', icon: ReceiptText, perm: ['payments.view', 'payments.manage'] },
+    ...(loyaltyCheckoutEnabled ? [{ href: `${base}/loyalty/checkouts`, labelKey: 'loyaltyCheckoutNav', icon: ClipboardList, perm: ['payments.view', 'payments.manage'] }] : []),
     {
       // Everything aimed at the customer lives here: who they are, and what we
       // offer them. Promotions keep their /marketing/* route, whose permission
@@ -169,9 +196,10 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
       href: `${base}/customers`,
       labelKey: 'customers',
       icon: Users,
-      perm: ['customers.view', 'customers.manage', 'discounts.view', 'discounts.edit'],
+      perm: ['customers.view', 'customers.manage', 'settings.view', 'settings.edit', 'discounts.view', 'discounts.edit'],
       subItems: [
         { href: `${base}/customers`, labelKey: 'customers', perm: ['customers.view', 'customers.manage'] },
+        { href: `${base}/loyalty/program`, labelKey: 'loyaltyProgramTitle', perm: ['settings.view', 'settings.edit'] },
         { href: `${base}/marketing/discounts`, labelKey: 'discounts', perm: ['discounts.view', 'discounts.edit'] },
       ],
     },
@@ -218,7 +246,7 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
       href: `${base}/settings`,
       labelKey: 'settings',
       icon: Settings,
-      subGroups: settingsGroups,
+      subGroups: settingsGroups.map(group => ({ ...group, items: group.items.filter(item => !isDeliveryPage(item.href)) })),
     },
     {
       href: `${base}/website-v3`,
@@ -244,11 +272,14 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
   // section from becoming a dead link.
   const nav = (permissionsLoading ? [] : isCourierRoleName(roleName) ? courierNav : allNav)
     .filter((item) => !item.perm || hasAnyPermission(...item.perm))
-    .map((item) =>
-      item.subItems
-        ? { ...item, subItems: item.subItems.filter((s) => !s.perm || hasAnyPermission(...s.perm)) }
-        : item,
-    )
+    // Customers groups independently gated customer, loyalty and discount routes.
+    .filter(item => item.labelKey === 'customers' || moduleAccess?.enforced || allowsModulePath(moduleAccess, item.href))
+    .map(item => ({
+      ...item,
+      subItems: item.subItems?.filter(s => (!s.perm || hasAnyPermission(...s.perm)) && (moduleAccess?.enforced || allowsModulePath(moduleAccess, s.href))),
+      subGroups: item.subGroups?.map(group => ({ ...group, items: group.items.filter(s => (moduleAccess?.enforced || allowsModulePath(moduleAccess, s.href))) }))
+        .filter(group => group.items.length > 0),
+    }))
     .filter((item) => (!item.subItems || item.subItems.length > 0) && (!item.subGroups || item.subGroups.length > 0));
 
   function getSubHrefs(item: NavItem): string[] {
@@ -263,6 +294,7 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
   }
 
   function isItemActive(item: NavItem): boolean {
+    if (isDeliveryPage(pathname)) return item.labelKey === 'deliveries';
     if (isPathActive(item.href)) return true;
     return getSubHrefs(item).some(isPathActive);
   }
@@ -377,6 +409,7 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
                   >
                     <item.icon aria-hidden className="size-5 shrink-0" />
                     {!collapsed && <span className="flex-1 truncate">{t(item.labelKey)}</span>}
+                    {!allowsModulePath(moduleAccess, getNavHref(item)) && <LockKeyhole aria-label={t('foodyUpgradeTitle')} className="size-3.5 shrink-0 text-[var(--fg-muted)]" />}
                     {item.labelKey === 'orders' && !collapsed && (
                       <span
                         className={`w-2 h-2 rounded-full shrink-0 ${
@@ -408,7 +441,7 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
                         </button>
                         {groupExpanded && <div id={`nav-${groupKey}`} className="ps-3">
                           {group.items.map(sub => <SubLink key={sub.href} href={sub.href} label={t(sub.labelKey)}
-                            active={isSettingsDestinationActive(pathname, sub)} desktopOnly={sub.desktopOnly} onClick={onClose} />)}
+                            locked={!allowsModulePath(moduleAccess, sub.href)} active={isSettingsDestinationActive(pathname, sub)} desktopOnly={sub.desktopOnly} onClick={onClose} />)}
                         </div>}
                       </div>;
                     })}
@@ -419,6 +452,7 @@ export default function Sidebar({ restaurantId, restaurantName, isOpen, onClose 
                           key={sub.href}
                           href={sub.href}
                           label={t(sub.labelKey)}
+                          locked={!allowsModulePath(moduleAccess, sub.href)}
                           badge={sub.badge}
                           active={active}
                           desktopOnly={sub.desktopOnly}
@@ -477,6 +511,7 @@ function SubLink({
   href,
   label,
   badge,
+  locked,
   active,
   desktopOnly,
   onClick,
@@ -484,6 +519,7 @@ function SubLink({
   href: string;
   label: string;
   badge?: number;
+  locked?: boolean;
   active: boolean;
   desktopOnly?: boolean;
   onClick?: () => void;
@@ -496,6 +532,7 @@ function SubLink({
       className={`restaurant-nav-sub justify-between ${desktopOnly ? 'max-lg:hidden' : ''}`}
     >
       <span className="truncate">{label}</span>
+      {locked && <LockKeyhole aria-hidden className="size-3.5 shrink-0 text-[var(--fg-muted)]" />}
       {badge !== undefined && badge > 0 && (
         <span
           className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-r-full min-w-[18px] text-center ${

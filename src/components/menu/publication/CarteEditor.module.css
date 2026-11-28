@@ -224,6 +224,13 @@
 .groupBody {
   padding: 0 12px 12px;
 }
+.subgroups {
+  display: grid;
+  gap: 10px;
+  margin-inline-start: clamp(4px, 1.5vw, 16px);
+  padding-inline-start: clamp(6px, 1.5vw, 16px);
+  border-inline-start: 2px solid var(--line);
+}
 .tableScroll {
   width: 100%;
   overflow-x: auto;
@@ -338,11 +345,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-}
-.availabilityContent :global(.list-availability-pill) {
-  min-height: 30px;
-  white-space: nowrap;
-  max-width: 100%;
 }
 .stockSummary {
   font-size: 12px;
@@ -787,9 +789,6 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 4px 8px;
-  }
-  .availabilityContent :global(.list-availability-pill) {
-    min-height: 44px;
   }
   .addItems {
     padding-inline-start: 44px;

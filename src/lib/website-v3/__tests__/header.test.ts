@@ -2,10 +2,25 @@ import { orderHeaderPresentation, resolvePageHeader } from "../header";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  draftRestaurantLogo,
   headerFromLegacy,
   normalizeWebsiteHeader,
   headerSafeUrl,
+  updateWebsiteMainLogo,
 } from "../header";
+
+test("menu icon presentation retains legacy defaults and bounds authored controls", () => {
+  const legacy=normalizeWebsiteHeader({});
+  assert.equal(legacy.navigation.hamburger_style,"standard");
+  assert.equal(legacy.navigation.hamburger_size,24);
+  assert.equal(legacy.navigation.hamburger_stroke,1.5);
+  const authored=normalizeWebsiteHeader({navigation:{hamburger_style:"staggered",hamburger_size:90,hamburger_stroke:0},icons:{cart:false}});
+  assert.equal(authored.navigation.hamburger_style,"staggered");
+  assert.equal(authored.navigation.hamburger_size,40);
+  assert.equal(authored.navigation.hamburger_stroke,1);
+  assert.equal(authored.icons.cart,false);
+  assert.deepEqual(normalizeWebsiteHeader(JSON.parse(JSON.stringify(authored))),authored);
+});
 
 test("editing a migrated Header preserves explicit empty links, logo removal and disabled controls", () => {
   const initial = headerFromLegacy(
@@ -34,6 +49,21 @@ test("editing a migrated Header preserves explicit empty links, logo removal and
   assert.equal(restored.logo.image, "");
   assert.equal(restored.layout, "stacked");
   assert.equal(restored.icons.cart, false);
+});
+
+test("main logo changes preserve legacy navigation and distinguish removal from inheritance", () => {
+  const config = {
+    nav_layout: { links: [] },
+    navbar_scrolled_logo_url: "/alternate.png",
+  };
+  assert.equal(draftRestaurantLogo(config, "/published.png"), "/published.png");
+  const added = updateWebsiteMainLogo(config, "/new.png");
+  assert.deepEqual(added, { ...config, restaurant_logo_url: "/new.png" });
+  assert.equal(draftRestaurantLogo(added, "/published.png"), "/new.png");
+
+  const removed = updateWebsiteMainLogo(added, "");
+  assert.deepEqual(removed, { ...config, restaurant_logo_url: "" });
+  assert.equal(draftRestaurantLogo(removed, "/published.png"), "");
 });
 test("changing Header layout does not replace its content, links or style", () => {
   const header = normalizeWebsiteHeader({
@@ -161,7 +191,7 @@ test("fulfillment retires saved color overrides while preserving visibility and 
       color_style: "style-4",
       fulfillment: { enabled, background: "#ff0000" },
     });
-    assert.deepEqual(header.fulfillment, { enabled, background: "" });
+    assert.deepEqual(header.fulfillment, { enabled, background: "", scroll: "inherit" });
     assert.equal(header.color_style, "style-4");
     assert.deepEqual(normalizeWebsiteHeader(header), header);
   }
@@ -204,6 +234,7 @@ test("order header is opt-in, presentation-only, and follows shared logo and lin
   assert.equal(resolvePageHeader(shared, "content", appearance), shared);
   assert.equal(resolvePageHeader(shared, "landing", appearance), shared);
   const updated = normalizeWebsiteHeader({...shared, logo: {...shared.logo, image: "/two.png"},
+    fulfillment: {...shared.fulfillment, scroll: "sticky"},
     navigation: {...shared.navigation, links: [{id: "about", label: "About", target: {kind: "page", value: "about"}}]}});
   const actual = resolvePageHeader(updated, "order", appearance);
   assert.equal(actual.layout, "restaurant");
@@ -211,6 +242,7 @@ test("order header is opt-in, presentation-only, and follows shared logo and lin
   assert.equal(actual.logo.image, "/two.png");
   assert.deepEqual(actual.navigation, updated.navigation);
   assert.deepEqual(actual.fulfillment, updated.fulfillment);
+  assert.equal(actual.fulfillment.scroll, "sticky");
   assert.equal(resolvePageHeader(updated, "order", {order_header: null}), updated);
   assert.equal(shared.layout, "center");
   assert.ok(!("navigation" in local));
@@ -232,17 +264,22 @@ test("page overrides cannot replace shared content even with untrusted extra fie
 });
 
 
-test("converting an order page retires its header override without losing other appearance", async () => {
+test("converting an order page retires its header choices without losing other appearance", async () => {
   const {normalizeDraftState, convertPageType} = await import("../state");
   const state = normalizeDraftState({config: {}, pages: [{tmp_id: "one", type: "order", slug: "order", title: "Order",
-    settings: {menu_ids: [1]}, appearance_overrides: {bg: "#112233", order_header: orderHeaderPresentation(normalizeWebsiteHeader({layout: "restaurant"}))}}], sections: []});
+    settings: {menu_ids: [1]}, appearance_overrides: {bg: "#112233",
+      order_header: orderHeaderPresentation(normalizeWebsiteHeader({layout: "restaurant"})),
+      website_order: {layout: "grid", fulfillment_scroll: "sticky"},
+    }}], sections: []});
   const page = state.pages[0];
   for (const type of ["content", "landing", "catering"] as const) {
     const converted = convertPageType(page, type);
     assert.equal(converted.appearance_overrides.order_header, undefined);
+    assert.deepEqual(converted.appearance_overrides.website_order, {layout: "grid"});
     assert.equal(converted.appearance_overrides.bg, "#112233");
   }
   assert.equal(convertPageType(page, "order").appearance_overrides.order_header?.layout, "restaurant");
+  assert.equal(page.appearance_overrides.website_order?.fulfillment_scroll, "sticky");
   assert.equal(page.appearance_overrides.order_header?.layout, "restaurant");
 });
 

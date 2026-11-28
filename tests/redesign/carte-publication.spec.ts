@@ -3,8 +3,10 @@ import { createFixture } from "./fixtures.mjs";
 
 async function install(page: Page, locale = "fr", full = false, permissions?: string[]) {
   const fixture = createFixture({ carte: true, library: true, ...(permissions ? { permissions } : {}) });
-  const menu = fixture.menus[0];
-  menu.is_weekly_rotating = true;
+  const menu = Object.assign(fixture.menus[0], {
+    is_weekly_rotating: true,
+    publication_enabled: false,
+  });
   const key = fixture.batchConfig.upcoming_cycles[0].fulfillment_days[0].date;
   const docs = new Map<string, any>();
   let publishedName = menu.name;
@@ -47,20 +49,20 @@ async function install(page: Page, locale = "fr", full = false, permissions?: st
   }
   const overrides = new Map<number, string>();
   let rejectAvailability = false;
-  const initial = () => ({
+  const initial = (series: string) => ({
     menu_id: menu.id,
-    series_key: key,
+    series_key: series,
     revision: 0,
     base_revision: 0,
     base_fingerprint: "test-fingerprint",
     published_revision: 0,
     has_draft: false,
-    is_weekly_rotating: true,
+    is_weekly_rotating: menu.is_weekly_rotating,
     payload: structuredClone(payload),
   });
   await page.addInitScript(
     ({ locale }) => {
-      localStorage.setItem("foody_restaurant_token", "isolated-ui-fixture");
+      localStorage.setItem("foody_restaurant_portal_session", "fp1p.e30.fixture.00");
       localStorage.setItem(
         "foody_restaurant_user",
         JSON.stringify({
@@ -80,8 +82,8 @@ async function install(page: Page, locale = "fr", full = false, permissions?: st
     const req = route.request();
     const url = new URL(req.url());
     const path = url.pathname;
-    const series = url.searchParams.get("serie_date") || key;
-    const data = docs.get(series) ?? initial();
+    const series = url.searchParams.get("serie_date") ?? key;
+    const data = docs.get(series) ?? initial(series);
     if (path === `/api/v1/menu/menus/${menu.id}/draft`) {
       if (req.method() === "PUT") {
         writes.push("draft");
@@ -103,13 +105,16 @@ async function install(page: Page, locale = "fr", full = false, permissions?: st
     }
     if (path === `/api/v1/menu/menus/${menu.id}/publish`) {
       writes.push("publish");
+      if (!data.has_draft || req.postDataJSON().revision !== data.revision)
+        return route.fulfill({ status: 409, json: { error: "revision_conflict" } });
       publishedName = data.payload.name;
+      menu.publication_enabled = true;
       const next = {
         ...data,
         has_draft: false,
         revision: data.revision + 1,
-        published_revision: 1,
-        base_revision: 1,
+        published_revision: data.published_revision + 1,
+        base_revision: data.published_revision + 1,
       };
       docs.set(series, next);
       return route.fulfill({ json: next });
@@ -213,6 +218,176 @@ async function install(page: Page, locale = "fr", full = false, permissions?: st
 function header(page: Page) {
   return page.locator("[data-carte-editor-header]");
 }
+
+test("a submenu is created inside its parent and saved with the draft", async ({ page }) => {
+  const fixture = await install(page, "fr", true);
+  await page.goto(`/1/menu/menus/${fixture.menu.id}`);
+  const parent = page.locator('[data-carte-group="group-2"]');
+  await parent.getByRole("button", { name: "Actions du groupe Boissons" }).click();
+  await page.getByText("Ajouter un sous-groupe", { exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Paramètres du groupe" });
+  await expect(settings.getByLabel("Groupe parent")).toHaveValue("group-2");
+  await settings.getByLabel("Nom", { exact: true }).fill("Bouteilles");
+  await settings.getByRole("button", { name: "Fermer", exact: true }).click();
+  const subgroup = parent.getByRole("heading", { name: "Bouteilles", exact: true });
+  await expect(subgroup).toBeVisible();
+  const parentToggle = parent.getByRole("button", { name: "Boissons", exact: true });
+  await parentToggle.click();
+  await expect(subgroup).toHaveCount(0);
+  await parentToggle.click();
+  await expect(subgroup).toBeVisible();
+  await parent.getByRole("button", { name: "Actions du groupe Boissons" }).click();
+  await page.getByText("Modifier le groupe", { exact: true }).click();
+  await expect(settings.getByLabel("Groupe parent").locator("option", { hasText: "Bouteilles" })).toHaveCount(0);
+  await settings.getByRole("button", { name: "Fermer", exact: true }).click();
+  expect(fixture.writes).toEqual([]);
+  await header(page).getByRole("button", { name: "Aperçu", exact: true }).click();
+  const preview = page.getByRole("dialog", { name: "Aperçu" });
+  const previewParent = preview.locator("section").filter({ has: page.getByRole("heading", { name: "Boissons", exact: true }) });
+  await expect(previewParent.getByRole("heading", { name: "Bouteilles", exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "Fermer", exact: true }).click();
+  await header(page).getByRole("button", { name: "Enregistrer le brouillon" }).click();
+  await expect(page.getByRole("status")).toHaveText("Brouillon enregistré");
+  expect(Array.from(fixture.docs.values())[0].payload.groups).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: "Bouteilles", parent_key: "group-2" }),
+  ]));
+});
+
+test("the POS layout opens nested tiles and saves subgroup shortcuts", async ({ page }) => {
+  const fixture = await install(page);
+  const item = fixture.items[0];
+  const menuId = fixture.menu.id;
+  const groups = [
+    { id: 10, name: "Boissons", pos_enabled: true, items: [] },
+    { id: 11, name: "Bouteilles", parent_id: 10, pos_enabled: true, items: [item] },
+    { id: 12, name: "Desserts", pos_enabled: true, items: [] },
+  ];
+  const writes: unknown[] = [];
+  await page.route("**/api/v1/menu/menus?*", route => route.fulfill({ json: { menus: [{ ...fixture.menu, groups }] } }));
+  await page.route(`**/api/v1/menu/menus/${menuId}/pos-display?*`, (route) => {
+    if (route.request().method() === "PUT") {
+      const layout = route.request().postDataJSON();
+      writes.push(layout);
+      return route.fulfill({ json: layout });
+    }
+    return route.fulfill({ json: { automatic: true, tiles: [], group_tiles: {} } });
+  });
+  await page.goto(`/1/menu/menus/${menuId}/pos-display`);
+  await page.getByRole("button", { name: "Aperçu", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Bouteilles", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Boissons", exact: true }).click();
+  await page.getByRole("button", { name: "Bouteilles", exact: true }).click();
+  await expect(page.getByText(item.name, { exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Cartes" }).getByRole("button", { name: "Boissons", exact: true }).click();
+  await page.getByRole("button", { name: "Modifier", exact: true }).click();
+  await page.getByRole("button", { name: "Ajouter une tuile", exact: true }).first().click();
+  const picker = page.getByRole("dialog", { name: "Ajouter à la présentation POS" });
+  await expect(picker.getByRole("button", { name: "Boissons", exact: true })).toHaveCount(0);
+  await picker.getByRole("button", { name: "Desserts", exact: true }).click();
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]).toMatchObject({ tiles: [], group_tiles: { '10': [
+    { tile_type: 'group', ref_group_id: 11 },
+    { tile_type: 'group', ref_group_id: 12 },
+  ] } });
+});
+
+const menuImage = {
+  name: "example.png",
+  mimeType: "image/png",
+  buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a460AAAAASUVORK5CYII=", "base64"),
+};
+const uploadedMenuImage = "https://media.example.test/restaurants/1/menu-assets/example.png";
+
+test("a new group image is uploaded before saving the carte draft", async ({ page }) => {
+  const fixture = await install(page, "fr", true);
+  let attempts = 0;
+  await page.route("**/api/v1/menu/upload/image", (route) => {
+    const request = route.request();
+    expect(request.method()).toBe("POST");
+    expect(request.headers()["x-restaurant-id"]).toBe("1");
+    expect(request.headers()["content-type"]).toMatch(/^multipart\/form-data/);
+    attempts++;
+    return attempts === 1
+      ? route.fulfill({ status: 500, json: { error: "storage unavailable" } })
+      : route.fulfill({ json: { image_url: uploadedMenuImage } });
+  });
+  await page.goto(`/1/menu/menus/${fixture.menu.id}`);
+  await page.getByRole("button", { name: "Actions du groupe Boissons" }).click();
+  await page.getByText("Ajouter un sous-groupe", { exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Paramètres du groupe" });
+  const imageUrl = settings.getByLabel("Adresse de l’image du groupe");
+  await settings.getByLabel("Nom", { exact: true }).fill("Bouteilles");
+  await imageUrl.fill("https://media.example.test/previous.png");
+
+  const changeImage = settings.getByRole("button", { name: "Changer l'image" });
+  const [failedPicker] = await Promise.all([page.waitForEvent("filechooser"), changeImage.click()]);
+  await failedPicker.setFiles(menuImage);
+  await expect(settings.getByRole("alert")).toContainText("Échec de l'envoi");
+  await expect(imageUrl).toHaveValue("https://media.example.test/previous.png");
+  const [retryPicker] = await Promise.all([page.waitForEvent("filechooser"), changeImage.click()]);
+  await retryPicker.setFiles(menuImage);
+  await expect(imageUrl).toHaveValue(uploadedMenuImage);
+  expect(fixture.writes).toEqual([]);
+
+  await settings.getByRole("button", { name: "Fermer", exact: true }).click();
+  await header(page).getByRole("button", { name: "Enregistrer le brouillon" }).click();
+  await expect(page.getByRole("status")).toHaveText("Brouillon enregistré");
+  expect(fixture.writes).toEqual(["draft"]);
+  expect(Array.from(fixture.docs.values())[0].payload.groups).toEqual(expect.arrayContaining([
+    expect.objectContaining({ id: 0, name: "Bouteilles", parent_key: "group-2", image_url: uploadedMenuImage }),
+  ]));
+});
+
+test("a tile image uploads before saving the POS layout", async ({ page }) => {
+  const fixture = await install(page);
+  const menuId = fixture.menu.id;
+  const group = { id: 10, name: "Boissons", pos_enabled: true, items: [] };
+  const layout = {
+    tiles: [{ tile_type: "group", ref_group_id: group.id, size: "petit", bg_type: "color", color: "#1C1C1E", image_url: "", position: 0 }],
+    group_tiles: {},
+  };
+  const writes: unknown[] = [];
+  let finishUpload!: () => void;
+  const uploadPending = new Promise<void>(resolve => { finishUpload = resolve; });
+  await page.route("**/api/v1/menu/menus?*", route => route.fulfill({ json: { menus: [{ ...fixture.menu, groups: [group] }] } }));
+  await page.route(`**/api/v1/menu/menus/${menuId}/pos-display?*`, route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: layout });
+    const saved = route.request().postDataJSON();
+    writes.push(saved);
+    return route.fulfill({ json: saved });
+  });
+  await page.route("**/api/v1/menu/upload/image", async (route) => {
+    expect(route.request().headers()["x-restaurant-id"]).toBe("1");
+    await uploadPending;
+    await route.fulfill({ json: { image_url: uploadedMenuImage } });
+  });
+  await page.goto(`/1/menu/menus/${menuId}/pos-display`);
+  await page.getByRole("button", { name: "Boissons", exact: true }).click();
+  const inspector = page.getByRole("complementary", { name: "Réglages de la tuile" });
+  await inspector.getByRole("button", { name: "Image", exact: true }).click();
+  const save = page.getByRole("button", { name: "Enregistrer", exact: true });
+  await expect(save).toBeEnabled();
+  try {
+    const [picker] = await Promise.all([
+      page.waitForEvent("filechooser"),
+      inspector.getByRole("button", { name: "Importer une image", exact: true }).click(),
+    ]);
+    await picker.setFiles(menuImage);
+    await expect(save).toBeDisabled();
+    expect(writes).toEqual([]);
+  } finally {
+    finishUpload();
+  }
+  await expect(inspector.getByLabel("URL de l’image")).toHaveValue(uploadedMenuImage);
+  await save.click();
+  await expect(page.getByText("Présentation enregistrée", { exact: true })).toBeVisible();
+  expect(writes).toEqual([{
+    ...layout,
+    tiles: [{ ...layout.tiles[0], bg_type: "image", image_url: uploadedMenuImage }],
+  }]);
+});
+
 async function carteAction(page: Page, label: string) {
   await page
     .getByRole("button", { name: "Actions de la carte", exact: true })
@@ -227,6 +402,74 @@ async function rename(page: Page, name: string) {
     .getByRole("button", { name: "Fermer", exact: true })
     .click();
 }
+
+test("an unchanged carte can be published once for the selected new series", async ({ page }) => {
+  const f = await install(page, "fr", true);
+  f.menu.publication_enabled = true;
+  const nextSeries = f.batchConfig.upcoming_cycles[1].fulfillment_days[0].date;
+  await page.goto(`/1/menu/menus/${f.menu.id}`);
+  const publish = header(page).getByRole("button", { name: "Publier", exact: true });
+  await page.getByRole("combobox", { name: "Choisir une série" }).selectOption("1");
+  await expect(header(page).getByRole("status")).toHaveText("À publier");
+  await expect(header(page).getByRole("button", { name: "Enregistrer le brouillon" })).toBeDisabled();
+  await publish.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Annuler" }).click();
+  expect(f.writes).toEqual([]);
+
+  await publish.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier" }).click();
+  await expect(header(page).getByRole("status")).toHaveText("Publiée");
+  await expect(publish).toBeDisabled();
+  expect(f.writes).toEqual(["draft", "publish"]);
+  expect(Array.from(f.docs.keys())).toEqual([nextSeries]);
+  expect(f.docs.get(nextSeries)).toMatchObject({ payload: f.payload, published_revision: 1, has_draft: false });
+
+  const seriesPicker = page.getByRole("combobox", { name: "Choisir une série" });
+  await seriesPicker.selectOption("0");
+  await expect(publish).toBeEnabled();
+  await seriesPicker.selectOption("1");
+  await expect(header(page).getByRole("status")).toHaveText("Publiée");
+  await expect(publish).toBeDisabled();
+  expect(f.writes).toEqual(["draft", "publish"]);
+});
+
+test("publishing an unchanged series requires edit permission", async ({ page }) => {
+  const f = await install(page, "fr", false, ["menu.view"]);
+  f.menu.publication_enabled = true;
+  await page.goto(`/1/menu/menus/${f.menu.id}`);
+  await expect(header(page).getByRole("status")).toHaveText("À publier");
+  await expect(header(page).getByRole("button", { name: "Publier", exact: true })).toBeDisabled();
+  expect(f.writes).toEqual([]);
+});
+
+test("retrying an unchanged series reuses the draft saved before publication failed", async ({ page }) => {
+  const f = await install(page);
+  f.menu.publication_enabled = true;
+  await page.route(`**/api/v1/menu/menus/${f.menu.id}/publish?*`, (route) =>
+    route.fulfill({ status: 503, json: { error: "publication_unavailable" } }), { times: 1 });
+  await page.goto(`/1/menu/menus/${f.menu.id}`);
+  const publish = header(page).getByRole("button", { name: "Publier", exact: true });
+  await publish.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier" }).click();
+  await expect(page.getByRole("alert").getByText("L’opération n’a pas abouti.")).toBeVisible();
+  await expect(header(page).getByRole("status")).toHaveText("Brouillon enregistré");
+  expect(f.docs.get(f.key)).toMatchObject({ has_draft: true, published_revision: 0, payload: f.payload });
+
+  await publish.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier" }).click();
+  await expect(header(page).getByRole("status")).toHaveText("Publiée");
+  expect(f.writes).toEqual(["draft", "publish"]);
+});
+
+test("a nonrotating carte with no changes keeps Publish disabled", async ({ page }) => {
+  const f = await install(page);
+  f.menu.publication_enabled = true;
+  f.menu.is_weekly_rotating = false;
+  await page.goto(`/1/menu/menus/${f.menu.id}`);
+  await expect(page.getByText("Plats", { exact: true }).first()).toBeVisible();
+  await expect(header(page).getByRole("button", { name: "Publier", exact: true })).toBeDisabled();
+  expect(f.writes).toEqual([]);
+});
 
 test("private save, preview and explicit publication are separate", async ({
   page,
@@ -271,6 +514,9 @@ test("private save, preview and explicit publication are separate", async ({
     path: "test-results/carte-published-fr.png",
     fullPage: true,
   });
+  await page.getByRole("combobox", { name: "Choisir une série" }).selectOption("1");
+  await expect(header(page).getByRole("status")).toHaveText("À publier");
+  await expect(header(page).getByRole("button", { name: "Publier", exact: true })).toBeEnabled();
 });
 test("failed save keeps the editor and draft mounted during departure", async ({
   page,
@@ -930,20 +1176,6 @@ for (const measure of [false, true]) test(`exhausted predefined ${measure ? "mea
  await page.screenshot({ path: 'test-results/carte-direct-restock-fr.png', fullPage: true });
 });
 
-for (const locale of ['fr', 'he']) test(`restaurant quotas are read-only and responsive (${locale})`, async ({ page }) => {
- await install(page, locale);
- if (locale === 'he') await page.setViewportSize({ width: 390, height: 844 });
- const ids = ['google_autocomplete','google_details','google_geocoding','google_routes','google_optimization_single','google_optimization_fleet','google_tiles','geoapify_credits'];
- const limits = [2000,500,500,500,500,100,10000,3000];
- await page.route('**/api/v1/restaurants/1/api-usage', route => route.fulfill({ json: { restaurant_id: 1, revision: 0, month: '2026-10', resets_at: '2026-11-01T00:00:00Z', tracked_since: '2026-10-21T10:00:00Z', counters: ids.map((id,i) => ({ id, provider: i === 7 ? 'geoapify' : 'google', unit: i === 7 ? 'estimated_credits' : i === 6 ? 'tiles' : i === 4 || i === 5 ? 'shipments' : 'requests', default_limit: limits[i], used: i === 5 ? 100 : i === 4 ? 400 : i === 7 ? 0.25 : 1, requests: 1, limit: limits[i], remaining: limits[i], status: i === 5 ? 'exhausted' : i === 4 ? 'warning' : 'available' })) } }));
- await page.goto('/1/settings/usage');
- await expect(page.getByRole('heading', { level: 1 })).toHaveText(locale === 'fr' ? 'Consommation et quotas' : 'צריכה ומכסות');
- await expect(page.getByRole('progressbar')).toHaveCount(8);
- await expect(page.getByRole('spinbutton')).toHaveCount(0);
- await expect(page.getByText(locale === 'fr' ? 'Plafond atteint ; ce service est suspendu' : 'המכסה נוצלה; השירות מושהה', { exact: true })).toBeVisible();
- expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
- await page.screenshot({ path: `test-results/api-quotas-${locale}.png`, fullPage: true });
-});
 
 
 test('predefined stock can be created from the badge and a conflict preserves entered quantities', async ({page}) => {

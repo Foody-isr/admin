@@ -5,7 +5,7 @@ import type { OrderWhatsAppPreview } from '../../src/lib/api';
 
 const day = '2026-10-23';
 const route = (id: number, orders: number[]): DeliveryRoute => ({
-  id, restaurant_id: 1, courier_id: id, date: day, status: 'draft', routing_provider: 'geoapify',
+  id, restaurant_id: 1, courier_id: id, date: day, status: 'draft', routing_provider: 'google',
   planned_departure_at: `${day}T08:00:00+03:00`, total_distance_m: 1000, est_duration_s: 1800,
   customer_window_minutes: 90,
   stops: orders.map((orderId, index) => ({ id: orderId, order_id: orderId, sequence: index + 1, status: 'pending', customer_name: `Client démo ${orderId}`, customer_phone: '+12025550123', address: '1 Rue de démonstration', city: 'Ville démo', distance_from_prev_m: 500, eta_seconds: 1800, total_amount: 100, needs_geocode: false, lat: 32.1, lng: 34.1 })),
@@ -18,7 +18,7 @@ async function install(page: Page, locale = 'fr') {
   await page.routeWebSocket(/\/ws\?/, socket => { state.socket = socket; });
   await page.clock.install({ time: new Date('2026-10-22T12:00:00+03:00') });
   await page.addInitScript(({ locale }) => {
-    localStorage.setItem('foody_restaurant_token', 'isolated-ui-fixture');
+    localStorage.setItem('foody_restaurant_portal_session', 'fp1p.e30.fixture.00');
     localStorage.setItem('foody_restaurant_user', JSON.stringify({ id: 1, full_name: 'Équipe démo', role: 'owner' }));
     localStorage.setItem('foody_restaurant_ids', '[1]');
     localStorage.setItem('foody-admin-locale', locale);
@@ -42,10 +42,14 @@ async function install(page: Page, locale = 'fr') {
       state.previews[id] = { ...preview(id), status: 'accepted', send_blocked_reason: 'already_attempted', previous_status: 'accepted' };
       return intercepted.fulfill({ json: { status: 'accepted' } });
     }
-    if (path === '/api/v1/delivery/routes') return intercepted.fulfill({ json: { routes: state.routes } });
+    if (path === '/api/v1/delivery/routes') {
+      const routes = url.searchParams.get('scope') === 'open' ? state.routes : state.routes.filter(route => route.date === url.searchParams.get('date'));
+      return intercepted.fulfill({ json: { routes } });
+    }
     if (path === '/api/v1/orders') return intercepted.fulfill({ json: { orders: [], total: 0 } });
     if (/\/restaurants\/\d+\/staff$/.test(path)) return intercepted.fulfill({ json: { staff: [{ id: 1, full_name: 'Livreur démo 1', role: 'courier' }, { id: 2, full_name: 'Livreur démo 2', role: 'courier' }] } });
-    if (path === '/api/v1/public/delivery/map-config') return intercepted.fulfill({ json: { provider: 'geoapify', tile_url: '/api/v1/public/delivery/map/light/{z}/{x}/{y}.png' } });
+    if (path === '/api/v1/public/delivery/map-viewport') return intercepted.fulfill({json:{copyright:'Synthetic map data'}});
+    if (path === '/api/v1/public/delivery/map-config') return intercepted.fulfill({ json: { provider: 'google', tile_url: '/api/v1/public/delivery/map/google/{z}/{x}/{y}.png' } });
     if (path.includes('/public/delivery/map/')) return intercepted.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' });
     const response = fixture.response(request.url(), request.method(), request.postDataJSON() ?? {}, Number(rid) || 1);
     return intercepted.fulfill({ status: response.status ?? 200, json: response.json ?? {} });
@@ -70,6 +74,8 @@ test('previews cover every courier on the selected date without sending and show
   await expect(drawer.getByText('À envoyer : 3 / 3', { exact: true })).toBeVisible();
   await expect(drawer.getByRole('textbox', { name: 'Aperçu du message pour Client démo 1001', exact: true })).toHaveValue(preview(1001).message);
   await expect(drawer.getByRole('textbox').first()).toHaveAttribute('readonly', '');
+  await expect(drawer.getByRole('heading', { name: /Tournée 1.*Livreur démo 1/ })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: /Tournée 2.*Livreur démo 2/ })).toBeVisible();
   await expect(drawer.getByRole('link', { name: 'Configurer l’envoi automatique dans Parcours de commande', exact: true })).toHaveAttribute('href', '/1/settings/orders/workflow');
   expect(Array.from(new Set(state.previewWrites)).sort()).toEqual([1001, 1002, 1003]);
   expect(state.sends).toEqual([]);
@@ -189,4 +195,34 @@ test('a route change during submission stops the queued clients after the in-fli
  finish();
  await expect(drawer.getByRole('button',{name:'Actualiser les aperçus',exact:true})).toBeEnabled();
  expect(state.sends.map(row=>row.id)).toEqual([1001]);
+});
+
+test('switching days waits for the new routes before preparing any reminders', async ({ page }) => {
+  const state = await install(page);
+  state.routes.push({ ...route(5, [1010]), date: '2026-10-22' });
+  await page.goto('/1/orders/deliveries');
+  const reminders = page.getByRole('button', { name: 'Rappels WhatsApp', exact: true, disabled: false });
+  await expect(reminders).toBeVisible();
+  let release!: () => void, requested!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => { requested = resolve; });
+  await page.route('**/api/v1/delivery/routes?**', async request => {
+    if (new URL(request.request().url()).searchParams.get('date') === day) {
+      requested();
+      await pending;
+    }
+    return request.fallback();
+  });
+  try {
+    await page.getByLabel('Date des tournées', { exact: true }).fill(day);
+    await started;
+    await expect(reminders).toHaveCount(0);
+    expect(state.previewWrites).toEqual([]);
+  } finally {
+    release();
+  }
+  await reminders.click();
+  await expect(page.getByRole('dialog')).toContainText('À envoyer : 3 / 3');
+  expect(state.previewWrites.sort()).toEqual([1001, 1002, 1003]);
+  expect(state.sends).toEqual([]);
 });
