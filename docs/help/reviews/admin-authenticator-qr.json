@@ -1,0 +1,32 @@
+{
+  "files": [
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "36bf9d7a8bafd2ff1d41f7c53c4f43bb8f536bb09ea9619b2bd1b99cfd8052a9",
+      "baseSha256": "89cd422838773522e99bbfedd6bc432aaee2d383b78c317c7c1f8fa9afa71426",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio"
+      ],
+      "reason": "The changed entries in the shared locale dictionary are the QR enrollment instructions and labels documented in Account security. The features listed here use other entries in the dictionary."
+    }
+  ]
+}
