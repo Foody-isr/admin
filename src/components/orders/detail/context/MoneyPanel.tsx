@@ -20,6 +20,7 @@ import { CashTag } from '@/components/orders/CashTag';
 import { CashGuaranteePanel } from '@/components/orders/CashGuaranteePanel';
 import { PaymentAdjustments } from '@/components/orders/PaymentAdjustments';
 import { initOrderPaymentLink, collectOrderBalance, type Order } from '@/lib/api';
+import { commerceProvider } from '@/lib/sentry';
 import { formatMoney } from '@/lib/format-money';
 import { useCurrency } from '@/lib/i18n';
 import {
@@ -90,7 +91,7 @@ export function MoneyPanel({
     setPayLinkLoading(true);
     setPayLinkError(null);
     try {
-      const res = await initOrderPaymentLink(order.restaurant_id, order.id);
+      const res = await initOrderPaymentLink(order.restaurant_id, order.id, commerceProvider(order.payment_method));
       if (res.payment_url) setPayLink(res.payment_url);
       else setPayLinkError(t('noPaymentUrl') || 'No payment link available');
     } catch (err) {
@@ -116,7 +117,7 @@ export function MoneyPanel({
     setBalanceLinkLoading(true);
     setBalanceLinkError(null);
     try {
-      const res = await collectOrderBalance(order.restaurant_id, order.id);
+      const res = await collectOrderBalance(order.restaurant_id, order.id, commerceProvider(order.payment_method));
       if (res.payment_url) setBalanceLink(res.payment_url);
       else setBalanceLinkError(t('noPaymentUrl') || 'No payment link available');
     } catch (err) {

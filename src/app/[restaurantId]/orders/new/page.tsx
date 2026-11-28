@@ -25,6 +25,7 @@ import { BatchPicker } from '@/components/menu/BatchPicker';
 import { useAuth } from '@/lib/auth-context';
 import { DraftRestoredBanner } from '@/components/orders/DraftRestoredBanner';
 import { cn } from '@/lib/utils';
+import { reportCommerceEvent } from '@/lib/sentry';
 import {
   NewOrderItemModal, lineUnitPrice, lineTotal, type NewOrderLine,
 } from '@/components/orders/NewOrderItemModal';
@@ -418,7 +419,10 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   function handleTile(full: MenuItem) {
     // Defensive: sold-out tiles are rendered disabled, but never let a stale
     // click add a line the order-time guard would reject.
-    if (isItemSoldOut(full)) return;
+    if (isItemSoldOut(full)) {
+      reportCommerceEvent('cart.add_failed');
+      return;
+    }
     if (full.item_type === 'combo') {
       setComboItem(full);
       return;
@@ -440,11 +444,13 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
       }
       return [...prev, { uid: uid(), item: full, sourceMenuId: typeof activeMenuId === 'number' ? activeMenuId : undefined, quantity: 1, notes: '', modifiers: [] }];
     });
+    if (lines.length === 0) reportCommerceEvent('cart.item_added');
   }
 
   function addLine(line: NewOrderLine) {
     setDraftRestored(false);
     setLines((prev) => [...prev, {...line,sourceMenuId:typeof activeMenuId === "number"?activeMenuId:undefined}]);
+    if (lines.length === 0) reportCommerceEvent('cart.item_added');
   }
 
   function changeQty(lineUid: string, delta: number) {

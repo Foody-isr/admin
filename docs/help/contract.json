@@ -3196,7 +3196,7 @@
       ]
     },
     "src/app/[restaurantId]/orders/new/page.tsx": {
-      "sha256": "6ee6ed575964d91c23282c7d62e6d509a7f4fa69d4ae1544b8568897badcdb02",
+      "sha256": "ded4c15dcda59745a59cab5c935c562d07ad659b6cf4db6ce2f2b74d7a710b66",
       "features": [
         "orders-managing-orders",
         "order-detail",
@@ -3757,6 +3757,12 @@
         "design-sandboxes"
       ]
     },
+    "src/app/global-error.tsx": {
+      "sha256": "596adc47fb6661a2c86924eec565406f675f66b143416cc2c62515b0bd984ca0",
+      "features": [
+        "shared-runtime"
+      ]
+    },
     "src/app/globals.css": {
       "sha256": "0af46713550c8d4519db104c91be4396e5deab33136e9c4112337d6ab304c2de",
       "features": [
@@ -3776,7 +3782,7 @@
       ]
     },
     "src/app/login/page.tsx": {
-      "sha256": "a5ced6ef923aabf91f5fc4f65f1c49ba61aa7bf969d07de522305accc16b96de",
+      "sha256": "491f7efed04716a4eabcd055d8eba30a8afe70acd17edb203c40d5950066f239",
       "features": [
         "account-access"
       ]
@@ -5673,7 +5679,7 @@
       ]
     },
     "src/components/orders/detail/context/MoneyPanel.tsx": {
-      "sha256": "133ef3c0a423eaaf95f18f95ed78892044b7893b9a6815e09cc9561968c15b95",
+      "sha256": "8451d578c90888582a68dd3b1f752ca41c1964814b8af4d55a79948e40689a35",
       "features": [
         "orders-managing-orders",
         "order-detail",
@@ -6788,7 +6794,13 @@
       ]
     },
     "src/instrumentation-client.ts": {
-      "sha256": "61c0c0a7b2f3995e370afa0bf090cf234ea951e22796372802d6c29adcd99062",
+      "sha256": "b918d81c79a485f862c974e5488ae7efd87e41e88c3156e8fb0b989c5d3dc0cd",
+      "features": [
+        "shared-runtime"
+      ]
+    },
+    "src/instrumentation.ts": {
+      "sha256": "d1f815848553e9b50c94eb15541a8357c38d011c7dfa87c7754836d9de37ad0f",
       "features": [
         "shared-runtime"
       ]
@@ -6813,7 +6825,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "db3f55b0a4c3e515eff73958fbd24de3d5f41c932420ae4552ffc53d2d35526d",
+      "sha256": "18d6e51444af023adb8b50898735010627156bceab05f61dc4e11a9538847740",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7548,7 +7560,7 @@
       ]
     },
     "src/lib/portal-session.ts": {
-      "sha256": "707d23548986aed5dc5db52d6243858b5b83ad38436033a69f4deb68e35922bc",
+      "sha256": "063f5327c199c56851620aae90ee392a2eab1dcb0ab2f683c236eda853b1fe98",
       "features": [
         "account-access",
         "shared-runtime"
@@ -7721,6 +7733,12 @@
       "features": [
         "shared-runtime",
         "global-search"
+      ]
+    },
+    "src/lib/sentry.ts": {
+      "sha256": "e2009d301dbfc075dd8ca3ebdf8e0302095a0b6ce69642424ecefd312b6cf963",
+      "features": [
+        "shared-runtime"
       ]
     },
     "src/lib/series.ts": {

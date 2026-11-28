@@ -1,3 +1,5 @@
+import { reportRequestFailure, telemetryRequestId, type CommerceFailure } from './sentry';
+
 // The API encrypts the JWT signature and binds it to a host-only HttpOnly cookie.
 // Public claims remain available for tenant selection and expiry checks.
 const referenceFormat = /^fp1[sp]\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{1,32}\.[0-9a-f]+$/;
@@ -8,16 +10,37 @@ export function isPortalSession(value: unknown): value is string {
 }
 
 /** Sends the HttpOnly binding exclusively to the selected API with its matching reference. */
-export function portalRequest(api: string, url: string, options?: RequestInit): Promise<Response> {
+export async function portalRequest(api: string, url: string, options?: RequestInit, commerce?: CommerceFailure): Promise<Response> {
   const authorization = new Headers(options?.headers).get('Authorization');
-  if (!authorization?.startsWith('Bearer fp1')) return fetch(url, options);
-  if (new URL(url).origin !== new URL(api).origin) throw new Error('Unexpected portal API origin');
-  return fetch(url, { ...options, credentials: 'include', redirect: 'error', cache: 'no-store' });
+  const protectedSession = authorization?.startsWith('Bearer fp1');
+  if (protectedSession && new URL(url).origin !== new URL(api).origin) throw new Error('Unexpected portal API origin');
+  const isFoody = url.startsWith(api + '/api/v1/');
+  const path = url.split(/[?#]/, 1)[0];
+  const isLogin = path.endsWith('/auth/login') || path.includes('/auth/webauthn/login/');
+  const operation = path.includes('/api/v1/auth/') ? 'session' : 'api';
+  let response: Response;
+  try {
+    response = await fetch(url, protectedSession ? { ...options, credentials: 'include', redirect: 'error', cache: 'no-store' } : options);
+  } catch (error) {
+    if (isFoody && !isLogin && (error as Error | null)?.name !== 'AbortError') {
+      reportRequestFailure(operation, 'transport_error', { commerce });
+    }
+    throw error;
+  }
+  if (isFoody && !isLogin && (response.status >= 500 || (operation === 'session' && response.status === 401)
+    || (commerce && response.status >= 400 && response.status !== 401))) {
+    reportRequestFailure(operation, 'http_error', {
+      status: response.status,
+      requestId: telemetryRequestId(response.headers.get('X-Request-ID')),
+      commerce,
+    });
+  }
+  return response;
 }
 
 /** Exchanges a completed sign-in for a protected session before writing browser storage. */
 export async function bindPortalSession(api: string, token: string, remember: boolean): Promise<string> {
-  const response = await fetch(api + '/api/v1/auth/portal-session', {
+  const response = await portalRequest(api, api + '/api/v1/auth/portal-session', {
     method: 'POST', redirect: 'error', cache: 'no-store', credentials: 'include',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
     body: JSON.stringify({ remember }),
