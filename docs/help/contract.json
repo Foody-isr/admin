@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "a9fb98f2c142307496fee2911723fa1048135f3c",
-  "documentationRevision": "8c073f68fad0f8f2e15265b8c83fb8889573e1d6e895e7ba92e056c1ae00bf72",
+  "documentationRef": "d5f507c0cb4ce03f47e40cd17ea092a41c27ae92",
+  "documentationRevision": "a199b7cb5e8232db7efc4989ed9b231001d8eca744fe5904b3755a6078eab454",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -12,15 +12,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/first-login.mdx",
-          "sha256": "6db98ce07e087418c581852c4c213d8451c0edc36dfeffee69b40cd34659ba2e"
+          "sha256": "547793df69b0c13095599cf466e45b8e52a88988720f577840a00091900db029"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/first-login.mdx",
-          "sha256": "4a9b672cebaa8a7dad63d21c5ce2d3458007b3747f2323462524a9059d548592"
+          "sha256": "7e47a349059a8a92aed137e1dafd49a413210f469ee656cfd51a5f01d74f6104"
         },
         "he": {
           "path": "src/content/help/he/getting-started/first-login.mdx",
-          "sha256": "5792ec7a9c32ed368151d33b0d2a739865570993fdc9257905a0af375e398bbc"
+          "sha256": "467fbbe225197032aaafcea7aaa04b9dd7dfda0000085e5eed393965c63046f2"
         }
       }
     },
@@ -31,15 +31,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/security.mdx",
-          "sha256": "ee9fe77203966cfba7d672bea13a1c9bd5d2f34edf1ee04e6a4c5d3114f4e8f6"
+          "sha256": "3dfd22b065d36197a4aea45f63ecc52c3a4e22f5514f2105b57faa61d3963999"
         },
         "fr": {
           "path": "src/content/help/fr/account/security.mdx",
-          "sha256": "823578ddff465988d7ffb75d2119c1613204192479a09e0d454d7f231dc2a090"
+          "sha256": "a39b93b085a38b8519b0f02fe170d067ac4f521ab71c9658a49fcdce5ae0bdce"
         },
         "he": {
           "path": "src/content/help/he/account/security.mdx",
-          "sha256": "1079e8e8d6c489f73250ff01095f93309658c5bca77101396b7a886e91fca208"
+          "sha256": "82c585a4e432bf52303b88595538625a57d5d0ed6de6b4491b69a5fd450b0dff"
         }
       }
     },
@@ -3850,7 +3850,7 @@
       ]
     },
     "src/components/MFAChallenge.tsx": {
-      "sha256": "8064625e927b62765a479732ce33b037c9a4cbc1d4a885a11a941a995f4b065d",
+      "sha256": "3e22503e0b8f2a77f3887f7ffa5ad1c72420a527386b2de5887380c0dd68bada",
       "features": [
         "account-security"
       ]
@@ -7053,7 +7053,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "89cd422838773522e99bbfedd6bc432aaee2d383b78c317c7c1f8fa9afa71426",
+      "sha256": "36bf9d7a8bafd2ff1d41f7c53c4f43bb8f536bb09ea9619b2bd1b99cfd8052a9",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -15525,10 +15525,12 @@
       ],
       "labels": [
         "mfaCancel",
-        "mfaCode",
         "mfaEnroll",
         "mfaFailed",
-        "mfaPinEnroll"
+        "mfaManualKey",
+        "mfaPinEnroll",
+        "mfaQrLabel",
+        "mfaScanHint"
       ],
       "actions": [
         "submit"
