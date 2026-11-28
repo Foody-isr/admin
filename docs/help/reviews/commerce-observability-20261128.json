@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-11-28",
+  "documentationRef": "a9fb98f2c142307496fee2911723fa1048135f3c",
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/orders/new/page.tsx",
+      "sha256": "ded4c15dcda59745a59cab5c935c562d07ad659b6cf4db6ce2f2b74d7a710b66",
+      "baseSha256": "6ee6ed575964d91c23282c7d62e6d509a7f4fa69d4ae1544b8568897badcdb02",
+      "features": [
+        "orders-managing-orders",
+        "order-detail",
+        "orders-internal-sumit-checkout",
+        "orders-events"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The manual order cart records its first addition and a refused sold-out click using fixed events. Product choice, draft restoration, availability, customer details, and checkout keep their existing steps."
+    },
+    {
+      "path": "src/components/orders/detail/context/MoneyPanel.tsx",
+      "sha256": "8451d578c90888582a68dd3b1f752ca41c1964814b8af4d55a79948e40689a35",
+      "baseSha256": "133ef3c0a423eaaf95f18f95ed78892044b7893b9a6815e09cc9561968c15b95",
+      "features": [
+        "orders-managing-orders",
+        "order-detail",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The existing known payment method can enrich the log for a link request. Creating, displaying and copying a payment link keep the documented control and permissions."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "18d6e51444af023adb8b50898735010627156bceab05f61dc4e11a9538847740",
+      "baseSha256": "db3f55b0a4c3e515eff73958fbd24de3d5f41c932420ae4552ffc53d2d35526d",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The existing cart, order and payment flows record approved telemetry after their established results. The rendered controls, documentable procedures, provider calls, permissions and recovery behavior stay the same."
+    },
+    {
+      "path": "src/lib/portal-session.ts",
+      "sha256": "063f5327c199c56851620aae90ee392a2eab1dcb0ab2f683c236eda853b1fe98",
+      "baseSha256": "707d23548986aed5dc5db52d6243858b5b83ad38436033a69f4deb68e35922bc",
+      "features": [
+        "account-access",
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The shared request path attaches approved diagnostic attributes and keeps the same authentication, HTTP request, response, retry, and error behavior for the documented operations."
+    },
+    {
+      "path": "src/lib/sentry.ts",
+      "sha256": "6bf4e98220445e5560e53a6f6b98dadf468aab12ace4bd37e5716fc487552f49",
+      "disposition": "no-user-impact",
+      "reason": "Adds approved commerce event fields to operations logs while keeping the existing customer and payment data exclusions. Monitoring introduces no new staff action or permission."
+    }
+  ]
+}

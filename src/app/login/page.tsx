@@ -3,17 +3,18 @@
 import { useMFA } from '@/components/MFAChallenge';
 import { refreshOutdatedLogin } from '@/lib/portal-session';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight, KeyRound, UserRound } from 'lucide-react';
 import { PasswordField } from '@/components/PasswordField';
 import FoodyLogo from '@/components/brand/FoodyLogo';
 import {
-  login, loginWithPasskey, passkeysSupported, isAuthenticated,
+  ApiError, login, loginWithPasskey, passkeysSupported, isAuthenticated,
   getStoredRestaurantIds, getStoredUser, canAccessAdmin, logout,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { restaurantHomePath } from '@/lib/courier-access';
+import { reportRequestFailure } from '@/lib/sentry';
 import styles from './page.module.css';
 
 const featureKeys = [
@@ -42,6 +43,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const emailStateMismatch = useRef(false);
   const busy = loading || passkeyLoading;
   const contactUrl = `https://foody-pos.co.il/${locale}/contact`;
 
@@ -78,18 +80,31 @@ export default function LoginPage() {
     event.preventDefault();
     if (busy) return;
     setError('');
+    const fields = new FormData(event.currentTarget);
+    const submittedEmail = fields.get('email');
+    if (typeof submittedEmail !== 'string') return;
+    const emailDiffers = submittedEmail !== email;
     // Advancing is local: never disclose whether an email has an account.
     if (!passwordStep) {
-      setEmail(value => value.trim());
+      emailStateMismatch.current = emailDiffers;
+      setEmail(submittedEmail.trim());
       setPasswordStep(true);
       return;
     }
+    const submittedPassword = fields.get('password');
+    if (typeof submittedPassword !== 'string') return;
+    const formStateMismatch = emailStateMismatch.current || emailDiffers || submittedPassword !== password;
     setLoading(true);
     try {
       if (await refreshOutdatedLogin()) return;
-      const { restaurant_ids, user } = await login(email, password, remember, mfa.prompt);
+      const { restaurant_ids, user } = await login(submittedEmail.trim(), submittedPassword, remember, mfa.prompt);
       routeAfterLogin(restaurant_ids, user.role);
     } catch (reason: unknown) {
+      reportRequestFailure('login', reason instanceof ApiError ? 'http_error' : reason instanceof TypeError || (reason as Error | null)?.name === 'TimeoutError' ? 'transport_error' : 'client_error', {
+        status: reason instanceof ApiError ? reason.status : undefined,
+        requestId: reason instanceof ApiError ? reason.requestId : undefined,
+        formStateMismatch,
+      });
       setError(reason instanceof Error ? reason.message : t('loginFailed'));
     } finally {
       setLoading(false);
@@ -106,7 +121,13 @@ export default function LoginPage() {
       routeAfterLogin(restaurant_ids, user.role);
     } catch (reason: unknown) {
       const name = (reason as { name?: string })?.name;
-      if (name !== 'NotAllowedError' && name !== 'AbortError') setError(t('passkeyLoginFailed'));
+      if (name !== 'NotAllowedError' && name !== 'AbortError') {
+        reportRequestFailure('passkey', reason instanceof ApiError ? 'http_error' : 'client_error', {
+          status: reason instanceof ApiError ? reason.status : undefined,
+          requestId: reason instanceof ApiError ? reason.requestId : undefined,
+        });
+        setError(t('passkeyLoginFailed'));
+      }
     } finally {
       setPasskeyLoading(false);
     }

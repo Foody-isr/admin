@@ -32,6 +32,10 @@ import { decodeTransactionHistory, type TransactionHistory } from './transaction
 import { decodeAshraitCardReceipt, type AshraitCardReceipt } from './ashrait-card-receipt';
 
 import { RUNTIME_API_URL, RUNTIME_WEB_URL } from './runtime-origins';
+import {
+  commerceProvider, reportCommerceEvent, reportCommercePaymentLink,
+  reportRequestFailure, telemetryRequestId, type CommerceFailure, type CommerceProvider,
+} from './sentry';
 import { boundedSupportHistory } from './help/context';
 
 /** A documentation source verified by the public support service. */
@@ -2458,6 +2462,7 @@ export async function refreshToken(): Promise<string | null> {
 export class ApiError extends Error {
   status: number;
   details?: string;
+  requestId?: string;
   licence?: { resource: string; used: number; limit: number; required: number };
   feature?: string;
   constructor(message: string, status: number, details?: string) {
@@ -2500,15 +2505,27 @@ export function getOrderPaymentAdjustments(rid: number, oid: number): Promise<Pa
 }
 
 /** Retain request_id on uncertain responses; never submit a replacement command. */
-export function createOrderPaymentAdjustment(rid: number, oid: number, input: {
+export async function createOrderPaymentAdjustment(rid: number, oid: number, input: {
   request_id: string; kind: 'refund' | 'void'; amount_minor: number; reason: string;
 }): Promise<PaymentAdjustment> {
-  return apiFetch(`/api/v1/orders/${oid}/payment/adjustments`, rid, { method: 'POST', body: JSON.stringify(input) });
+  const provider = 'verifone';
+  const { data, requestId } = await commerceRequest<PaymentAdjustment>(
+    `/api/v1/orders/${oid}/payment/adjustments`, rid, { method: 'POST', body: JSON.stringify(input) },
+    { event: 'payment.adjustment_failed', provider },
+  );
+  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { requestId, provider });
+  return data;
 }
 
 /** Reconciliation only: this endpoint never resends a provider money request. */
-export function refreshOrderPaymentAdjustment(rid: number, oid: number, id: string): Promise<PaymentAdjustment> {
-  return apiFetch(`/api/v1/orders/${oid}/payment/adjustments/${encodeURIComponent(id)}/refresh`, rid, { method: 'POST' });
+export async function refreshOrderPaymentAdjustment(rid: number, oid: number, id: string): Promise<PaymentAdjustment> {
+  const provider = 'verifone';
+  const { data, requestId } = await commerceRequest<PaymentAdjustment>(
+    `/api/v1/orders/${oid}/payment/adjustments/${encodeURIComponent(id)}/refresh`, rid, { method: 'POST' },
+    { event: 'payment.adjustment_failed', provider },
+  );
+  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { requestId, provider });
+  return data;
 }
 
 /** Immutable restaurant loyalty contract; amounts are integer minor units. */
@@ -2672,10 +2689,36 @@ export async function apiFetch<T>(
   _retried = false,
 ): Promise<T> {
   const res = await apiResponse(path, restaurantId, options, _retried);
+  return readApiResponse<T>(res);
+}
+
+async function readApiResponse<T>(res: Response, commerce?: CommerceFailure): Promise<T> {
   if (res.status === 204 || res.headers.get('content-length') === '0') {
     return undefined as T;
   }
-  return res.json();
+  try {
+    return await res.json();
+  } catch (error) {
+    if ((error as Error | null)?.name !== 'AbortError') {
+      reportRequestFailure('api', 'invalid_response', {
+        requestId: telemetryRequestId(res.headers.get('X-Request-ID')),
+        commerce,
+      });
+    }
+    throw error;
+  }
+}
+
+async function commerceRequest<T>(path: string, restaurantId: number, options: RequestInit, failure: CommerceFailure) {
+  const res = await apiResponse(path, restaurantId, options, false, failure);
+  const data = await readApiResponse<T>(res, failure);
+  return { data, requestId: telemetryRequestId(res.headers.get('X-Request-ID')) };
+}
+
+async function updateOrderRequest<T>(path: string, restaurantId: number, options: RequestInit): Promise<T> {
+  const { data, requestId } = await commerceRequest<T>(path, restaurantId, options, { event: 'order.update_failed' });
+  reportCommerceEvent('order.updated', { requestId });
+  return data;
 }
 
 async function apiResponse(
@@ -2683,6 +2726,7 @@ async function apiResponse(
   restaurantId?: number,
   options?: RequestInit,
   retried = false,
+  commerce?: CommerceFailure,
 ): Promise<Response> {
   const anonymous = /^\/api\/v1\/auth\/(login|setup-account|reset-password|webauthn\/login\/)/.test(path);
   const token = anonymous ? null : getToken();
@@ -2693,7 +2737,7 @@ async function apiResponse(
     ...(options?.headers as Record<string, string>),
   };
 
-  const res = await portalRequest(API_URL, `${API_URL}${path}`, { ...options, headers });
+  const res = await portalRequest(API_URL, `${API_URL}${path}`, { ...options, headers }, commerce);
   if (!res.ok) {
     // Auth endpoints (login, refresh, setup, reset) use 401 to mean "bad
     // credentials" — surface that to the caller instead of hijacking it.
@@ -2703,7 +2747,7 @@ async function apiResponse(
       // request before forcing a re-login.
       if (!retried) {
         const refreshed = await refreshToken();
-        if (refreshed) return apiResponse(path, restaurantId, options, true);
+        if (refreshed) return apiResponse(path, restaurantId, options, true, commerce);
       }
       // Refresh impossible (beyond grace window / revoked) — clear and re-login.
       logout();
@@ -2714,6 +2758,7 @@ async function apiResponse(
     const body = await res.json().catch(() => ({}));
     const detail = typeof body.details === 'string' ? body.details : undefined;
     const failure = new ApiError(body.error || body.message || `API error ${res.status}`, res.status, detail);
+    failure.requestId = telemetryRequestId(res.headers.get('X-Request-ID'));
     if (body.error === 'foody_licence_required' && body.licence && typeof body.licence.resource === 'string') failure.licence = body.licence;
     if (body.error === 'foody_feature_required' && typeof body.feature === 'string') failure.feature = body.feature;
     if (typeof window !== 'undefined' && restaurantId && failure.feature && !['GET', 'HEAD'].includes((options?.method ?? 'GET').toUpperCase())) {
@@ -5211,7 +5256,7 @@ export interface AcceptOrderResult {
 }
 
 export async function acceptOrder(restaurantId: number, orderId: number): Promise<AcceptOrderResult> {
-  return apiFetch<AcceptOrderResult>(`/api/v1/orders/${orderId}/accept?restaurant_id=${restaurantId}`, restaurantId, { method: 'POST' });
+  return updateOrderRequest<AcceptOrderResult>(`/api/v1/orders/${orderId}/accept?restaurant_id=${restaurantId}`, restaurantId, { method: 'POST' });
 }
 
 export async function rejectOrder(
@@ -5220,7 +5265,7 @@ export async function rejectOrder(
   reasonCode: string,
   note = '',
 ): Promise<void> {
-  await apiFetch<void>(`/api/v1/orders/${orderId}/reject?restaurant_id=${restaurantId}`, restaurantId, {
+  await updateOrderRequest<void>(`/api/v1/orders/${orderId}/reject?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'POST',
     body: JSON.stringify({ reason_code: reasonCode, note }),
   });
@@ -5232,11 +5277,15 @@ export async function reactivateOrder(
   restaurantId: number,
   orderId: number,
 ): Promise<{ order: Order; payment_url?: string; payment_link_error?: string }> {
-  return apiFetch<{ order: Order; payment_url?: string; payment_link_error?: string }>(
+  const { data, requestId } = await commerceRequest<{ order: Order; payment_url?: string; payment_link_error?: string }>(
     `/api/v1/orders/${orderId}/reactivate?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
+    { event: 'order.update_failed' },
   );
+  reportCommerceEvent('order.updated', { requestId });
+  reportCommercePaymentLink(data?.payment_url, { requestId, provider: 'sumit' }, Boolean(data?.payment_link_error));
+  return data;
 }
 
 // Permanently deletes an order (hard delete, not archive). Restricted to
@@ -5246,7 +5295,7 @@ export async function deleteOrder(restaurantId: number, orderId: number): Promis
 }
 
 export async function updateOrderStatus(restaurantId: number, orderId: number, status: OrderStatus): Promise<Order> {
-  const data = await apiFetch<{ order: Order }>(`/api/v1/orders/${orderId}/status?restaurant_id=${restaurantId}`, restaurantId, {
+  const data = await updateOrderRequest<{ order: Order }>(`/api/v1/orders/${orderId}/status?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'PUT',
     body: JSON.stringify({ status }),
   });
@@ -5264,7 +5313,7 @@ export async function overrideOrderStatus(
   status: OrderStatus,
   note = '',
 ): Promise<Order> {
-  const data = await apiFetch<{ order: Order }>(`/api/v1/orders/${orderId}/status/override?restaurant_id=${restaurantId}`, restaurantId, {
+  const data = await updateOrderRequest<{ order: Order }>(`/api/v1/orders/${orderId}/status/override?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'PUT',
     body: JSON.stringify({ status, note }),
   });
@@ -5619,11 +5668,21 @@ export async function createOrder(
   restaurantId: number,
   input: CreateOrderInput,
 ): Promise<{ order: Order; payment_url?: string; checkout_url?: string }> {
-  return apiFetch<{ order: Order; payment_url?: string; checkout_url?: string }>(
+  const { data, requestId } = await commerceRequest<{ order: Order; payment_url?: string; checkout_url?: string }>(
     `/api/v1/orders?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST', body: JSON.stringify(input) },
+    { event: 'order.create_failed' },
   );
+  if (data?.order?.id != null) {
+    reportCommerceEvent('order.created', { requestId });
+    const provider = input.internal_checkout ? 'sumit' : commerceProvider(data.order.payment_method);
+    reportCommercePaymentLink(data.checkout_url ?? data.payment_url, { requestId, provider },
+      Boolean(input.internal_checkout || input.payment_required));
+  } else {
+    reportCommerceEvent('order.create_failed', { requestId });
+  }
+  return data;
 }
 
 /** Adds a single line to an existing order. The server recomputes the line
@@ -5634,7 +5693,7 @@ export async function addOrderItem(
   orderId: number,
   input: CreateOrderItemInput,
 ): Promise<{ item: OrderItem }> {
-  return apiFetch<{ item: OrderItem }>(
+  return updateOrderRequest<{ item: OrderItem }>(
     `/api/v1/orders/${orderId}/items?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST', body: JSON.stringify(input) },
@@ -5650,7 +5709,7 @@ export async function updateOrderItem(
   itemId: number,
   input: CreateOrderItemInput,
 ): Promise<{ item: OrderItem }> {
-  return apiFetch<{ item: OrderItem }>(
+  return updateOrderRequest<{ item: OrderItem }>(
     `/api/v1/orders/items/${itemId}?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'PUT', body: JSON.stringify(input) },
@@ -5663,7 +5722,7 @@ export async function removeOrderItem(
   restaurantId: number,
   itemId: number,
 ): Promise<void> {
-  return apiFetch<void>(
+  return updateOrderRequest<void>(
     `/api/v1/orders/items/${itemId}?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'DELETE' },
@@ -5767,23 +5826,31 @@ export async function setOrderDiscount(
 export async function initOrderPaymentLink(
   restaurantId: number,
   orderId: number,
+  provider?: CommerceProvider,
 ): Promise<{ payment_url?: string }> {
-  return apiFetch<{ payment_url?: string }>(
+  const { data, requestId } = await commerceRequest<{ payment_url?: string }>(
     `/api/v1/public/orders/${orderId}/payment/init?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
+    { event: 'payment_link.create_failed', provider },
   );
+  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, true);
+  return data;
 }
 
 export async function collectOrderBalance(
   restaurantId: number,
   orderId: number,
+  provider?: CommerceProvider,
 ): Promise<{ balance_due: number; payment_url?: string }> {
-  return apiFetch<{ balance_due: number; payment_url?: string }>(
+  const { data, requestId } = await commerceRequest<{ balance_due: number; payment_url?: string }>(
     `/api/v1/orders/${orderId}/payment/collect-balance?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
+    { event: 'payment_link.create_failed', provider },
   );
+  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, data?.balance_due > 0);
+  return data;
 }
 
 export async function getOrderInvoice(
@@ -11586,10 +11653,14 @@ export function getInternalCheckoutCapabilities(restaurantId: number): Promise<{
 }
 
 /** Opens or resumes the one hosted Sumit page bound to a prepared order. */
-export function payInternalCheckout(restaurantId: number, orderId: number, receiptToken: string, expectedEventRevision?: number, holdConsent?: {authorize_hold:boolean;expected_hold_amount_minor:number}): Promise<{ payment_url: string; completed?: boolean }> {
-  return apiFetch(`/api/v1/public/orders/${orderId}/internal-checkout?restaurant_id=${restaurantId}`, restaurantId, {
+export async function payInternalCheckout(restaurantId: number, orderId: number, receiptToken: string, expectedEventRevision?: number, holdConsent?: {authorize_hold:boolean;expected_hold_amount_minor:number}): Promise<{ payment_url: string; completed?: boolean }> {
+  const provider = 'sumit';
+  const { data, requestId } = await commerceRequest<{ payment_url: string; completed?: boolean }>(
+    `/api/v1/public/orders/${orderId}/internal-checkout?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'POST', headers: { 'X-Receipt-Token': receiptToken }, body: JSON.stringify({expected_event_revision:expectedEventRevision,...holdConsent}),
-  });
+  }, { event: 'payment_link.create_failed', provider });
+  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, data?.completed !== true);
+  return data;
 }
 
 /** Capture a cash guarantee only on explicit staff confirmation, or verify its state. */
@@ -11643,7 +11714,14 @@ export async function editEventOrder(restaurantId:number,orderId:number,input:{e
 }
 
 /** Rechecks the event's existing bank authorization without reserving or debiting again. */
-export function reconcileEventHold(restaurantId:number,orderId:number):Promise<{hold:NonNullable<OrderEventConfig['hold']>}>{return apiFetch(`/api/v1/orders/${orderId}/event-hold/reconcile`,restaurantId,{method:'POST',body:'{}'});}
+export async function reconcileEventHold(restaurantId: number, orderId: number): Promise<{ hold: NonNullable<OrderEventConfig['hold']> }> {
+  const provider = 'sumit';
+  const { data } = await commerceRequest<{ hold: NonNullable<OrderEventConfig['hold']> }>(
+    `/api/v1/orders/${orderId}/event-hold/reconcile`, restaurantId, { method: 'POST', body: '{}' },
+    { event: 'payment.failed', provider },
+  );
+  return data;
+}
 
 /** Independent remaining shelf stock; null disables the opt-in pool. */
 export interface PreparedStock { available_until: string; quantity: number | null; revision: number }

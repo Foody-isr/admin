@@ -12,6 +12,10 @@ function form(current, published, status = 200) {
   const requests = [];
   const context = {
     exports: {}, process: { env: { NEXT_PUBLIC_FOODY_LOGIN_REVISION: current } }, AbortSignal,
+    require: (name) => {
+      assert.equal(name, './sentry');
+      return { reportRequestFailure: () => {} };
+    },
     window: { location: { reload: () => { reloads++; } } },
     fetch: async (url, options) => {
       requests.push({ url, options });

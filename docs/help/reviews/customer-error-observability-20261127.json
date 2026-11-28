@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-11-27",
+  "documentationRef": "a9fb98f2c142307496fee2911723fa1048135f3c",
+  "files": [
+    {
+      "path": "src/app/global-error.tsx",
+      "sha256": "596adc47fb6661a2c86924eec565406f675f66b143416cc2c62515b0bd984ca0",
+      "disposition": "no-user-impact",
+      "reason": "The failure screen offers the framework’s generic error response and reports the exception to operations. The documented application procedures and required actions are unchanged."
+    },
+    {
+      "path": "src/app/login/page.tsx",
+      "sha256": "491f7efed04716a4eabcd055d8eba30a8afe70acd17edb203c40d5950066f239",
+      "baseSha256": "a5ced6ef923aabf91f5fc4f65f1c49ba61aa7bf969d07de522305accc16b96de",
+      "features": [
+        "account-access"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The existing sign-in form submits the values already entered in its controls and records whether browser input diverged from component state. The documented two-step, passkey, and second-factor procedures still apply."
+    },
+    {
+      "path": "src/instrumentation-client.ts",
+      "sha256": "b918d81c79a485f862c974e5488ae7efd87e41e88c3156e8fb0b989c5d3dc0cd",
+      "baseSha256": "61c0c0a7b2f3995e370afa0bf090cf234ea951e22796372802d6c29adcd99062",
+      "features": [
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Starts browser error reporting on the production portal while keeping the existing navigation guard. There are no new controls or steps in the documented portal workflows."
+    },
+    {
+      "path": "src/instrumentation.ts",
+      "sha256": "d1f815848553e9b50c94eb15541a8357c38d011c7dfa87c7754836d9de37ad0f",
+      "disposition": "no-user-impact",
+      "reason": "Production monitoring sends reviewed exception types, safe stack positions and capped-scope request diagnostics. The existing sign-in, ordering, and staff procedures require no new user actions."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "adbee6ede17048f4d1597aa52e05bd76df5a928c7225be5460296b1147d81b96",
+      "baseSha256": "db3f55b0a4c3e515eff73958fbd24de3d5f41c932420ae4552ffc53d2d35526d",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Correlates malformed responses and failed requests with the existing API request identifier. It preserves the displayed errors and the documented Admin procedure for each affected request."
+    },
+    {
+      "path": "src/lib/portal-session.ts",
+      "sha256": "7fb38ff3b00292a4127356789fb5570e2e118b5cd42422aaf7ea3274a8b22c4b",
+      "baseSha256": "707d23548986aed5dc5db52d6243858b5b83ad38436033a69f4deb68e35922bc",
+      "features": [
+        "account-access",
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Records reviewed transport and session failures around the existing API contact. Portal sessions, credential binding, and the documented sign-in and recovery procedures keep the same steps."
+    },
+    {
+      "path": "src/lib/sentry.ts",
+      "sha256": "0ecd158ac3d1ab15c9d47e2290a3fb3670770886e962725f9e5f83fad95193c4",
+      "disposition": "no-user-impact",
+      "reason": "Production monitoring sends reviewed exception types, safe stack positions and capped-scope request diagnostics. The existing sign-in, ordering, and staff procedures require no new user actions."
+    }
+  ]
+}
