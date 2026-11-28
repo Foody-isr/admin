@@ -1,5 +1,7 @@
 'use client';
 
+import { useMFA } from '@/components/MFAChallenge';
+
 import { PasswordField } from '@/components/PasswordField';
 import { Tablet, Monitor, LayoutGrid } from 'lucide-react';
 
@@ -17,10 +19,30 @@ import {
   logout,
   ValidateInviteResponse,
   POSDownloads,
+  ApiError,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 type PosPlatform = 'ipad' | 'macos' | 'both';
+
+function setupErrorKey(error: unknown): string | undefined {
+  const codes: Record<string, string> = {
+    setup_invite_invalid: 'invalidOrExpiredInvitation',
+    setup_invite_used: 'setupInviteUsed',
+    setup_invite_expired: 'setupInviteExpired',
+    setup_invite_inactive: 'setupInviteInactive',
+    setup_invite_context_missing: 'setupInviteResend',
+    setup_pos_pin_invalid: 'setupPOSCodeInvalid',
+    setup_pos_pin_in_use: 'setupPOSCodeInUse',
+    setup_permissions_changed: 'setupPermissionsChanged',
+    setup_password_too_long: 'setupPasswordTooLong',
+    'account setup failed': 'accountSetupFailed',
+    'POS code must contain 4 to 6 digits': 'setupPOSCodeInvalid',
+    'this POS code is already used in the restaurant': 'setupPOSCodeInUse',
+  };
+  if (!(error instanceof Error)) return undefined;
+  return codes[error.message] ?? (error instanceof ApiError && error.details ? codes[error.details] : undefined);
+}
 
 export default function SetupAccountPage() {
   const { t } = useI18n();
@@ -39,6 +61,7 @@ export default function SetupAccountPage() {
 }
 
 function SetupAccountContent() {
+  const mfa = useMFA();
   const { t } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -83,9 +106,11 @@ function SetupAccountContent() {
   // restaurant elsewhere, so the presence of `restaurant` is not reliable.
   // Fall back to the legacy heuristic for older servers that omit `kind`.
   const isStaff = !!inviteData && (inviteData.kind ? inviteData.kind === 'staff_setup' : !inviteData.restaurant);
+  const modularInvite = inviteData?.kind === 'modular_onboarding';
+  const requiresPOSCode = isStaff && inviteData?.pos_pin_required !== false;
   const STEPS = isStaff
-    ? [t('stepPassword'), t('stepYourInfo'), t('stepPOSCode')]
-    : [t('stepPassword'), t('stepYourInfo'), t('stepRestaurant'), t('stepPOS')];
+    ? [t('stepPassword'), t('stepYourInfo'), ...(requiresPOSCode ? [t('stepPOSCode')] : [])]
+    : modularInvite ? [t('stepPassword'), t('stepYourInfo')] : [t('stepPassword'), t('stepYourInfo'), t('stepRestaurant'), t('stepPOS')];
 
   // Validate token on mount
   useEffect(() => {
@@ -132,7 +157,7 @@ function SetupAccountContent() {
         }
       })
       .catch((err) => {
-        if (active) setTokenError(err instanceof Error ? err.message : 'invalidOrExpiredInvitation');
+        if (active) setTokenError(setupErrorKey(err) ?? (err instanceof Error ? err.message : 'invalidOrExpiredInvitation'));
       })
       .finally(() => { if (active) setValidating(false); });
     return () => { active = false; };
@@ -153,7 +178,7 @@ function SetupAccountContent() {
   }, [restaurantName]);
 
   function canProceed(): boolean {
-    if (isStaff && currentStep === 2) {
+    if (requiresPOSCode && currentStep === 2) {
       return /^\d{4,6}$/.test(posPin) && posPin === confirmPosPin;
     }
     switch (currentStep) {
@@ -176,13 +201,19 @@ function SetupAccountContent() {
         full_name: fullName || undefined,
         phone: phone || undefined,
         // Staff invites carry no restaurant/POS setup — only owners do.
-        restaurant_name: isStaff ? undefined : restaurantName || undefined,
-        restaurant_slug: isStaff ? undefined : restaurantSlug || undefined,
-        restaurant_address: isStaff ? undefined : restaurantAddress || undefined,
-        restaurant_phone: isStaff ? undefined : restaurantPhone || undefined,
-        pos_platform: isStaff ? undefined : posPlatform,
-        pos_pin: isStaff ? posPin : undefined,
-      });
+        restaurant_name: isStaff || modularInvite ? undefined : restaurantName || undefined,
+        restaurant_slug: isStaff || modularInvite ? undefined : restaurantSlug || undefined,
+        restaurant_address: isStaff || modularInvite ? undefined : restaurantAddress || undefined,
+        restaurant_phone: isStaff || modularInvite ? undefined : restaurantPhone || undefined,
+        pos_platform: isStaff || modularInvite ? undefined : posPlatform,
+        pos_pin: requiresPOSCode ? posPin : undefined,
+      }, mfa.prompt);
+
+      if (modularInvite) {
+        const rid = inviteData?.restaurant?.id;
+        window.location.replace(rid && result.restaurant_ids.includes(rid) ? `/${rid}/billing` : '/select-restaurant');
+        return;
+      }
 
       // Determine where to redirect when user clicks "Go to Dashboard"
       if (result.restaurant_ids.length === 1) {
@@ -202,7 +233,9 @@ function SetupAccountContent() {
 
       setSuccess(true);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('accountSetupFailed'));
+      const key = setupErrorKey(err);
+      if (err instanceof Error && err.message === 'Sign-in cancelled') { setError(t('mfaSetupResume')); return; }
+      setError(key ? t(key === 'setupPOSCodeInvalid' && !requiresPOSCode ? 'setupPermissionsChanged' : key) : err instanceof Error ? err.message : t('accountSetupFailed'));
     } finally {
       setLoading(false);
     }
@@ -275,7 +308,7 @@ function SetupAccountContent() {
               <h1 className="text-lg font-semibold text-fg-primary mb-1">{t('youreAllSet')}</h1>
               <p className="text-sm text-fg-secondary">
 				{isStaff
-				  ? t('staffSetupReady')
+				  ? t(requiresPOSCode ? 'staffSetupReady' : 'staffSetupAccountReady')
 				  : <>{t('yourAccountAnd')} <strong>{restaurantName}</strong> {t('areReady')}</>}
               </p>
             </div>
@@ -307,6 +340,7 @@ function SetupAccountContent() {
               )}
             </div>
 
+			{isStaff && !requiresPOSCode && <Link href="/login" className="btn-primary w-full justify-center">{t('goToLogin')}</Link>}
 			{!isStaff && (
 			  <button
 				type="button"
@@ -325,6 +359,7 @@ function SetupAccountContent() {
   // ─── Wizard ────────────────────────────────────────────────────────
   return (
     <AccessShell>
+      {mfa.view}
       <div className="w-full max-w-lg">
         {/* Logo */}
         <div className="flex justify-center mb-6">
@@ -415,7 +450,7 @@ function SetupAccountContent() {
           )}
 
 		  {/* Staff step 3: private POS code */}
-		  {isStaff && currentStep === 2 && (
+		  {requiresPOSCode && currentStep === 2 && (
 			<div>
 			  <h1 className="text-lg font-semibold text-fg-primary mb-1">{t('createPOSCode')}</h1>
 			  <p className="text-sm text-fg-secondary mb-6">{t('posCodeSetupHint')}</p>

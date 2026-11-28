@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   SearchIcon,
@@ -15,7 +15,9 @@ import {
   SlidersHorizontalIcon,
   ChevronDownIcon,
 } from 'lucide-react';
+import { eventOrderCopy } from '@/lib/orders/event-order-copy';
 import { useI18n } from '@/lib/i18n';
+import { useWs } from '@/lib/ws-context';
 import { usePermissions } from '@/lib/permissions-context';
 import { useIsMobile } from '@/components/ui/use-mobile';
 import { Kpi, PageHead } from '@/components/ds';
@@ -23,7 +25,11 @@ import ActionsDropdown from '@/components/common/ActionsDropdown';
 import {
   fetchProductionSheet,
   fetchProductionDays,
+  getBatchFulfillmentConfig,
+  getSalesStock,
   listAllItems,
+  type MenuItem,
+  type SaleStockRow,
   ProductionSheetResponse,
   ProductionSheetOrder,
   ProductionDay,
@@ -40,32 +46,61 @@ import {
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { DateStepper } from '@/components/production/DateStepper';
 import { ProductionMatrix } from '@/components/production/ProductionMatrix';
-import { ProductionMobile } from '@/components/production/ProductionMobile';
+import { ProductionMobile, ProductionStatus } from '@/components/production/ProductionMobile';
+import { ProductionToPrepare } from '@/components/production/ProductionToPrepare';
 import { ProductionShoppingList } from '@/components/production/ProductionShoppingList';
+import { ItemAvailabilityPopover } from '@/components/menu/ItemAvailabilityPopover';
 import { orderDetailPath } from '@/lib/orders/routes';
+import { RestaurantTimezone } from '@/lib/restaurant-timezone-context';
+import { isoDate, restaurantCalendarDay } from '@/lib/weeks';
+import { validDispatchDay } from '@/lib/delivery-planning';
+
+type ProductionTab = 'clients' | 'items' | 'status';
+
+type ProductionStock = {
+  restaurantId: number;
+  seriesKey: string;
+  rows: Map<number, SaleStockRow> | null;
+};
+
+const productionTabs = [
+  { id: 'clients', label: 'productionViewClients' },
+  { id: 'items', label: 'productionViewItems' },
+  { id: 'status', label: 'productionViewStatus' },
+] as const;
 
 export default function ProductionPage() {
   const params = useParams<{ restaurantId: string }>();
   const restaurantId = Number(params.restaurantId);
-  const requestedDate = useSearchParams().get('date');
+  const query = useSearchParams();
+  const requestedDate = validDispatchDay(query.get('date'));
+  const requestedSeries = validDispatchDay(query.get('series_key'));
+  const timeZone = useContext(RestaurantTimezone);
   const router = useRouter();
-  const { t } = useI18n();
-  // A clients × items matrix can't be read on a phone, so instead of shrinking
-  // it we swap in ProductionMobile — a single-axis view the staffer switches
-  // between (Clients / Items / Status). Split/fullscreen/drag stay desktop-only.
+  const { t, locale } = useI18n();
+  const ec = eventOrderCopy[locale];
+  const {lastEvent}=useWs();
+  const [refreshKey,setRefreshKey]=useState(0);
+  const [loadFailed,setLoadFailed]=useState(false);
   const isMobile = useIsMobile();
 
   const [days, setDays] = useState<ProductionDay[]>([]);
   const [date, setDate] = useState<string>('');
-  const [sheet, setSheet] = useState<ProductionSheetResponse | null>(null);
+  const seriesKey = date === requestedDate ? requestedSeries ?? undefined : undefined;
+  const [loadedSheet, setLoadedSheet] = useState<{ restaurantId: number; sheet: ProductionSheetResponse }>();
+  const sheet = loadedSheet?.restaurantId === restaurantId && loadedSheet.sheet.date === date
+    ? loadedSheet.sheet
+    : null;
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<'production' | 'courses'>('production');
+  const [selectedTab, setSelectedTab] = useState<{ restaurantId: number; tab: ProductionTab }>();
+  const productionTab = selectedTab?.restaurantId === restaurantId ? selectedTab.tab : 'clients';
+  const tabStorageKey = `foody.production.tab.${restaurantId}`;
   const [fullscreen, setFullscreen] = useState(false);
-  const [splitMode, setSplitMode] = useState<'none' | 'category' | 'customer'>('none');
-  // Portion sizes each article is sold in (from its variants), used both to
-  // offer box caps and to know what the packed rule may repack into.
-  const [portionsByItem, setPortionsByItem] = useState<Record<number, number[]>>({});
+  const [splitMode, setSplitMode] = useState<'none' | 'category' | 'customer' | 'carte'>('carte');
+  const [loadedCatalog, setLoadedCatalog] = useState<{ restaurantId: number; items: MenuItem[] | null }>();
+  const catalog = loadedCatalog?.restaurantId === restaurantId ? loadedCatalog : undefined;
   // Portions (grams) vs units (container counts) display for weighed columns:
   // page-wide default + per-article overrides, persisted per restaurant.
   const display = useProductionDisplay(restaurantId);
@@ -74,6 +109,15 @@ export default function ProductionPage() {
   // SettingsEdit); everyone can still tick orders done.
   const { hasPermission } = usePermissions();
   const canEditLayout = hasPermission('settings.edit');
+  const canEditAvailability = hasPermission('menu.view') && hasPermission('menu.edit');
+  const [loadedStock, setLoadedStock] = useState<ProductionStock>();
+  const [stockReload, setStockReload] = useState(0);
+  const stockRequest = useRef(0);
+  const stockSeriesKey = sheet?.stock_series_key;
+  const showStock = canEditAvailability && view === 'production' && productionTab !== 'status' && !!sheet?.items.length && !loadFailed;
+  const stock = loadedStock?.restaurantId === restaurantId && loadedStock.seriesKey === stockSeriesKey
+    ? loadedStock
+    : undefined;
   // Restaurant-wide column layout (category + item order), shared across all
   // staff/devices — seeded from the layout the server returns with the sheet.
   const { applyOrder, setCategoryOrder, setItemOrder, reset: resetColumns, hasCustomOrder } =
@@ -87,39 +131,94 @@ export default function ProductionPage() {
   // tablets — seeded from the sheet's per-order prepared flags.
   const { doneIds, toggle: toggleDone } = useProductionDone(restaurantId, sheet?.orders);
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(tabStorageKey);
+      const tab = productionTabs.find(option => option.id === saved)?.id ?? 'clients';
+      setSelectedTab({ restaurantId, tab });
+    } catch {
+      // The tab remains usable when browser storage is unavailable.
+    }
+  }, [restaurantId, tabStorageKey]);
+
+  function selectProductionTab(tab: ProductionTab) {
+    setSelectedTab({ restaurantId, tab });
+    try {
+      window.localStorage.setItem(tabStorageKey, tab);
+    } catch {
+      // The tab remains usable when browser storage is unavailable.
+    }
+  }
+
   // Load available days, default to the next upcoming day (or the last one).
   useEffect(() => {
+    let stopped=false;
     fetchProductionDays(restaurantId).then((d) => {
+      if(stopped)return;
       setDays(d);
-      const today = new Date().toISOString().slice(0, 10);
-      const upcoming = d.find((x) => x.date === requestedDate) ?? d.find((x) => x.date >= today) ?? d[d.length - 1];
-      setDate(upcoming ? upcoming.date : today);
-    });
-  }, [restaurantId, requestedDate]);
+      const today = isoDate(restaurantCalendarDay(timeZone));
+      const upcoming = d.find(x => x.date >= today) ?? d[d.length - 1];
+      setDate(requestedDate ?? upcoming?.date ?? today);
+    }).catch(()=>{if(!stopped)setLoadFailed(true);});
+    return()=>{stopped=true;};
+  }, [restaurantId, requestedDate, timeZone]);
 
-  // Load each article's available portion sizes (from its size variants) so the
-  // box-packing dropdowns can offer only the article's existing portions.
+  // The library supplies current item details and available portion sizes.
   useEffect(() => {
+    let stopped = false;
     listAllItems(restaurantId)
       .then((items) => {
-        const map: Record<number, number[]> = {};
-        for (const it of items) {
-          const grams = itemPortionGrams(it);
-          if (grams.length) map[it.id] = grams;
-        }
-        setPortionsByItem(map);
+        if (!stopped) setLoadedCatalog({ restaurantId, items });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!stopped) setLoadedCatalog({ restaurantId, items: null });
+      });
+    return () => { stopped = true; };
   }, [restaurantId]);
 
-  // Load the sheet for the active day.
+  // The catalog carries restaurant-wide item data. Use the selected series'
+  // stock for every badge, sharing the read across the plan's item surfaces.
+  useEffect(() => {
+    if (!showStock || stockSeriesKey === undefined) return;
+    let stopped = false;
+    const request = ++stockRequest.current;
+    const scope = { restaurantId, seriesKey: stockSeriesKey };
+    Promise.all([getSalesStock(restaurantId, stockSeriesKey), getBatchFulfillmentConfig(restaurantId)])
+      .then(([overview, config]) => {
+        if (stopped || stockRequest.current !== request) return;
+        if ((config.enabled ? overview.series_key : '') !== stockSeriesKey) {
+          throw new Error('Stock series differs from the production plan');
+        }
+        setLoadedStock({ ...scope, rows: new Map(overview.rows.map(row => [row.item.id, row])) });
+      })
+      .catch(() => {
+        if (!stopped && stockRequest.current === request) setLoadedStock({ ...scope, rows: null });
+      });
+    return () => { stopped = true; };
+  }, [restaurantId, showStock, stockSeriesKey, stockReload]);
+
+  const refreshPlan = useCallback(() => {
+    setRefreshKey(key => key + 1);
+    setStockReload(key => key + 1);
+  }, []);
+
+  useEffect(()=>{if(lastEvent&&(lastEvent.type==='production.plan.updated'||lastEvent.type.startsWith('order.')||lastEvent.type==='payment.completed'))setRefreshKey(k=>k+1);},[lastEvent]);
+  useEffect(() => {
+    window.addEventListener('focus', refreshPlan);
+    return () => window.removeEventListener('focus', refreshPlan);
+  }, [refreshPlan]);
+
+  // Refresh rows and day counts together without resetting the selected handover day.
   useEffect(() => {
     if (!date) return;
-    setLoading(true);
-    fetchProductionSheet(restaurantId, date)
-      .then(setSheet)
-      .finally(() => setLoading(false));
-  }, [restaurantId, date]);
+    let stopped=false;
+    setLoading(true);setLoadFailed(false);
+    Promise.all([fetchProductionSheet(restaurantId, date, seriesKey),fetchProductionDays(restaurantId)])
+      .then(([value,available])=>{if(!stopped){setLoadedSheet({ restaurantId, sheet: value });setDays(available);}})
+      .catch(()=>{if(!stopped)setLoadFailed(true);})
+      .finally(()=>{if(!stopped)setLoading(false);});
+    return()=>{stopped=true;};
+  },[restaurantId, date, seriesKey, refreshKey]);
 
   // Keep state in sync when the user leaves native full-screen via Esc.
   useEffect(() => {
@@ -160,8 +259,8 @@ export default function ProductionPage() {
       if (!(g > 0)) return;
       (map[id] ??= new Set()).add(g);
     };
-    for (const [idStr, gs] of Object.entries(portionsByItem)) {
-      for (const g of gs) add(Number(idStr), g);
+    for (const item of catalog?.items ?? []) {
+      for (const g of itemPortionGrams(item)) add(item.id, g);
     }
     for (const it of sheet?.items ?? []) {
       if (it.measure !== 'weight') continue;
@@ -172,7 +271,7 @@ export default function ProductionPage() {
       out[Number(idStr)] = Array.from(set).sort((a, b) => a - b);
     }
     return out;
-  }, [portionsByItem, sheet]);
+  }, [catalog, sheet]);
 
   // Portion sizes offered in the single, page-wide box-size control: the union
   // of every weighed column's available portions. One choice repacks all columns.
@@ -260,9 +359,16 @@ export default function ProductionPage() {
   const handleRowClick = fullscreen
     ? () => undefined
     : (id: number) => router.push(orderDetailPath(restaurantId, id));
-  // Split views are desktop-only; on a phone we always render the single main
-  // table (any split chosen on a wider screen is ignored while narrow).
-  const effectiveSplit = isMobile ? 'none' : splitMode;
+  const effectiveSplit = splitMode === 'carte' || (!isMobile && productionTab === 'clients')
+    ? splitMode
+    : 'none';
+  const carteSheets = useMemo(() => {
+    const visible = new Set(orderedSheet?.orders.map(order => order.order_id));
+    return (sheet?.sections ?? []).map(section => {
+      const orders = section.sheet.orders.filter(order => visible.has(order.order_id));
+      return { ...section, sheet: applyOrder(recomputeTotals(section.sheet, orders)) };
+    }).filter(section => section.sheet.orders.length > 0);
+  }, [sheet, orderedSheet, applyOrder]);
 
   // Enter full screen: maximize layout (state) + request native full-screen
   // (falls back to the in-app overlay if the browser blocks the API).
@@ -377,6 +483,59 @@ export default function ProductionPage() {
     </div>
   );
 
+  function renderAvailability(itemId: number) {
+    const row = stock?.rows?.get(itemId);
+    if (!showStock || !row?.item.is_active || stockSeriesKey === undefined) return null;
+    return (
+      <ItemAvailabilityPopover
+        key={`${restaurantId}:${stockSeriesKey}:${itemId}`}
+        rid={restaurantId}
+        item={row.item}
+        stockRow={row}
+        canEdit={canEditAvailability}
+        stockSeriesKey={stockSeriesKey}
+        compactTrigger
+        portalContainer={fullscreen ? fsRef.current : undefined}
+        onChanged={(updated) => {
+          // An overview requested before Apply must not replace the refreshed row.
+          stockRequest.current++;
+          setLoadedStock(current => {
+            if (current?.restaurantId !== restaurantId || current.seriesKey !== stockSeriesKey || !current.rows) return current;
+            return { ...current, rows: new Map(current.rows).set(itemId, updated) };
+          });
+        }}
+      />
+    );
+  }
+
+  function renderProductionSheet(part: ProductionSheetResponse, main = false) {
+    const orderProps = { sheet: part, onRowClick: handleRowClick, doneIds, onToggleDone: toggleDone };
+    if (productionTab === 'items') {
+      return (
+        <ProductionToPrepare
+          sheet={part}
+          portioner={portioner}
+          unitDisplayIds={unitDisplayIds}
+          itemAction={renderAvailability}
+        />
+      );
+    }
+    if (productionTab === 'status') return <ProductionStatus {...orderProps} />;
+    if (isMobile) return <ProductionMobile {...orderProps} portioner={portioner} unitDisplayIds={unitDisplayIds} itemAction={renderAvailability} />;
+    return (
+      <ProductionMatrix
+        {...orderProps}
+        portioner={portioner}
+        unitDisplayIds={unitDisplayIds}
+        onToggleItemDisplay={display.toggleItem}
+        itemAction={renderAvailability}
+        sticky={main}
+        onReorderCategories={main && canEditLayout ? setCategoryOrder : undefined}
+        onReorderItems={main && canEditLayout ? setItemOrder : undefined}
+      />
+    );
+  }
+
   return (
     <div
       ref={fsRef}
@@ -386,6 +545,7 @@ export default function ProductionPage() {
           : 'flex flex-col'
       }
     >
+      {loadFailed&&<p role="alert" className="mb-4 text-fs-sm text-[var(--danger-500)]">{t('workspaceLoadError')}</p>}
       {fullscreen ? (
         /* Maximized, table-only header */
         <div className="flex flex-wrap items-center gap-[var(--s-3)]">
@@ -410,12 +570,13 @@ export default function ProductionPage() {
             desc={t('productionLiveSub')}
             actions={
               <>
+                <button type="button" className="inline-flex h-11 items-center gap-2 rounded-r-lg border border-[var(--line-strong)] px-4 text-fs-sm" onClick={refreshPlan} disabled={loading} aria-label={t('refresh')}><RotateCcwIcon className="size-4"/>{t('refresh')}</button>
                 {date && <DateStepper date={date} days={days} onChange={setDate} />}
                 <ActionsDropdown
                   actions={[
                     // Fullscreen + split views are desktop-only — they fight the
                     // phone's single-scroll model, so they're dropped on mobile.
-                    ...(!isMobile
+                    ...(!isMobile && (view === 'courses' || productionTab === 'clients')
                       ? [
                           {
                             label: t('productionFullscreen'),
@@ -490,20 +651,59 @@ export default function ProductionPage() {
         </>
       )}
 
-      {loading && <p className="text-fs-sm text-[var(--fg-muted)]">…</p>}
+      {view === 'production' && !fullscreen && (
+        <div role="group" aria-label={t('productionTitle')} className="mb-4 grid grid-cols-3 gap-1 rounded-r-lg border border-[var(--line-strong)] bg-[var(--surface-2)] p-1 sm:w-96 print:hidden">
+          {productionTabs.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={productionTab === id}
+              onClick={() => selectProductionTab(id)}
+              className="h-9 rounded-r-md text-fs-sm font-medium text-[var(--fg-muted)] transition-colors aria-pressed:bg-[var(--surface)] aria-pressed:text-[var(--brand-500)] aria-pressed:shadow-1"
+            >
+              {t(label)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {showStock && stock?.rows === null && (
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-fs-sm print:hidden">
+          <p role="alert" className="text-[var(--danger-500)]">{t('saleStockError')}</p>
+          <button className="underline" type="button" onClick={refreshPlan}>
+            {t('retry')}
+          </button>
+        </div>
+      )}
+
+      {loading && !sheet && <p className="text-fs-sm text-[var(--fg-muted)]">…</p>}
 
       {!loading && view === 'courses' && date && (
         <ProductionShoppingList restaurantId={restaurantId} date={date} />
       )}
 
-      {!loading && view === 'production' && orderedSheet && orderedSheet.orders.length === 0 && (
+      {view === 'production' && (sheet?.sections?.length ?? 0)>0 && <label className="mb-3 flex items-center gap-2 text-fs-sm print:hidden"><input type="checkbox" checked={splitMode==='carte'} onChange={e=>setSplitMode(e.target.checked?'carte':'none')}/>{ec.byCarte}</label>}
+      {view === 'production' && orderedSheet && orderedSheet.orders.length === 0 && (
         <p className="text-fs-sm text-[var(--fg-muted)]">{t('productionNoOrders')}</p>
       )}
-      {!loading &&
-        view === 'production' &&
+      {view === 'production' &&
         orderedSheet &&
         orderedSheet.orders.length > 0 &&
-        (effectiveSplit === 'category' ? (
+        (effectiveSplit === 'carte' && carteSheets.length > 0 ? (
+          <div className="space-y-6">
+            <p className="text-fs-xs text-[var(--fg-muted)]">{ec.doneHint}</p>
+            <nav aria-label={ec.byCarte} className="sticky top-0 z-10 flex gap-2 overflow-x-auto border-b border-[var(--line)] bg-[var(--surface)] py-3 print:hidden">{carteSheets.map(section=><a key={section.menu_id} className="shrink-0 rounded border border-[var(--line-strong)] px-3 py-2 text-fs-sm" href={`#production-carte-${section.menu_id}`}>{section.name||ec.otherCartes}</a>)}</nav>
+            {carteSheets.map(section => (
+              <section key={section.menu_id} id={`production-carte-${section.menu_id}`} className="scroll-mt-20 space-y-3">
+                <h2 className="text-fs-lg font-semibold">
+                  {section.name || ec.otherCartes}
+                  {section.is_catering && <span className="ms-3 text-fs-xs font-medium">{ec.badge}</span>}
+                </h2>
+                {renderProductionSheet(section.sheet)}
+              </section>
+            ))}
+          </div>
+        ) : effectiveSplit === 'category' ? (
           <div className="flex flex-col gap-[var(--s-4)]">
             {categorySheets.map(({ cat, sheet: cs }) => (
               <ProductionMatrix
@@ -513,6 +713,7 @@ export default function ProductionPage() {
                 portioner={portioner}
                 unitDisplayIds={unitDisplayIds}
                 onToggleItemDisplay={display.toggleItem}
+                itemAction={renderAvailability}
                 doneIds={doneIds}
                 onToggleDone={toggleDone}
               />
@@ -540,6 +741,7 @@ export default function ProductionPage() {
                   portioner={portioner}
                   unitDisplayIds={unitDisplayIds}
                   onToggleItemDisplay={display.toggleItem}
+                  itemAction={renderAvailability}
                   doneIds={doneIds}
                   onToggleDone={toggleDone}
                   reorderDone={false}
@@ -547,31 +749,9 @@ export default function ProductionPage() {
               </div>
             ))}
           </div>
-        ) : isMobile ? (
-          <ProductionMobile
-            sheet={orderedSheet}
-            onRowClick={handleRowClick}
-            doneIds={doneIds}
-            onToggleDone={toggleDone}
-            portioner={portioner}
-            unitDisplayIds={unitDisplayIds}
-          />
         ) : (
           <div className="flex flex-col gap-[var(--s-2)]">
-            <ProductionMatrix
-              sheet={orderedSheet}
-              onRowClick={handleRowClick}
-              portioner={portioner}
-              unitDisplayIds={unitDisplayIds}
-              onToggleItemDisplay={display.toggleItem}
-              // The main table pins its header + caps height so only the grid
-              // scrolls; managers can drag columns to reorder the shared layout.
-              sticky
-              onReorderCategories={canEditLayout ? setCategoryOrder : undefined}
-              onReorderItems={canEditLayout ? setItemOrder : undefined}
-              doneIds={doneIds}
-              onToggleDone={toggleDone}
-            />
+            {renderProductionSheet(orderedSheet, true)}
           </div>
         ))}
 

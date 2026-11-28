@@ -1,8 +1,13 @@
 'use client';
 
+import Link from 'next/link';
+import { FeatureDeniedNotice, FeatureUpgrade } from '@/components/billing/Entitlements';
+import { allowsModulePath } from '@/lib/module-navigation';
+
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter, usePathname } from 'next/navigation';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { RestaurantTimezone, RestaurantWeekStart } from '@/lib/restaurant-timezone-context';
 import { PermissionsProvider, usePermissions } from '@/lib/permissions-context';
 import { WsProvider } from '@/lib/ws-context';
 import { useIdleTimeout } from '@/lib/use-idle-timeout';
@@ -21,6 +26,7 @@ import { SearchShortcutProvider } from '@/lib/search-shortcut';
 import SearchModal from '@/components/search/SearchModal';
 import { getRestaurant, Restaurant } from '@/lib/api';
 import { isCourierRoleName } from '@/lib/courier-access';
+import { DeliveryNavigation } from '@/components/delivery/DeliveryNavigation';
 import { CourierShell } from '@/components/delivery/CourierShell';
 
 // Slugs that map to an existing translation key in i18n.tsx. Anything not listed
@@ -30,6 +36,7 @@ const PAGE_SLUGS = [
   'menu',
   'kitchen',
   'orders',
+  'transactions',
   'deliveries',
   'courierMode',
   'staff',
@@ -68,7 +75,8 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
     : pathname.startsWith(`/${restaurantId}/orders/courier-mode`)
       ? 'courierMode'
       : segments[2] || 'dashboard';
-  const pageName = (PAGE_SLUGS as readonly string[]).includes(pageSlug)
+  const loyaltyTitle = segments[4] === 'wallet' ? 'walletStudioTitle' : segments[3] === 'program' ? 'loyaltyProgramTitle' : 'loyaltyCheckoutNav';
+  const pageName = pageSlug === 'loyalty' ? t(loyaltyTitle) : (PAGE_SLUGS as readonly string[]).includes(pageSlug)
     ? t(pageSlug)
     : pageSlug.charAt(0).toUpperCase() + pageSlug.slice(1);
 
@@ -120,15 +128,32 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
 
   if (!isLoggedIn || !restaurant) return null;
 
+  if (restaurant.module_access && !restaurant.module_access.modules.length) {
+    return <main className="min-h-dvh px-4 py-8 sm:px-8">
+      {pageSlug === 'billing' ? children : <div className="mx-auto max-w-lg space-y-4">
+        <h1 className="text-2xl font-semibold">{t('foodyModuleStatus_' + restaurant.module_access.status)}</h1>
+        <p>{t('foodyModulePaymentAccess')}</p>
+        <Link className="btn-primary" href={`/${restaurantId}/billing`}>{t('billing')}</Link>
+      </div>}
+    </main>;
+  }
+
+  if (!allowsModulePath(restaurant.module_access, pathname)) {
+    return <PermissionsProvider restaurantId={restaurantId}><FeatureUpgrade rid={restaurantId} access={restaurant.module_access!} path={pathname} /></PermissionsProvider>;
+  }
+
   if (isFullscreen) {
     return (
       <PermissionsProvider restaurantId={restaurantId}>
         <WsProvider restaurantId={restaurantId}>
+          <FeatureDeniedNotice rid={restaurantId} access={restaurant.module_access} />
           <PushResync restaurantId={restaurantId} />
           {/* Fullscreen routes render their own chrome, so they still have to
               absorb the status-bar inset themselves (viewport-fit=cover). */}
           <div className="min-h-dvh pt-safe-t">
-            <PermissionRouteGuard>{children}</PermissionRouteGuard>
+            <RestaurantWeekStart.Provider value={restaurant.week_start_day ?? 1}>
+              <PermissionRouteGuard>{children}</PermissionRouteGuard>
+            </RestaurantWeekStart.Provider>
           </div>
           {idleVisible && <IdleModal countdown={countdown} onDismiss={dismissIdle} />}
         </WsProvider>
@@ -139,6 +164,7 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
   return (
     <PermissionsProvider restaurantId={restaurantId}>
       <WsProvider restaurantId={restaurantId}>
+          <FeatureDeniedNotice rid={restaurantId} access={restaurant.module_access} />
         <PushResync restaurantId={restaurantId} />
         <RestaurantExperience
           restaurant={restaurant}
@@ -149,7 +175,11 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
           isRtl={isRtl}
           pageName={pageName}
         >
-          <PermissionRouteGuard>{children}</PermissionRouteGuard>
+          <RestaurantTimezone.Provider value={restaurant.timezone || 'Asia/Jerusalem'}>
+            <RestaurantWeekStart.Provider value={restaurant.week_start_day ?? 1}>
+              <PermissionRouteGuard>{children}</PermissionRouteGuard>
+            </RestaurantWeekStart.Provider>
+          </RestaurantTimezone.Provider>
         </RestaurantExperience>
         {idleVisible && <IdleModal countdown={countdown} onDismiss={dismissIdle} />}
       </WsProvider>
@@ -232,6 +262,8 @@ function RestaurantShell({
   isRtl: boolean;
   pageName: string;
 }) {
+  const pathname = usePathname();
+  const courierPreview = pathname === `/${restaurantId}/orders/courier-mode`;
   const { collapsed } = useSidebar();
   const desktop = useDesktopNavigation();
   const { t } = useI18n();
@@ -251,6 +283,7 @@ function RestaurantShell({
         <Sidebar
           restaurantId={restaurantId}
           restaurantName={restaurant.name}
+          moduleAccess={restaurant.module_access}
           isOpen={sidebarOpen}
           onClose={closeSidebar}
         />
@@ -264,10 +297,11 @@ function RestaurantShell({
             onToggleSidebar={toggleSidebar}
           />}
           <div id="workspace-content" tabIndex={-1}
-            className="min-w-0 px-4 pt-6 pb-[max(var(--s-6),var(--safe-bottom))] sm:px-6 lg:px-8 lg:pt-8"
+            className={`min-w-0 px-4 pt-6 pb-[max(var(--s-6),var(--safe-bottom))] sm:px-6 lg:px-8 lg:pt-8 ${courierPreview ? "flex h-[calc(100dvh-var(--topbar-total-h))] flex-col lg:h-dvh" : ""}`}
           >
             <SettingsBreadcrumb restaurantId={restaurantId} />
-            {children}
+            <DeliveryNavigation rid={restaurantId} pathname={pathname} access={restaurant.module_access} />
+            {courierPreview ? <div className="min-h-0 flex-1 [--courier-height:100%]">{children}</div> : children}
           </div>
         </main>
       </div>

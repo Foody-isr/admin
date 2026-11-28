@@ -1,3 +1,4 @@
+import { readOrderLifecycleV2, lifecycleV2Allows } from './lifecycle-v2';
 // Which actions an order currently allows.
 //
 // These predicates were a run of ~14 inline `const can…` expressions inside the
@@ -10,6 +11,8 @@
 // Pure. No React, no i18n, no side effects.
 
 import type { Order } from '@/lib/api';
+import { readOrderLifecycle } from './lifecycle';
+import { lifecycleCollectionAllowed, lifecycleFinancialStateKnown, manualCollectionAmount } from './status-presentation';
 import { isProviderSettled } from '@/lib/orders/payment';
 
 /** The order's single next step. The component maps this to a literal label. */
@@ -21,12 +24,20 @@ export type PrimaryAction =
   | 'markOutForDelivery'
   | 'markDelivered';
 
+/** Physical handoff confirmed by the existing order endpoint, never a check closure. */
+export function orderHandoffKind(orderType: Order['order_type']): 'service' | 'pickup' | 'delivery' {
+  return orderType === 'delivery' ? 'delivery' : orderType === 'pickup' ? 'pickup' : 'service';
+}
+
 /** Statuses from which there is nothing left to advance. */
 const TERMINAL_STATUSES = ['served', 'received', 'picked_up', 'delivered', 'rejected', 'cancelled', 'refunded'];
 
 export interface OrderPermissions {
   /** orders.manage — may act on the order at all. */
   canManage: boolean;
+  canPlanProduction?: boolean;
+  /** Currency supported by the existing manual-payment dialog. */
+  currencyCode?: string;
   /** Owner or manager — may correct status and payment after the fact. */
   canOverride?: boolean;
   /** Owner only — may hard-delete. */
@@ -107,33 +118,48 @@ export function deriveOrderCapabilities(
   perms: OrderPermissions,
   handlers: OrderHandlerAvailability = {},
 ): OrderCapabilities {
-  const isCancelled = order.status === 'rejected' || order.status === 'cancelled';
+  const v2 = readOrderLifecycleV2(order.lifecycle_v2, order.id);
+  const lifecycle = readOrderLifecycle(order.lifecycle, order.id);
+  const financialKnown = lifecycleFinancialStateKnown(order);
+  const financialPayment = v2.kind === 'available' ? v2.value.payment.state : lifecycle.kind === 'available' ? lifecycle.value.payment.state : order.payment_status;
+  const isCancelled = v2.kind === 'available' ? v2.value.commercial.state === 'cancelled' : order.status === 'rejected' || order.status === 'cancelled';
   const isScheduled = order.status === 'scheduled';
   const isTerminal = TERMINAL_STATUSES.includes(order.status);
 
   // By-weight orders sit on a card hold until staff enter the measured weights.
   const isHeld = order.settlement_status === 'held';
-  const canConfirmWeights = isHeld && !!handlers.onConfirmWeights && !isCancelled;
+  const cashGuarantee = order.external_metadata?.cash_guarantee as { status?: string } | undefined;
+  const activeCashGuarantee = !!cashGuarantee && !['released', 'expired', 'captured'].includes(cashGuarantee.status ?? '');
+  const cashCollectionReady = !cashGuarantee || ['authorized', 'released', 'expired', 'captured'].includes(cashGuarantee.status ?? '');
+  const canConfirmWeights = isHeld && !!handlers.onConfirmWeights && !isCancelled && (v2.kind === 'legacy' || lifecycleV2Allows(v2, 'adjust_weight'));
 
   // A paid order can become collectible again after staff add items: the raw
   // status remains `paid`, while `balance_due` exposes the supplement still
   // owed. Treat that state like `partially_paid` so the manual cash/card/
   // transfer dialog remains available alongside the hosted payment link.
-  const canTakePayment =
+  const internalCheckout = order.external_metadata?.internal_checkout as { mode?: string } | undefined;
+  const prepared = internalCheckout?.mode === 'link' || internalCheckout?.mode === 'card';
+  const preparedPending = prepared && order.payment_status === 'pending';
+  const eventPhase = (internalCheckout as {phase?:string}|undefined)?.phase;
+  const eventEditable = !!order.event_config && !order.event_config.hold && (!eventPhase || eventPhase==='completed'||eventPhase==='hold_pending');
+  const eventBankHold = !!order.event_config?.hold;
+  const canTakePayment = (!eventBankHold || order.event_config?.hold?.status==='verified') && cashCollectionReady &&
+    !preparedPending && financialKnown && lifecycleCollectionAllowed(order) && (v2.kind === 'legacy' || !!perms.currencyCode && manualCollectionAmount(order, perms.currencyCode) !== undefined) &&
     !isCancelled &&
-    order.payment_status !== 'refunded' &&
-    (order.payment_status !== 'paid' || (order.balance_due ?? 0) > 0.01);
+    financialPayment !== 'refunded' &&
+    (financialPayment !== 'paid' || (v2.kind === 'available' ? (v2.value.payment.amounts.balance_due_minor ?? 0) > 0 : (order.balance_due ?? 0) > 0.01));
 
-  // "Close order" moves a paid in-progress order to served/delivered. Once
-  // terminal there is nothing to do, and clicking it was a silent no-op that
-  // read as a bug.
+  // The legacy capability name gates a physical handoff confirmation. It does
+  // not close a FinancialCheck or settle a payment. Preserve its paid/balance
+  // guards until the server advertises a separate commercial-close capability.
   const canCloseOrder =
+    v2.kind === 'legacy' && financialKnown &&
     !isCancelled &&
     !isHeld &&
     !isTerminal &&
-    order.payment_status === 'paid' &&
+    order.payment_status === 'paid' && financialPayment === 'paid' &&
     (order.balance_due ?? 0) <= 0.01;
-  const canCancelOrder = !isCancelled && !isTerminal;
+  const canCancelOrder = v2.kind === 'legacy' ? !isCancelled && !isTerminal : lifecycleV2Allows(v2, 'cancel');
 
   // Manual status correction is offered on any live or completed order, so a
   // terminal order marked served/delivered by mistake can be walked back.
@@ -144,23 +170,23 @@ export function deriveOrderCapabilities(
   // orders moved real money and must be refunded, never data-corrected. The
   // server rejects these anyway; this hides an option that would always fail.
   const providerSettled = isProviderSettled(order);
-  const canCorrectPayment = !!perms.canOverride && !isCancelled && !providerSettled;
+  const canCorrectPayment = !cashGuarantee && !prepared && financialKnown && !!perms.canOverride && !isCancelled && !providerSettled;
 
   // Relabelling HOW a settled order was paid is a separate correction from
   // moving its status. Only meaningful once something has actually settled.
   const canCorrectPaymentMethod =
-    !!perms.canOverride && !isCancelled && !providerSettled && order.payment_status === 'paid';
+    financialKnown && !!perms.canOverride && !isCancelled && !providerSettled && order.payment_status === 'paid' && financialPayment === 'paid';
 
   // Any manager can pin an order onto the production sheet, including a dead
   // order. The server restores a dead order when it is pinned.
   const canForceProduction =
-    perms.canManage && !!handlers.onToggleForceProduction;
+    perms.canManage && perms.canPlanProduction !== false && (!preparedPending || !!order.event_config) && !(prepared && isCancelled) && !!handlers.onToggleForceProduction;
 
-  const canDelete = !!perms.canDelete && !!handlers.onDelete;
-  const canReactivate = perms.canManage && isCancelled && !!handlers.onReactivate;
+  const canDelete = !activeCashGuarantee && !!perms.canDelete && !!handlers.onDelete;
+  const canReactivate = !prepared && perms.canManage && isCancelled && !!handlers.onReactivate;
 
   // Items can be edited while the order is still in progress.
-  const canEditOrder = !isCancelled && !isTerminal;
+  const canEditOrder = !activeCashGuarantee && !eventBankHold && (!preparedPending || eventEditable) && (v2.kind === 'legacy' ? !isCancelled && !isTerminal : v2.kind === 'available' && v2.value.commercial.editable && lifecycleV2Allows(v2, 'edit'));
 
   // The ⋯ button renders only when something is inside it. Without this guard
   // the production page — which supplies none of the correction handlers —
@@ -175,7 +201,7 @@ export function deriveOrderCapabilities(
     canDelete;
 
   return {
-    primary: primaryFor(order),
+    primary: v2.kind !== 'legacy' ? v2.kind === 'available' ? lifecycleV2Allows(v2, 'accept') ? 'accept' : lifecycleV2Allows(v2, 'send_to_kitchen') ? 'sendToKitchen' : lifecycleV2Allows(v2, 'mark_ready') ? 'markReady' : null : null : lifecycle.kind === 'unavailable' ? null : primaryFor(order),
     awaitingWeights: isHeld,
     isCancelled,
     isScheduled,

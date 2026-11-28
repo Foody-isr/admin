@@ -1,24 +1,39 @@
 'use client';
 
+import board from './DispatchWorkspace.module.css';
+import { DispatchRouteMap } from './DispatchRouteMap';
+import { DeliveryHistory, useDeliveryHistory } from './DeliveryHistory';
+import { DeliveryWhatsAppDrawer } from '@/components/delivery/DeliveryWhatsAppDrawer';
 import { DeliveryDuration } from '@/components/delivery/DeliveryDuration';
+import { CourierLocationStatus } from '@/components/delivery/CourierLocationStatus';
+import { CustomerWindowField, parseCustomerWindowMinutes } from '@/components/delivery/CustomerWindowField';
+import { InsertDeliveryDrawer } from '@/components/delivery/InsertDeliveryDrawer';
+import { deliveryCityKey, matchesDeliverySearch } from '@/lib/route-address';
+import { RouteAddressField } from '@/components/delivery/RouteAddressField';
 import { StopServiceField, validStopServiceMinutes } from '@/components/delivery/StopServiceField';
+import { OrderWindowField } from '@/components/delivery/OrderWindowField';
 
 import { ChoiceRow } from '@/components/ds/Selection';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { RestaurantTimezone } from '@/lib/restaurant-timezone-context';
 import Link from 'next/link';
 import {
   AlertCircleIcon,
   ArrowRightLeftIcon,
+  BellIcon,
   CheckIcon,
-  ListIcon,
-  MapIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  SearchIcon,
   MapPinIcon,
   MessageCircleIcon,
   PencilIcon,
+  ListPlusIcon,
   RefreshCwIcon,
   RouteIcon,
   Settings2Icon,
+  CalendarDaysIcon,
   SparklesIcon,
   Undo2Icon,
   UserIcon,
@@ -26,33 +41,39 @@ import {
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { formatDeliveryAddress } from '@/lib/delivery-address';
-import { whatsappUrl } from '@/lib/delivery-links';
+import { validZoneCoordinate } from '@/lib/delivery-zone-state';
 import {
   buildDeliveryEtaLabel,
-  buildDeliveryEtaMessage,
   deliveryEtaWindow,
   deliveryMatchesRouteDate,
+  deliveryWallTime,
+  deliveryDepartureInstant,
+  validDispatchDay,
   isOpenDeliveryRoute,
   isPendingDeliveryStop,
-  type DeliveryEtaWindow,
+  deliveryRouteWarning,
+  deliveryLocationWarning,
 } from '@/lib/delivery-planning';
 import { useWs } from '@/lib/ws-context';
 import {
   cancelDeliveryRoute,
+  deliveryIssueLabels,
+  remindRouteCourier,
   listDeliveryRoutes,
   listOpenDeliveryRoutes,
   optimizeRoute,
   planDeliveryRoutes,
+  resetRouteDeparture,
   transferRouteStop,
   unassignRouteStop,
   updateRouteSettings,
   type DeliveryRoute,
+  type CourierLocationDTO,
   type RouteSettingsInput,
   type RouteStop,
 } from '@/lib/delivery';
 import { RouteSettingsEditor } from '@/components/delivery/RouteSettingsEditor';
 import {
-  geocodeAddress,
   getOrder,
   listOrders,
   listCouriers,
@@ -63,6 +84,7 @@ import {
 } from '@/lib/api';
 import { EditCustomerDialog } from '@/components/orders/EditCustomerDialog';
 import { localizeStatus } from '@/lib/orders/status-presentation';
+import { orderDetailPath, ordersSeriesPath } from '@/lib/orders/routes';
 import { deliveryRoutingError } from '@/lib/delivery-planning';
 import type { RouteLayer, CourierMarker } from '@/components/delivery/DeliveryMap';
 import {
@@ -75,10 +97,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge, Button, Card, CardBody, CardHeader, Drawer, EmptyState, Input, PageHead, Select, Tab, Tabs, TabsList } from '@/components/ds';
+import { Badge, Button, Card, CardBody, Drawer, EmptyState, Input, Select, Tab, Tabs, TabsList } from '@/components/ds';
 import { Checkbox } from '@/components/ui/checkbox';
-
-const DeliveryMap = dynamic(() => import('@/components/delivery/DeliveryMap'), { ssr: false });
 
 const COURIER_COLORS = ['#525252', '#245B8C', '#7557A0', '#237049', '#865800', '#A04768'];
 type Translator = (key: string) => string;
@@ -92,32 +112,31 @@ function colorFor(index: number): string {
   return COURIER_COLORS[index % COURIER_COLORS.length];
 }
 
+function routeEndpoint(lat?: number | null, lng?: number | null) {
+  if (lat == null || lng == null || (lat === 0 && lng === 0)) return undefined;
+  const point = { lat, lng };
+  return validZoneCoordinate(point) ? point : undefined;
+}
+
 function formatDistance(metres: number): string {
   if (metres <= 0) return '';
   return metres < 1000 ? `${metres} m` : `${(metres / 1000).toFixed(1)} km`;
 }
 
-function defaultDepartureValue(): string {
-  const date = new Date(Date.now() + 30 * 60 * 1000);
-  date.setMinutes(Math.ceil(date.getMinutes() / 15) * 15, 0, 0);
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-
-function localDateTimeValue(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value.slice(0, 16);
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+function defaultDepartureValue(timeZone: string, chosenDay?: string): string {
+  const now = Date.now();
+  const today = deliveryWallTime(new Date(now), timeZone).slice(0, 10);
+  const next = deliveryWallTime(new Date(Math.ceil((now + 30 * 60_000) / 900_000) * 900_000), timeZone);
+  const time = next.slice(0, 10) === today ? next.slice(11) : '23:59';
+  return `${chosenDay ?? today}T${time}`;
 }
 
 function routePlanningDate(route: DeliveryRoute): string {
   return route.date.slice(0, 10);
 }
 
-function departureValueForRoute(route: DeliveryRoute, fallback: string): string {
-  if (route.planned_departure_at) return localDateTimeValue(route.planned_departure_at);
-  return `${routePlanningDate(route)}T${fallback.slice(11, 16) || '09:00'}`;
+function needsAddressReview(route: DeliveryRoute, stop: RouteStop): boolean {
+  return isPendingDeliveryStop(stop) && stop.needs_geocode && !route.routing_error && !route.calculation_pending;
 }
 
 function routeStatusTone(status: DeliveryRoute['status']): 'neutral' | 'success' | 'info' | 'warning' {
@@ -129,115 +148,129 @@ function routeStatusTone(status: DeliveryRoute['status']): 'neutral' | 'success'
   }
 }
 
-function deliveryMessage(t: Translator, stop: RouteStop, window: DeliveryEtaWindow | null): string {
-  const key = window ? 'deliveryEtaWhatsappTemplate' : 'deliveryEtaWhatsappTemplateNoTime';
-  return buildDeliveryEtaMessage(t(key), stop, window);
+
+type RouteTableProps = {
+  route: DeliveryRoute;
+  number: number;
+  courier: string;
+  locale: string;
+  shownStops: RouteStop[];
+  selectedStopId: number | null;
+  onSelectStop: (stopId: number) => void;
+  t: Translator;
+};
+
+function RouteTable({ route, number, courier, locale, shownStops, selectedStopId, onSelectStop, t }: RouteTableProps) {
+  return <table className={board.table}>
+    <caption className="sr-only">{t('mapsRoute')} {number} · {courier}</caption>
+    <thead><tr>
+      <th scope="col">{t('dispatchStop')}</th><th scope="col">{t('customer')}</th>
+      <th scope="col">{t('address')}</th><th scope="col">{t('dispatchWindow')}</th>
+    </tr></thead>
+            <tbody>{shownStops.map(stop => {
+              const window = isPendingDeliveryStop(stop) ? deliveryEtaWindow(route, stop, locale) : null;
+              const city = stop.city?.trim() || '';
+              const street = (stop.address || '').split(',').filter(part => !city || deliveryCityKey(part) !== deliveryCityKey(city)).join(',').trim();
+              const selected = stop.id === selectedStopId;
+              return <tr key={stop.id} data-stop-id={stop.id} data-selected={selected} onClick={() => onSelectStop(stop.id)}
+                className={board.row}>
+                <td className={board.sequence}><bdi>{stop.sequence}</bdi></td>
+                <td>
+                  {stop.customer_name?.trim() && <bdi className="block font-semibold">{stop.customer_name}</bdi>}
+                  <span className={board.orderRef}><span className="sr-only">{t('dispatchOrder')} </span><bdi dir="ltr" className="num">#{stop.order_id}</bdi></span>
+                </td>
+                <td><button type="button" onClick={event => { event.stopPropagation(); onSelectStop(stop.id); }}
+                  className={board.address} aria-pressed={selected}>
+                  <bdi>{street || city || t('noAddress')}</bdi>
+                  {street && city && <bdi className={board.city}>{city}</bdi>}
+                </button></td>
+                <td>
+                  {stop.navigation_started_at && isPendingDeliveryStop(stop) && <Badge tone="warning">{t('courierResultPending')}</Badge>}
+                  {!isPendingDeliveryStop(stop) ? <Badge tone={stop.status === 'delivered' ? 'success' : 'neutral'}>{t(stop.issue_reason ? deliveryIssueLabels[stop.issue_reason] : stop.status === 'delivered' ? 'stopStatusDelivered' : 'skipped')}</Badge>
+                    : window ? <bdi dir="ltr" className="num font-medium">{window.label}</bdi>
+                    : <span className={needsAddressReview(route, stop) ? 'font-semibold text-[var(--warning-500)]' : 'text-[var(--fg-muted)]'}>
+                      {route.calculation_pending ? t('deliveryCalculationPending') : stop.needs_geocode ? t(route.routing_error ? 'deliveryLocationPending' : 'dispatchEntrance') : '—'}
+                    </span>}
+                  {stop.estimated_position && <span className="block text-[var(--fg-muted)]">{t('deliveryEstimatedEntrance')}</span>}
+                </td>
+              </tr>;
+            })}</tbody>
+  </table>;
 }
 
-interface RouteRibbonProps {
+function RouteHeading({ route, number, courier, locale, history, onSelect, t }: {
+  route: DeliveryRoute; number: number; courier: string; locale: string; history: boolean;
+  onSelect: () => void; t: Translator;
+}) {
+  const count = route.stops.filter(stop => isPendingDeliveryStop(stop) && deliveryEtaWindow(route, stop, locale) != null).length;
+  const status = route.status;
+  return <div className={board.routeHeading}>
+    <button type="button" onClick={onSelect} aria-label={`${courier} ${t('mapsRoute')} ${number}`} className={board.driver}>
+      <span aria-hidden className={board.avatar}>{Array.from(courier.trim())[0] || <UserIcon size={18}/>}</span>
+      <span>
+        <span className={board.routeTitle}>{t('dispatchRouteFor').replace('{courier}', courier)}</span>
+        <span className={board.routeSummary}>{t('dispatchStopCount').replace('{count}', String(route.stops.length))}
+          {!history && <> · {t('dispatchWindowCount').replace('{count}', String(count))}</>}
+        </span>
+      </span>
+    </button>
+    <Badge tone={routeStatusTone(status)}>{t(status === 'draft' ? 'courierDeparturePending' : status === 'completed' ? 'routeStatusCompleted' : status === 'cancelled' ? 'cancelled' : 'routeStatusActive')}</Badge>
+  </div>;
+}
+
+interface RouteToolsProps {
   route: DeliveryRoute;
-  routeNumber: number;
-  courier?: StaffMember;
-  color: string;
+  title: string;
   locale: string;
-  selectedStopId: number | null;
+  location?: CourierLocationDTO;
   busy: boolean;
   history: boolean;
-  onSelectCourier: () => void;
-  onSelectStop: (stopId: number) => void;
   onOptimize: () => void;
   onSaveSettings: (input: RouteSettingsInput) => Promise<void>;
   onCancel: () => void;
+  onResetDeparture: () => void;
+  onRemind: () => void;
+  reminder?: { state: 'sending' | 'sent' | 'none' | 'error' };
   t: Translator;
 }
 
-function RouteRibbon({
-  route,
-  routeNumber,
-  courier,
-  color,
-  locale,
-  selectedStopId,
-  busy,
-  history,
-  onSelectCourier,
-  onSelectStop,
-  onOptimize,
-  onSaveSettings,
-  onCancel,
-  t,
-}: RouteRibbonProps) {
+function RouteTools({ route, title, locale, location, busy, history, onOptimize, onSaveSettings, onCancel, onResetDeparture, onRemind, reminder, t }: RouteToolsProps) {
   const delivered = route.stops.filter((stop) => stop.status === 'delivered').length;
   const pending = route.stops.filter(isPendingDeliveryStop);
-  const unresolved = pending.filter((stop) => stop.needs_geocode).length;
-  const ordered = [...(history ? route.stops : pending)].sort((a, b) => a.sequence - b.sequence);
-  const progress = route.stops.length > 0 ? (delivered / route.stops.length) * 100 : 0;
-  const courierInk = `color-mix(in srgb, ${color} 40%, var(--fg))`;
-
+  const unresolved = pending.filter(stop => needsAddressReview(route, stop)).length;
+  const reviewableIssue = (stop: RouteStop) => stop.status === 'skipped' && Boolean(route.started_at && stop.issue_reason && stop.issue_review_at);
+  const canResetDeparture = route.stops.length > 0 && (
+    route.status === 'active' && route.stops.every(stop => (stop.status === 'pending' && !stop.issue_reason) || reviewableIssue(stop)) ||
+    route.status === 'completed' && route.stops.every(reviewableIssue)
+  );
   return (
-    <Card className="overflow-hidden shadow-none">
-      <CardHeader className="px-4 py-3">
-        <button type="button" onClick={onSelectCourier} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-r-md text-start focus-visible:outline-none focus-visible:shadow-ring">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-r-md bg-[var(--surface-2)]" style={{ color: courierInk }}><UserIcon className="h-5 w-5" /></span>
-          <span className="min-w-0">
-            <span className="block truncate text-fs-sm font-semibold text-[var(--fg)]">{courier?.full_name ?? t('courier')}</span>
-            <span className="mt-1 flex items-center gap-2 text-fs-xs text-[var(--fg-muted)]"><span aria-hidden className="h-1 w-5 shrink-0 rounded-full" style={{ background: color }} />{t('mapsRoute')} {routeNumber}</span>
-          </span>
-        </button>
-        <span className="flex shrink-0 items-center gap-1">
-          {unresolved > 0 && (
-            <Badge tone="warning" title={t('addressNeedsAttention')}>
-              <AlertCircleIcon className="h-3 w-3" />
-              {unresolved}
-            </Badge>
-          )}
-          <Badge tone={routeStatusTone(history ? 'completed' : route.status)}>
-            {history ? t('routeStatusCompleted') : t(`routeStatus${route.status.charAt(0).toUpperCase()}${route.status.slice(1)}`)}
-          </Badge>
-        </span>
-      </CardHeader>
-      <CardBody className="px-4 pb-4 pt-0">
-        {route.routing_provider !== 'geoapify' && <p className="mb-2 text-fs-xs text-[var(--fg-muted)]">{t('deliveryRouteApproximate')}</p>}
-        <div className="mb-2 grid grid-cols-3 divide-x divide-[var(--line)] rounded-r-md bg-[var(--surface-2)] px-2 py-1.5 text-center">
-          <div>
-            <div className="num text-fs-sm font-semibold text-[var(--fg)]">{history ? route.stops.length : pending.length}</div>
-            <div className="text-fs-xs text-[var(--fg-subtle)]">{t(history ? 'deliveryPlanStops' : 'deliveryPlanRemaining')}</div>
-          </div>
-          <div>
-            <DeliveryDuration route={route} t={t} />
-          </div>
-          <div>
-            <div className="text-fs-sm font-semibold text-[var(--fg)]"><bdi dir="ltr">{route.needs_recalculation ? '—' : formatDistance(route.total_distance_m) || '—'}</bdi></div>
-            <div className="text-[11px] text-[var(--fg-subtle)]">{t('deliveryPlanDistance')}</div>
-          </div>
+        <section aria-label={t('deliveryDispatchRouteActions')} className={board.routeTools}>
+        {!history && route.status === 'active' && <CourierLocationStatus location={location && (location.route_id == null || location.route_id === route.id) ? location : null} />}
+        {route.routing_provider === 'approximate' && <p className="px-4 pb-2 text-fs-xs text-[var(--fg-muted)]">{t('deliveryRouteApproximate')}</p>}
+        {(route.needs_recalculation || unresolved > 0 || route.routing_error || route.calculation_pending) && <p role="status" className="flex items-center gap-2 border-t border-[var(--line)] px-4 py-2 text-fs-xs text-[var(--fg-muted)]"><AlertCircleIcon className="size-4 shrink-0" />{deliveryRouteWarning(route, t)}</p>}
+        <div className="mb-3 flex flex-wrap justify-between gap-2 text-fs-xs text-[var(--fg-muted)]">
+          <h3 className="text-fs-sm font-semibold text-[var(--fg)]">{title}</h3>
+          <span>{t('deliveryPlanProgress').replace('{done}', String(delivered)).replace('{total}', String(route.stops.length))}</span>
+          <span>{t('deliveryPlanDistance')} <bdi dir="ltr">{route.needs_recalculation ? '—' : formatDistance(route.total_distance_m) || '—'}</bdi></span>
+          <DeliveryDuration route={route} t={t} />
         </div>
-        {(route.needs_recalculation || unresolved > 0) && (
-          <p className="mb-2 flex items-center gap-1.5 text-[11px] leading-snug text-[var(--warning-500)]">
-            <AlertCircleIcon className="h-3 w-3 shrink-0" />
-            {t(route.needs_recalculation ? 'deliveryRouteNeedsRecalculation' : 'routeEstimatePartial')}
-          </p>
-        )}
-
-        <div className="mb-3">
-          <p className="mb-1.5 text-fs-xs text-[var(--fg-muted)]">{t('deliveryPlanProgress').replace('{done}', String(delivered)).replace('{total}', String(route.stops.length))}</p>
-          <div className="h-1 overflow-hidden rounded-full bg-[var(--surface-2)]" role="progressbar" aria-label={t('stopStatusDelivered')} aria-valuenow={delivered} aria-valuemin={0} aria-valuemax={route.stops.length}>
-            <div className="h-full rounded-full bg-[var(--fg)]" style={{ width: `${progress}%` }} />
-          </div>
-        </div>
-
-        <div className="mb-2">
+        {canResetDeparture && (!history || route.status === 'completed') && <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={onResetDeparture} className="mb-3">
+          <Undo2Icon />{t('deliveryPlanResetDeparture')}
+        </Button>}
+        <details className="mb-2 rounded-r-md border border-[var(--line)] px-3">
+          <summary className="cursor-pointer py-2.5 text-fs-sm font-medium"><Settings2Icon aria-hidden className="me-2 inline size-4" />{t('dispatchRouteSettings')}</summary>
           <RouteSettingsEditor
             route={route}
             locale={locale}
-            disabled={busy || route.status !== 'draft'}
+            disabled={busy || history || route.status !== 'draft'}
             onSave={onSaveSettings}
             t={t}
           />
-        </div>
+        </details>
 
         {!history && (route.status === 'draft' || (route.status === 'active' && route.needs_recalculation)) && (
           <div className="mb-2 flex flex-wrap items-center justify-end gap-1.5 border-b border-[var(--line)] pb-2">
-            <Button
+            {(route.status === 'draft' || route.needs_recalculation) && <Button
               type="button"
               variant="secondary"
               disabled={busy || route.stops.length === 0}
@@ -246,7 +279,7 @@ function RouteRibbon({
             >
               <RefreshCwIcon className={busy ? 'animate-spin' : undefined} />
               {t('deliveryPlanRecalculate')}
-            </Button>
+            </Button>}
             {route.status === 'draft' && <Button
               type="button"
               variant="ghost"
@@ -261,142 +294,102 @@ function RouteRibbon({
           </div>
         )}
 
-        <div className="overflow-hidden rounded-r-lg border border-[var(--line)]">
-          <div className="flex flex-col">
-            {ordered.map((stop, index) => {
-              const window = isPendingDeliveryStop(stop) ? deliveryEtaWindow(route, stop, locale) : null;
-              const address = formatDeliveryAddress({
-                address: stop.address,
-                city: stop.city,
-                floor: stop.delivery_floor,
-                apt: stop.delivery_apt,
-                entryCode: stop.delivery_entry_code,
-              }, t);
-              const deliveryNotes = stop.delivery_notes?.trim();
-              const isSelected = selectedStopId === stop.id;
-              const message = deliveryMessage(t, stop, window);
-              return (
-                <div
-                  key={stop.id}
-                  className={`relative flex items-stretch transition-colors ${index < ordered.length - 1 ? 'border-b border-[var(--line)]' : ''} ${
-                    isSelected
-                      ? 'bg-[var(--selection)]'
-                      : 'hover:bg-[var(--surface-2)]'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectStop(stop.id)}
-                    className="flex min-w-0 flex-1 items-stretch text-start focus-visible:outline-none focus-visible:shadow-ring"
-                  >
-                    <span className="relative flex w-14 shrink-0 flex-col items-center px-1 py-2.5 text-center">
-                      <span dir="ltr" className="num text-fs-xs font-semibold" style={{ color: courierInk }}>
-                        {String(stop.sequence).padStart(2, '0')}
-                      </span>
-                      {window && (
-                        <span dir="ltr" className="num mt-1.5 text-[10px] leading-tight text-[var(--fg-subtle)]">
-                          {window.start}<br />{window.end}
-                        </span>
-                      )}
-                      {index < ordered.length - 1 && (
-                        <span className="absolute bottom-0 top-[52px] w-0.5 rounded-full opacity-60" style={{ background: color }} />
-                      )}
-                    </span>
-
-                    <span className="min-w-0 flex-1 py-2.5 pe-2">
-                      <span dir="auto" className="block text-fs-sm font-semibold leading-snug text-[var(--fg)]">
-                        {address?.line1 || stop.customer_name}
-                      </span>
-                      {address?.line2 && (
-                        <span className="mt-0.5 block text-[11px] font-medium text-[var(--fg-muted)]">{address.line2}</span>
-                      )}
-                      <span className="mt-1 block truncate text-fs-xs text-[var(--fg-muted)]">{stop.customer_name}</span>
-                      {deliveryNotes && (
-                        <span className="mt-0.5 block line-clamp-1 text-[11px] text-[var(--fg-subtle)]">
-                          {t('deliveryNotes')}: {deliveryNotes}
-                        </span>
-                      )}
-                      {!isPendingDeliveryStop(stop) ? (
-                        <Badge className="mt-1" tone={stop.status === 'delivered' ? 'success' : 'neutral'}>{t(stop.status === 'delivered' ? 'stopStatusDelivered' : 'skipped')}</Badge>
-                      ) : window ? (
-                        <span dir="ltr" className="mt-1 block w-fit text-[11px] font-medium leading-snug text-[var(--info-500)]">
-                          {window.label}
-                        </span>
-                      ) : stop.needs_geocode ? (
-                        <span className="mt-1 flex items-center gap-1 text-[11px] font-medium leading-snug text-[var(--warning-500)]">
-                          <AlertCircleIcon className="h-3 w-3 shrink-0" />
-                          {t('addressNeedsAttention')}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span dir="ltr" className="num me-2 mt-2.5 h-fit shrink-0 rounded-r-md bg-[var(--surface)] px-2 py-1 text-[10px] font-semibold text-[var(--fg-muted)] shadow-1">
-                      #{stop.order_id}
-                    </span>
-                  </button>
-                  {stop.customer_phone && !history && (
-                    <a
-                      href={whatsappUrl(stop.customer_phone, message)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="me-1 mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-r-md text-[var(--fg-muted)] transition-colors hover:bg-[var(--surface-2)] focus-visible:outline-none focus-visible:shadow-ring"
-                      aria-label={t('deliveryPlanWhatsApp')}
-                      title={t('deliveryPlanWhatsApp')}
-                    >
-                      <MessageCircleIcon className="h-4 w-4" />
-                    </a>
-                  )}
-                </div>
-              );
-            })}
+        {!history && pending.length > 0 && (
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={onRemind} disabled={busy || reminder?.state === 'sending'}>
+              <BellIcon />{t('courierSendReminder')}
+            </Button>
+            {reminder && reminder.state !== 'sending' && (
+              <span role="status" className="text-fs-xs text-[var(--fg-muted)]">
+                {t(reminder.state === 'sent' ? 'courierReminderSent' : reminder.state === 'none' ? 'courierReminderNotAccepted' : 'courierReminderFailed')}
+              </span>
+            )}
           </div>
-        </div>
-      </CardBody>
-    </Card>
+        )}
+        </section>
   );
 }
 
 /** Restaurant-scoped delivery planning and completed-route history. */
 export default function DispatcherView({ rid }: { rid: number }) {
+  return <DispatchBoard key={rid} rid={rid} />;
+}
+
+function DispatchBoard({ rid }: { rid: number }) {
   const { t, locale } = useI18n();
   const { lastEvent } = useWs();
   const prevEvent = useRef(lastEvent);
-  const initialPlanResolved = useRef(false);
+  const timeZone = useContext(RestaurantTimezone);
+  const searchParams = useSearchParams();
+  const linkedDay = validDispatchDay(searchParams?.get('date') ?? null);
+  const linkedSeries = validDispatchDay(searchParams?.get('series_key') ?? null);
   const loadRequestId = useRef(0);
+  const editorRequest = useRef(0);
+  const [loadFailures, setLoadFailures] = useState<string[]>([]);
   const [dayRoutes, setRoutes] = useState<DeliveryRoute[]>([]);
-  const [view, setView] = useState<'open' | 'history'>('open');
+  const [messageTarget, setMessageTarget] = useState<{ orderId?: number } | null>(null);
+  const view = searchParams?.get('view') === 'history' ? 'history' : 'open';
+  const archive = useDeliveryHistory(rid, view === 'history');
+  const [tableRoute, setTableRoute] = useState<number | null>(null);
+  const setView = (next: 'open' | 'history') => {
+    const url = new URL(window.location.href);
+    if (next === 'history') url.searchParams.set('view', next);
+    else url.searchParams.delete('view');
+    window.history.replaceState(null, '', url);
+  };
   const [showMap, setShowMap] = useState(false);
+  useEffect(() => { setShowMap(window.matchMedia('(min-width: 1024px)').matches); }, []);
+  const [workFilter, setWorkFilter] = useState<'route' | 'queue' | 'address' | null>(null);
+  const [queueQuery, setQueueQuery] = useState('');
+  const [routeQuery, setRouteQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [openRoutes, setOpenRoutes] = useState<DeliveryRoute[]>([]);
-  const [livePositions, setLivePositions] = useState<Map<number, { lat: number; lng: number; updatedAt: number }>>(new Map());
+  const [livePositions, setLivePositions] = useState<Map<number, CourierLocationDTO>>(new Map());
   const [ready, setReady] = useState<Order[]>([]);
   const [couriers, setCouriers] = useState<StaffMember[]>([]);
+  const pickedScope = useRef('');
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [distributionMode, setDistributionMode] = useState<DistributionMode>('smart');
   const [plannerOpen, setPlannerOpen] = useState(false);
   const [plannerCouriers, setPlannerCouriers] = useState<Set<number>>(new Set());
   const [zoneCouriers, setZoneCouriers] = useState<Map<string, number>>(new Map());
   const [manualCouriers, setManualCouriers] = useState<Map<number, number>>(new Map());
-  const [departure, setDeparture] = useState(defaultDepartureValue);
+  const [customerWindow, setCustomerWindow] = useState('1:30');
+  const [respectOrderWindows, setRespectOrderWindows] = useState(false);
+  const [resolvingEndpoints, setResolvingEndpoints] = useState<Set<string>>(new Set());
+  const [courierEndpoints, setCourierEndpoints] = useState<Record<number, { start_address: string; end_address: string }>>({});
+  const [departure, setDeparture] = useState(() => defaultDepartureValue(timeZone, linkedDay));
+  useEffect(() => {
+    const day = linkedDay ?? deliveryWallTime(new Date(), timeZone).slice(0, 10);
+    setDeparture(current => current.slice(0, 10) === day ? current : defaultDepartureValue(timeZone, day));
+  }, [linkedDay, timeZone]);
+  const planningDate = departure.slice(0, 10);
+  useEffect(() => { setCourierEndpoints({}); }, [rid, planningDate]);
   const [serviceMinutes, setServiceMinutes] = useState('3');
   const [planning, setPlanning] = useState(false);
   const [selectedRoute, setSelectedRoute] = useState<number | null>(null);
   const [selectedCourier, setSelectedCourier] = useState<number | null>(null);
-  const [selectedStopId, setSelectedStopId] = useState<number | null>(null);
+  const [selectedStopId, setSelectedStopId] = useState<number | null>();
   const [moveTarget, setMoveTarget] = useState<number | null>(null);
   const [moving, setMoving] = useState(false);
   const [routeBusy, setRouteBusy] = useState<number | null>(null);
-  const [editingOrder, setEditingOrder] = useState<Order | null>(null);
+  const [reminders, setReminders] = useState<Record<number, RouteToolsProps['reminder']>>({});
+  const remindersInFlight = useRef(new Set<number>());
+  const [editingOrder, setEditingOrder] = useState<{ order: Order; routeId?: number } | null>(null);
+  const [insertingOrder, setInsertingOrder] = useState<Order | null>(null);
+  const [inserted, setInserted] = useState('');
+  useEffect(() => { ++editorRequest.current; setAddressEditorLoading(false); setEditingOrder(null); setInsertingOrder(null); setInserted(''); setMessageTarget(null); return () => { ++editorRequest.current; ++loadRequestId.current; }; }, [rid, planningDate]);
   const [addressEditorLoading, setAddressEditorLoading] = useState(false);
   const [undoAction, setUndoAction] = useState<
     | { kind: 'route'; routeId: number; stopCount: number }
+    | { kind: 'departure'; routeId: number; stopCount: number; startedAt: DeliveryRoute['started_at']; reports: RouteStop[] }
     | { kind: 'stop'; routeId: number; stopId: number; customerName: string }
     | null
   >(null);
   const [error, setError] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
-  const routes = useMemo(() => dayRoutes.filter((route) => view === 'open'
-    ? isOpenDeliveryRoute(route)
-    : route.status === 'completed' || (route.stops.length > 0 && !isOpenDeliveryRoute(route))), [dayRoutes, view]);
+  const routes = useMemo(() => view === 'open' ? dayRoutes.filter(isOpenDeliveryRoute)
+    : archive.detail ? [archive.detail] : [], [dayRoutes, view, archive.detail]);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
@@ -408,7 +401,7 @@ export default function DispatcherView({ rid }: { rid: number }) {
     setLoading(true);
     try {
       setError(null);
-      const [routeRows, openRouteRows, candidateRows, courierRows] = await Promise.all([
+      const [dayResult, openResult, candidateResult, courierResult] = await Promise.allSettled([
         listDeliveryRoutes(rid, departure.slice(0, 10)),
         listOpenDeliveryRoutes(rid),
         // Acceptance is the manager's operational gate: once a delivery has
@@ -419,42 +412,33 @@ export default function DispatcherView({ rid }: { rid: number }) {
       ]);
       if (requestId !== loadRequestId.current) return;
 
+      const sections = ['mapsRoute', 'deliveryPlanRoutes', 'orders', 'deliveryPlanCouriers'];
+      const failures = [dayResult, openResult, candidateResult, courierResult].flatMap((result, i) => result.status === 'rejected' ? [sections[i]] : []);
+      setLoadFailures(failures);
+      const routeRows = dayResult.status === 'fulfilled' ? dayResult.value : [];
+      const openRouteRows = openResult.status === 'fulfilled' ? openResult.value : [];
+      const candidateRows = candidateResult.status === 'fulfilled' && dayResult.status === 'fulfilled' && openResult.status === 'fulfilled' ? candidateResult.value : { orders: [] };
+      const courierRows = courierResult.status === 'fulfilled' ? courierResult.value : [];
       // Empty drafts are courier self-pick placeholders, not dispatcher plans.
       // Keeping them visible can hide a real plan on another date.
       const managerRouteRows = routeRows.filter((route) => route.status !== 'draft' || route.stops.length > 0);
       const managerOpenRouteRows = openRouteRows.filter(isOpenDeliveryRoute);
       const routedOrderIds = new Set([
-        ...managerRouteRows.flatMap((route) => route.stops.map((stop) => stop.order_id)),
-        ...managerOpenRouteRows.flatMap((route) => route.stops.map((stop) => stop.order_id)),
+        ...managerRouteRows.flatMap((route) => route.stops.filter((stop) => !stop.issue_reason).map((stop) => stop.order_id)),
+        ...managerOpenRouteRows.flatMap((route) => route.stops.filter((stop) => !stop.issue_reason).map((stop) => stop.order_id)),
       ]);
       const available = candidateRows.orders.filter((order) => !routedOrderIds.has(order.id));
-      let visibleRoutes = managerRouteRows;
-
-      if (!initialPlanResolved.current) {
-        initialPlanResolved.current = true;
-        const candidateOrderIds = new Set(candidateRows.orders.map((order) => order.id));
-        const relatedOpenRoute = managerOpenRouteRows.find((route) =>
-          route.stops.some((stop) => candidateOrderIds.has(stop.order_id)),
-        );
-        if (!managerRouteRows.some(isOpenDeliveryRoute) && relatedOpenRoute) {
-          const recoveredDate = routePlanningDate(relatedOpenRoute);
-          if (recoveredDate !== departure.slice(0, 10)) {
-            setDeparture(departureValueForRoute(relatedOpenRoute, departure));
-            visibleRoutes = managerOpenRouteRows.filter((route) => routePlanningDate(route) === recoveredDate);
-          }
-        }
-      }
-
+      const visibleRoutes = managerRouteRows;
       setRoutes(visibleRoutes);
       setOpenRoutes(managerOpenRouteRows);
       setReady(candidateRows.orders);
       setCouriers(courierRows);
       const visibleDate = visibleRoutes[0]?.date ?? departure.slice(0, 10);
-      setPicked((current) => {
-        const availableIds = new Set(available.filter(order => deliveryMatchesRouteDate(order, visibleDate)).map((order) => order.id));
-        const retained = new Set(Array.from(current).filter((id) => availableIds.has(id)));
-        return current.size === 0 ? availableIds : retained;
-      });
+      const scope = [rid, visibleDate.slice(0, 10)].join(':');
+      const firstLoadForDay = pickedScope.current !== scope;
+      if (dayResult.status === 'fulfilled' && openResult.status === 'fulfilled' && candidateResult.status === 'fulfilled') pickedScope.current = scope;
+      const availableIds = new Set(available.filter(order => deliveryMatchesRouteDate(order, visibleDate)).map(order => order.id));
+      setPicked(current => firstLoadForDay ? availableIds : new Set(Array.from(current).filter(id => availableIds.has(id))));
       setPlannerCouriers((current) => {
         const activeCourierIds = new Set(
           visibleRoutes.filter((route) => route.status === 'active').map((route) => route.courier_id),
@@ -464,16 +448,19 @@ export default function DispatcherView({ rid }: { rid: number }) {
         if (valid.size > 0) return valid;
         return new Set(selectableCouriers.slice(0, Math.min(2, selectableCouriers.length)).map((courier) => courier.id));
       });
-      const seed = new Map<number, { lat: number; lng: number; updatedAt: number }>();
+      const seed = new Map<number, CourierLocationDTO>();
       visibleRoutes.forEach((route) => {
         if (!route.last_location) return;
-        seed.set(route.courier_id, {
-          lat: route.last_location.lat,
-          lng: route.last_location.lng,
-          updatedAt: Date.parse(route.last_location.updated_at),
-        });
+        seed.set(route.courier_id, route.last_location);
       });
-      setLivePositions(seed);
+      setLivePositions(current => {
+        for (const route of visibleRoutes) {
+          const latest = current.get(route.courier_id);
+          const saved = seed.get(route.courier_id);
+          if (latest && latest.route_id === route.id && (!saved || Date.parse(latest.updated_at) > Date.parse(saved.updated_at))) seed.set(route.courier_id, latest);
+        }
+        return seed;
+      });
     } catch (cause) {
       if (requestId !== loadRequestId.current) return;
       setError((cause as Error)?.message || t('couldNotLoad'));
@@ -482,26 +469,35 @@ export default function DispatcherView({ rid }: { rid: number }) {
     }
   }, [departure, rid, t]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (view === 'open') {
+      void load();
+      return;
+    }
+    // Older profiles can predate the restaurant-local staff directory.
+    let current = true;
+    void listCouriers(rid).then(staff => { if (current) setCouriers(staff); }).catch(() => {
+      // Archive entries still carry their restaurant-local name and courier ID.
+    });
+    return () => { current = false; };
+  }, [load, rid, view]);
 
   useEffect(() => {
-    if (!lastEvent || lastEvent === prevEvent.current) return;
+    if (view !== 'open' || !lastEvent || lastEvent === prevEvent.current) return;
     prevEvent.current = lastEvent;
     if (lastEvent.type === 'courier.location') {
-      const position = lastEvent.payload as unknown as { courier_id: number; lat: number; lng: number; updated_at: string };
+      const position = lastEvent.payload as unknown as CourierLocationDTO;
       setLivePositions((current) => {
         const next = new Map(current);
-        next.set(position.courier_id, {
-          lat: position.lat,
-          lng: position.lng,
-          updatedAt: Date.parse(position.updated_at),
-        });
+        const previous = current.get(position.courier_id);
+        if (previous && Date.parse(previous.updated_at) > Date.parse(position.updated_at)) return current;
+        next.set(position.courier_id, position);
         return next;
       });
       return;
     }
     if (lastEvent.type === 'route.updated' || lastEvent.type.startsWith('order.')) void load();
-  }, [lastEvent, load]);
+  }, [lastEvent, load, view]);
 
   const courierById = useMemo(() => {
     const map = new Map<number, StaffMember>();
@@ -511,7 +507,10 @@ export default function DispatcherView({ rid }: { rid: number }) {
 
   const routeColorMap = useMemo(() => {
     const colors = new Map<number, string>();
-    routes.forEach(route => colors.set(route.id, `hsl(${(route.id * 137.508) % 360} 64% 36%)`));
+    routes.forEach((route, index) => {
+      const color = COURIER_COLORS[index] ?? `hsl(${(route.id * 137.508) % 360} 64% 36%)`;
+      colors.set(route.id, color);
+    });
     return colors;
   }, [routes]);
 
@@ -523,28 +522,24 @@ export default function DispatcherView({ rid }: { rid: number }) {
       routingProvider: route.routing_provider,
       courierId: route.courier_id,
       color: routeColorMap.get(route.id) ?? colorFor(0),
-      stops: view === 'history' ? route.stops : route.stops.filter(isPendingDeliveryStop),
-      start: route.start_lat != null && route.start_lng != null
-        ? { lat: route.start_lat, lng: route.start_lng }
-        : undefined,
-      end: route.end_lat != null && route.end_lng != null
-        ? { lat: route.end_lat, lng: route.end_lng }
-        : undefined,
+      stops: route.stops,
+      start: routeEndpoint(route.start_lat, route.start_lng),
+      end: routeEndpoint(route.end_lat, route.end_lng),
     })),
-    [routes, routeColorMap, view, courierById, t],
+    [routes, routeColorMap, courierById, t],
   );
 
   const courierMarkers = useMemo<CourierMarker[]>(() => {
     const markers: CourierMarker[] = [];
     routes.forEach((route) => {
       const position = livePositions.get(route.courier_id);
-      if (!position) return;
+      if (route.status !== 'active' || !position || (position.route_id != null && position.route_id !== route.id)) return;
       markers.push({
         courierId: route.courier_id,
         color: routeColorMap.get(route.id) ?? colorFor(0),
         lat: position.lat,
         lng: position.lng,
-        stale: nowTick - position.updatedAt > 60_000,
+        stale: nowTick - Date.parse(position.updated_at) > 60_000,
       });
     });
     return markers;
@@ -555,7 +550,7 @@ export default function DispatcherView({ rid }: { rid: number }) {
   const openRouteByOrderId = useMemo(() => {
     const map = new Map<number, DeliveryRoute>();
     openRoutes.forEach((route) => {
-      route.stops.forEach((stop) => map.set(stop.order_id, route));
+      route.stops.filter(isPendingDeliveryStop).forEach((stop) => map.set(stop.order_id, route));
     });
     return map;
   }, [openRoutes]);
@@ -578,14 +573,23 @@ export default function DispatcherView({ rid }: { rid: number }) {
     [unplannedOrders, picked],
   );
   const selectedZones = useMemo(
-    () => Array.from(new Set(selectedOrders.map((order) => deliveryZone(order, t('deliveryPlanUnknownZone'))))),
+    () => {
+      const zones = new Map<string, { key: string; label: string; count: number }>();
+      for (const order of selectedOrders) {
+        const key = deliveryCityKey(order.delivery_city ?? '');
+        const zone = zones.get(key);
+        if (zone) zone.count++;
+        else zones.set(key, { key, label: deliveryZone(order, t('deliveryPlanUnknownZone')), count: 1 });
+      }
+      return Array.from(zones.values());
+    },
     [selectedOrders, t],
   );
 
   useEffect(() => {
     setZoneCouriers((current) => {
       const next = new Map<string, number>();
-      selectedZones.forEach((zone, index) => {
+      selectedZones.forEach(({ key: zone }, index) => {
         const currentCourier = current.get(zone);
         const fallback = planningCouriers[index % Math.max(planningCouriers.length, 1)]?.id;
         if (currentCourier && planningCouriers.some((courier) => courier.id === currentCourier)) {
@@ -615,21 +619,51 @@ export default function DispatcherView({ rid }: { rid: number }) {
   }, [selectedOrders, planningCouriers]);
 
   const selectedEntry = useMemo(() => {
+    // Undefined opens a useful initial desktop detail. Null records an explicit dismissal.
+    if (selectedStopId === undefined && showMap && view === 'open' && workFilter !== 'queue' && !routeQuery && window.matchMedia('(min-width: 1024px)').matches) {
+      const entries = routes.flatMap(route => route.stops.filter(isPendingDeliveryStop).map(stop => ({ route, stop })));
+      return entries.find(({ route, stop }) => needsAddressReview(route, stop)) ?? (workFilter === 'address' ? null : entries[0] ?? null);
+    }
     for (const route of routes) {
       const stop = route.stops.find((candidate) => candidate.id === selectedStopId);
       if (stop) return { route, stop };
     }
     return null;
-  }, [routes, selectedStopId]);
+  }, [routes, selectedStopId, showMap, view, workFilter, routeQuery]);
 
-  const allPicked = unplannedOrders.length > 0 && picked.size === unplannedOrders.length;
+  const sendCourierReminder = async (routeId: number) => {
+    if (remindersInFlight.current.has(routeId)) return;
+    remindersInFlight.current.add(routeId);
+    setReminders((current) => ({ ...current, [routeId]: { state: 'sending' } }));
+    try {
+      const { accepted } = await remindRouteCourier(rid, routeId);
+      setReminders((current) => ({ ...current, [routeId]: { state: accepted > 0 ? 'sent' : 'none' } }));
+    } catch {
+      setReminders((current) => ({ ...current, [routeId]: { state: 'error' } }));
+    } finally {
+      remindersInFlight.current.delete(routeId);
+    }
+  };
+
+  const reportedIssues = dayRoutes.flatMap((route) =>
+    route.stops.flatMap((stop) => stop.issue_reason ? [{ route, stop, reason: stop.issue_reason }] : []),
+  );
+  const visibleOrders = unplannedOrders.filter(order => matchesDeliverySearch(queueQuery, order.id, order.customer_name, order.delivery_address, order.delivery_city));
+  const allPicked = visibleOrders.length > 0 && visibleOrders.every(order => picked.has(order.id));
   const toggleOrder = (id: number) => setPicked((current) => {
     if (openRouteByOrderId.has(id)) return current;
     const next = new Set(current);
     next.has(id) ? next.delete(id) : next.add(id);
     return next;
   });
-  const toggleAll = () => setPicked(allPicked ? new Set() : new Set(unplannedOrders.map((order) => order.id)));
+  const toggleAll = () => setPicked(current => {
+    const next = new Set(current);
+    for (const order of visibleOrders) {
+      if (allPicked) next.delete(order.id);
+      else next.add(order.id);
+    }
+    return next;
+  });
   const toggleCourier = (id: number) => setPlannerCouriers((current) => {
     const next = new Set(current);
     next.has(id) ? next.delete(id) : next.add(id);
@@ -637,7 +671,7 @@ export default function DispatcherView({ rid }: { rid: number }) {
   });
 
   const createPlan = async () => {
-    if (picked.size === 0 || !departure || !validStopServiceMinutes(serviceMinutes)) return;
+    if (resolvingEndpoints.size > 0 || picked.size === 0 || !departure || !validStopServiceMinutes(serviceMinutes) || parseCustomerWindowMinutes(customerWindow) == null) return;
     if (selectedOrders.length !== picked.size) {
       setError(t('deliveryRouteDateMismatch'));
       return;
@@ -646,13 +680,13 @@ export default function DispatcherView({ rid }: { rid: number }) {
     let selectedCourierIds = Array.from(plannerCouriers);
 
     if (distributionMode === 'zone') {
-      if (selectedZones.some((zone) => !zoneCouriers.get(zone))) {
+      if (selectedZones.some(({ key }) => !zoneCouriers.get(key))) {
         setError(t('deliveryPlanMissingAssignments'));
         return;
       }
       const grouped = new Map<number, number[]>();
       selectedOrders.forEach((order) => {
-        const courierId = zoneCouriers.get(deliveryZone(order, t('deliveryPlanUnknownZone')));
+        const courierId = zoneCouriers.get(deliveryCityKey(order.delivery_city ?? ''));
         if (!courierId) return;
         grouped.set(courierId, [...(grouped.get(courierId) ?? []), order.id]);
       });
@@ -679,17 +713,24 @@ export default function DispatcherView({ rid }: { rid: number }) {
       setError(t('deliveryPlanMissingAssignments'));
       return;
     }
+    const plannedInstant = deliveryDepartureInstant(departure, timeZone);
+    if (!plannedInstant) { setError(t('deliveryDepartureTimeInvalid')); return; }
     setPlanning(true);
     try {
       await planDeliveryRoutes(
         rid,
         selectedCourierIds,
         Array.from(picked),
-        new Date(departure).toISOString(),
+        plannedInstant.toISOString(),
         assignments,
         Number(serviceMinutes),
+        parseCustomerWindowMinutes(customerWindow)!,
+        selectedCourierIds.filter(id => courierEndpoints[id]).map(courier_id => ({ courier_id, ...courierEndpoints[courier_id] })),
+        respectOrderWindows,
       );
       setPicked(new Set());
+      setCourierEndpoints({});
+      setRespectOrderWindows(false);
       setPlannerOpen(false);
       await load();
     } catch (cause) {
@@ -741,31 +782,28 @@ export default function DispatcherView({ rid }: { rid: number }) {
     }
   };
 
-  const openAddressEditor = async () => {
-    if (!selectedEntry) return;
+  const openAddressEditor = async (orderId: number, routeId?: number) => {
+    const request = ++editorRequest.current;
     setAddressEditorLoading(true);
     try {
       setError(null);
-      setEditingOrder(await getOrder(rid, selectedEntry.stop.order_id));
+      const order = await getOrder(rid, orderId);
+      if (request === editorRequest.current) setEditingOrder({ order, routeId });
     } catch (cause) {
-      setError((cause as Error)?.message || t('couldNotLoad'));
+      if (request === editorRequest.current) setError((cause as Error)?.message || t('couldNotLoad'));
     } finally {
-      setAddressEditorLoading(false);
+      if (request === editorRequest.current) setAddressEditorLoading(false);
     }
   };
 
-  const saveVerifiedAddress = async (input: OrderCustomerDetailsInput) => {
-    if (!editingOrder || !selectedEntry) return;
-    const result = await geocodeAddress(rid, input.delivery_address ?? '', input.delivery_city);
-    if (!result.found || result.lat == null || result.lng == null) {
-      throw new Error(t('addressVerificationFailed'));
-    }
-    await updateOrderCustomerDetails(rid, editingOrder.id, {
-      ...input,
-      delivery_latitude: result.lat,
-      delivery_longitude: result.lng,
+  const saveAddressCorrection = async (input: OrderCustomerDetailsInput) => {
+    if (!editingOrder) throw new Error(t('couldNotSave'));
+    const { order, routeId } = editingOrder;
+    const stop = routes.find(route => route.id === routeId)?.stops.find(item => item.order_id === order.id);
+    await updateOrderCustomerDetails(rid, order.id, {
+      ...input, expected_updated_at: order.updated_at,
+      ...(stop?.needs_geocode ? { retry_delivery_position: true } : {}),
     });
-    await optimizeRoute(rid, selectedEntry.route.id);
     await load();
   };
 
@@ -776,6 +814,11 @@ export default function DispatcherView({ rid }: { rid: number }) {
     try {
       if (undoAction.kind === 'route') {
         await cancelDeliveryRoute(rid, routeId);
+      } else if (undoAction.kind === 'departure') {
+        await resetRouteDeparture(rid, routeId, undoAction.startedAt, undoAction.reports);
+        if (view === 'history' && archive.detail) changeDay(archive.detail.date);
+        setView('open');
+        setInserted(t('deliveryDepartureRestored'));
       } else {
         await unassignRouteStop(rid, routeId, undoAction.stopId);
       }
@@ -787,13 +830,13 @@ export default function DispatcherView({ rid }: { rid: number }) {
     } catch (cause) {
       setUndoAction(null);
       await load();
-      setError(t('deliveryPlanUndoFailed'));
+      setError(t(undoAction.kind !== 'departure' ? 'deliveryPlanUndoFailed' : undoAction.reports.length ? 'deliveryDepartureReviewedConflict' : 'deliveryPlanResetDepartureFailed'));
     } finally {
       setRouteBusy(null);
     }
   };
 
-  if (error && routes.length === 0 && ready.length === 0 && couriers.length === 0) {
+  if (view === 'open' && error && routes.length === 0 && ready.length === 0 && couriers.length === 0) {
     return (
       <Card>
         <CardBody className="flex flex-col items-center gap-3 py-10 text-center">
@@ -806,7 +849,6 @@ export default function DispatcherView({ rid }: { rid: number }) {
 
   const selectedWindow = selectedEntry && view === 'open' && isPendingDeliveryStop(selectedEntry.stop)
     ? deliveryEtaWindow(selectedEntry.route, selectedEntry.stop, locale) : null;
-  const selectedMessage = selectedEntry ? deliveryMessage(t, selectedEntry.stop, selectedWindow) : '';
   const selectedAddress = selectedEntry ? formatDeliveryAddress({
     address: selectedEntry.stop.address,
     city: selectedEntry.stop.city,
@@ -814,22 +856,126 @@ export default function DispatcherView({ rid }: { rid: number }) {
     apt: selectedEntry.stop.delivery_apt,
     entryCode: selectedEntry.stop.delivery_entry_code,
   }, t) : null;
+  const filter = view === 'history' ? 'route' : workFilter ?? (!routes.length && unplannedOrders.length ? 'queue' : 'route');
+  const dayOpenRoutes = dayRoutes.filter(isOpenDeliveryRoute);
+  const assignedCount = dayOpenRoutes.reduce((count, route) => count + route.stops.filter(isPendingDeliveryStop).length, 0);
+  const addressCount = dayOpenRoutes.reduce((count, route) => count + route.stops.filter(stop => needsAddressReview(route, stop)).length, 0);
+  const selectFilter = (next: typeof workFilter) => {
+    setWorkFilter(next);
+    setTableRoute(null);
+    setSelectedStopId(undefined);
+    setSelectedRoute(null);
+    setSelectedCourier(null);
+    setMoveTarget(null);
+  };
+  const matchingRoutes = routes.flatMap((route, index) => {
+    const number = index + 1;
+    const match = matchesDeliverySearch(routeQuery, courierById.get(route.courier_id)?.full_name, `${t('mapsRoute')} ${number}`);
+    const stops = view === 'history' ? route.stops : route.stops.filter(isPendingDeliveryStop);
+    const shownStops = stops.filter(stop => (filter !== 'address' || needsAddressReview(route, stop)) &&
+      (match || matchesDeliverySearch(routeQuery, stop.order_id, stop.customer_name, stop.address, stop.city)))
+      .sort((a, b) => a.sequence - b.sequence);
+    return shownStops.length ? [{ route, layer: layers[index], number, shownStops, filtered: shownStops.length !== stops.length }] : [];
+  });
+  const focusedId = routes.some(route => route.id === tableRoute) ? tableRoute : null;
+  const visibleRoutes = focusedId === null ? matchingRoutes : matchingRoutes.filter(item => item.route.id === focusedId);
+  const chooseRoute = (id: number | null) => {
+    setTableRoute(id);
+    setSelectedRoute(id);
+    setSelectedCourier(null);
+    setSelectedStopId(null);
+    setMoveTarget(null);
+  };
+  const openArchive = (id: number | null) => {
+    chooseRoute(null);
+    setRouteQuery('');
+    archive.open(id);
+  };
+  const mapLayers = filter === 'queue' ? [] : matchingRoutes.map(({ layer, shownStops, filtered }) => ({
+    ...layer, stops: shownStops, ...(filtered ? { pinsOnly: true, geometry: undefined, start: undefined, end: undefined } : {}),
+  }));
+  const changeDay = (day: string) => {
+    if (!day || day === planningDate) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('date', day);
+    url.searchParams.delete('series_key');
+    window.history.replaceState(null, '', url);
+    ++loadRequestId.current;
+    ++editorRequest.current;
+    setEditingOrder(null);
+    setLoadFailures([]);
+    setLoading(true);
+    setRoutes([]);
+    setReady([]);
+    setPlannerOpen(false);
+    setUndoAction(null);
+    setPicked(new Set());
+    setSelectedStopId(undefined);
+    setSelectedCourier(null);
+    setSelectedRoute(null);
+    setQueueQuery('');
+    setTableRoute(null);
+    setWorkFilter(null);
+    setRouteQuery('');
+    setDeparture(`${day}T${(departure || defaultDepartureValue(timeZone)).slice(11)}`);
+  };
+  const today = deliveryWallTime(new Date(nowTick), timeZone).slice(0, 10);
+  const nextPlannedDay = openRoutes.map(routePlanningDate).filter(day => day > today).sort()[0];
+  const stepDay = (offset: number) => {
+    const date = new Date((planningDate || defaultDepartureValue(timeZone).slice(0, 10)) + 'T12:00:00Z');
+    date.setUTCDate(date.getUTCDate() + offset);
+    changeDay(date.toISOString().slice(0, 10));
+  };
+  const insertRoutes = routes.flatMap((route, index) => route.status === 'draft' && routePlanningDate(route) === planningDate
+    ? [{ route, number: index + 1 }] : []);
   const movableRoutes = selectedEntry
     ? routes.filter((route) => route.id !== selectedEntry.route.id && route.status === 'draft' && route.date.slice(0, 10) === selectedEntry.route.date.slice(0, 10))
     : [];
-  const canCreatePlan = picked.size > 0 && Boolean(departure) && validStopServiceMinutes(serviceMinutes) && (
+  const endpointCouriers = planningCouriers.filter(courier => distributionMode === 'smart' ? plannerCouriers.has(courier.id) : distributionMode === 'zone' ? selectedZones.some(({ key }) => zoneCouriers.get(key) === courier.id) : selectedOrders.some(order => manualCouriers.get(order.id) === courier.id));
+  const savedCourierEndpoints = (id: number) => {
+    const existing = dayRoutes.find(route => route.courier_id === id && route.status === 'draft' && route.date.slice(0, 10) === departure.slice(0, 10));
+    const courier = couriers.find(member => member.id === id);
+    return { start_address: existing?.start_address ?? '', end_address: existing ? existing.end_address ?? '' : courier?.courier_default_end_address ?? (courier?.courier_final_same_as_address ? courier.address : courier?.courier_final_address) ?? '' };
+  };
+  const setEndpoint = (id: number, field: 'start_address' | 'end_address', value: string) => setCourierEndpoints(current => ({ ...current, [id]: { ...(current[id] ?? savedCourierEndpoints(id)), [field]: value } }));
+
+  const setEndpointResolving = (key: string, resolving: boolean) => setResolvingEndpoints(current => {
+    if (current.has(key) === resolving) return current;
+    const next = new Set(current);
+    if (resolving) next.add(key); else next.delete(key);
+    return next;
+  });
+
+  const canCreatePlan = resolvingEndpoints.size === 0 && picked.size > 0 && Boolean(departure) && validStopServiceMinutes(serviceMinutes) && parseCustomerWindowMinutes(customerWindow) != null && (
     distributionMode === 'smart'
       ? plannerCouriers.size > 0
       : distributionMode === 'zone'
-        ? selectedZones.length > 0 && selectedZones.every((zone) => Boolean(zoneCouriers.get(zone)))
+        ? selectedZones.length > 0 && selectedZones.every(({ key }) => Boolean(zoneCouriers.get(key)))
         : selectedOrders.length > 0 && selectedOrders.every((order) => Boolean(manualCouriers.get(order.id)))
   );
-  const routeCountLabel = t(routes.length === 1 ? 'deliveryPlanRouteCountOne' : 'deliveryPlanRouteCountMany')
-    .replace('{count}', String(routes.length));
+  const addDelivery = () => {
+    setWorkFilter('queue');
+    setSelectedStopId(null);
+    setQueueQuery('');
+    if (unplannedOrders.length === 1 && insertRoutes.length) setInsertingOrder(unplannedOrders[0]);
+  };
+  const queueMap = visibleOrders.flatMap(order => typeof order.delivery_latitude === 'number' && typeof order.delivery_longitude === 'number'
+    ? [{ id: order.id, lat: order.delivery_latitude, lng: order.delivery_longitude }] : []);
+
+  const dayFormatter = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const dayLabel = dayFormatter.format(new Date((planningDate || today) + 'T12:00:00Z'));
+  const zoneLabel = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: 'longGeneric' }).formatToParts(nowTick).find(part => part.type === 'timeZoneName')?.value ?? timeZone;
+  const directoryName = (id: number) => courierById.get(id)?.full_name || `${t('courier')} #${id}`;
+  const courierName = (route: DeliveryRoute) => (view === 'history' && archive.page.couriers?.find(item => item.id === route.courier_id)?.name) || directoryName(route.courier_id);
+  const routeHeading = (route: DeliveryRoute, number: number) => <RouteHeading route={route} number={number} locale={locale} history={view === 'history'} courier={courierName(route)} t={t}
+    onSelect={() => chooseRoute(selectedRoute === route.id ? null : route.id)} />;
+  const displayedCount = filter === 'queue' ? visibleOrders.length : visibleRoutes.reduce((n, item) => n + item.shownStops.length, 0);
+  const mapTitle = filter === 'queue' ? t('dispatchQueue') : visibleRoutes.length === 1 ? t('dispatchMapFor').replace('{courier}', courierName(visibleRoutes[0].route)) : t('mapsAllRoutes');
 
   return (
-    <div className="flex flex-col gap-5" aria-busy={loading}>
-      {error && (
+    <div className={board.content} aria-busy={view === 'open' ? loading : archive.id === null ? archive.listState === 'loading' : archive.detailState === 'loading'}>
+      {view === 'open' && loadFailures.length > 0 && <div role="alert" className="flex items-center justify-between gap-3 p-3"><span>{t('couldNotLoad')} · {loadFailures.map(key => t(key)).join(', ')}</span><Button variant="secondary" onClick={() => void load()}>{t('retry')}</Button></div>}
+      {view === 'open' && error && (
         <div
           role="alert"
           className="flex items-center justify-between gap-3 rounded-r-lg px-4 py-3 text-fs-sm"
@@ -844,61 +990,86 @@ export default function DispatcherView({ rid }: { rid: number }) {
         </div>
       )}
 
-      <PageHead className="mb-0" title={t('deliveries')} desc={t('deliveryPlanWorkspaceIntro')} actions={
-        <>
-          <Button variant="secondary" asChild><Link href={`/${rid}/settings/delivery/maps`}><Settings2Icon aria-hidden />{t('mapsTitle')}</Link></Button>
-          <Button variant="secondary" icon aria-label={t('refresh')} disabled={loading} onClick={() => void load()}><RefreshCwIcon className={loading ? 'animate-spin' : undefined} /></Button>
-          {view === 'open' && unplannedOrders.length > 0 && <Button disabled={picked.size === 0} onClick={() => setPlannerOpen(true)}>{t('deliveryPlanStepTwo')}</Button>}
-        </>
-      } />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--line)] pb-3">
-        <Tabs value={view} onValueChange={(value) => { setView(value as 'open' | 'history'); setSelectedStopId(null); setSelectedCourier(null); }}>
-          <TabsList aria-label={t('deliveries')}>
-            <Tab value="open">{t('deliveryPlanInProgress')} <span className="num">{dayRoutes.filter(isOpenDeliveryRoute).length}</span></Tab>
-            <Tab value="history">{t('deliveryPlanHistory')} <span className="num">{dayRoutes.filter((route) => route.stops.length > 0 && !isOpenDeliveryRoute(route)).length}</span></Tab>
-          </TabsList>
-        </Tabs>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-fs-sm text-[var(--fg-muted)]">
-            {t('deliveryPlanDate')}
-            <Input type="date" className="w-auto min-h-11" value={departure.slice(0, 10)} onChange={(event) => {
-              if (!event.target.value) return;
-              initialPlanResolved.current = true;
-              setSelectedStopId(null);
-              setSelectedCourier(null);
-              setDeparture(`${event.target.value}T${departure.slice(11)}`);
-            }} />
-          </label>
-          {routes.length > 0 && <Button className="xl:hidden" variant="secondary" aria-pressed={showMap} onClick={() => setShowMap((current) => !current)}>
-            {showMap ? <ListIcon /> : <MapIcon />}{t(showMap ? 'deliveryPlanShowList' : 'deliveryPlanShowMap')}
-          </Button>}
+      <div className={board.pageHead}>
+        <div className="min-w-0">
+          {view === 'open' && <div className={board.dayControls}>
+            <label className={board.date}>
+              <span>{dayLabel}</span><CalendarDaysIcon size={15} aria-hidden />
+              <input type="date" aria-label={t('deliveryPlanDate')} value={planningDate} onChange={event => changeDay(event.target.value)} />
+            </label>
+            <button type="button" aria-label={t('previousDay')} onClick={() => stepDay(-1)}><ChevronLeftIcon className="rtl:rotate-180" /></button>
+            <button type="button" aria-label={t('nextDay')} onClick={() => stepDay(1)}><ChevronRightIcon className="rtl:rotate-180" /></button>
+            {planningDate !== today && <button type="button" onClick={() => changeDay(today)}>{t('today')}</button>}
+            {nextPlannedDay && planningDate !== nextPlannedDay && <button type="button" onClick={() => changeDay(nextPlannedDay)}>{t('deliveryNextPlannedDay').replace('{date}', dayFormatter.format(new Date(nextPlannedDay + 'T12:00:00Z')))}</button>}
+            {linkedSeries && linkedDay === planningDate && <Link className="text-sm underline" href={ordersSeriesPath(rid, linkedSeries, planningDate)}>{t('allOrders')}</Link>}
+          </div>}
+          <h1>{t(view === 'open' ? 'dispatchWorkspaceTitle' : 'dispatchArchiveTitle')}</h1>
+        </div>
+        {view === 'open' && <Button className={board.primary} disabled={loading || loadFailures.includes('orders')} onClick={addDelivery}>{t('dispatchAddDelivery')}</Button>}
+      </div>
+      {view === 'open' && reportedIssues.length > 0 && (
+        <section className="rounded-r-lg border border-[var(--line)] bg-[var(--surface)] p-4" aria-label={t('courierReportedIssues')}>
+          <h2 className="mb-2 text-fs-sm font-semibold">{t('courierReportedIssues')}</h2>
+          <ul className="space-y-2">
+            {reportedIssues.map(({ route, stop, reason }) => (
+              <li key={stop.id} className="flex flex-wrap items-center justify-between gap-2 text-fs-sm">
+                <span>
+                  <bdi>#{stop.order_id}</bdi> · {t(deliveryIssueLabels[reason])} · {courierById.get(route.courier_id)?.full_name ?? t('courier')}
+                </span>
+                <Button variant="secondary" size="sm" asChild>
+                  <Link href={orderDetailPath(rid, stop.order_id)}>{t('courierReviewOrder')}</Link>
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {inserted && <p role="status" className="flex items-center gap-2 text-fs-sm"><CheckIcon className="h-4 w-4" />{inserted}</p>}
+      <div className={board.filtersBar}>
+        {view === 'open' && <div role="group" aria-label={t('deliveries')} className={board.filters}>
+          {([['route', 'mapsRoute', assignedCount], ['queue', 'dispatchQueue', unplannedOrders.length], ['address', 'dispatchAddresses', addressCount]] as const)
+            .map(([value, label, count]) => <button key={value} type="button" aria-pressed={filter === value} data-issue={value === 'address' && count > 0} onClick={() => selectFilter(value)}>
+              {value === 'address' && count > 0 && <AlertCircleIcon size={17} aria-hidden/>}
+              {t(label)} <span className="num">{loading || loadFailures.includes('mapsRoute') || (value === 'queue' && (loadFailures.includes('orders') || loadFailures.includes('deliveryPlanRoutes'))) ? '—' : count}</span>
+            </button>)}
+        </div>}
+        <div className={board.utilities}>
+          <Tabs value={view} onValueChange={value => { setView(value as 'open' | 'history'); selectFilter(null); setRouteQuery(''); archive.open(null); }}>
+            <TabsList aria-label={t('deliveries')}><Tab value="open">{t('deliveryPlanInProgress')}</Tab><Tab value="history">{t('deliveryPlanHistory')}</Tab></TabsList>
+          </Tabs>
+          {view === 'open' && dayOpenRoutes.length > 0 && <Button variant="ghost" icon aria-label={t('deliveryWhatsAppTitle')} title={t('deliveryWhatsAppTitle')} disabled={loading} onClick={() => setMessageTarget({})}><MessageCircleIcon /></Button>}
+          <Button variant="ghost" icon aria-label={t('refresh')} title={t('refresh')} disabled={view === 'open' ? loading : archive.listState === 'loading'} onClick={() => view === 'open' ? void load() : archive.refresh()}><RefreshCwIcon className={(view === 'open' ? loading : archive.listState === 'loading') ? 'animate-spin' : undefined} /></Button>
         </div>
       </div>
-
-      <div
-        className={`grid min-h-0 grid-cols-1 gap-4 xl:min-h-[480px] ${routes.length > 0 ? 'xl:h-[calc(100dvh-300px)]' : ''} ${
-          view === 'open' && unplannedOrders.length > 0
-            ? routes.length > 0 ? 'xl:grid-cols-[minmax(230px,0.65fr)_minmax(340px,1fr)_minmax(0,1.25fr)]' : 'lg:grid-cols-[minmax(280px,0.7fr)_minmax(0,1.3fr)]'
-            : routes.length > 0 ? 'xl:grid-cols-[minmax(360px,0.9fr)_minmax(0,1.5fr)]' : ''
-        }`}
-      >
-        {view === 'open' && unplannedOrders.length > 0 && (
-          <section className={`${showMap && routes.length > 0 ? 'hidden xl:flex' : 'flex'} min-h-0 flex-col overflow-hidden rounded-r-lg border border-[var(--line)] bg-[var(--surface)]`}>
-            <div className="flex items-start gap-3 border-b border-[var(--line)] px-3 py-3">
-              <Checkbox checked={allPicked} onCheckedChange={toggleAll} aria-label={t('selectAll')} className="mt-0.5" />
-              <div className="min-w-0 flex-1">
-                <h2 className="text-fs-md font-semibold text-[var(--fg)]">{t('deliveryPlanUnplanned').replace('{count}', String(unplannedOrders.length))}</h2>
-                <p className="mt-0.5 text-fs-xs text-[var(--fg-subtle)]">
-                  {t('deliveryPlanAvailableCount')
-                    .replace('{selected}', String(picked.size))
-                    .replace('{available}', String(unplannedOrders.length))}
-                </p>
-              </div>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              {unplannedOrders.map((order) => {
+      {view === 'history' && <DeliveryHistory archive={archive} courierName={directoryName} onOpen={openArchive}/>}
+      {(view === 'open' || archive.detail) && <>
+      {view === 'open' && filter !== 'queue' && routes.length > 1 && <nav className={board.switcher} aria-label={t('dispatchChooseRoute')}>
+        {routes.length <= 4 ? <>
+          <button type="button" aria-pressed={focusedId === null} onClick={() => chooseRoute(null)}>{t('mapsAllRoutes')}</button>
+          {routes.map((route, index) => <button key={route.id} type="button" aria-pressed={focusedId === route.id}
+            onClick={() => chooseRoute(route.id)}><bdi>{courierName(route)}</bdi> · {t('mapsRoute')} {index + 1}</button>)}
+        </> : <label>{t('dispatchChooseRoute')}<Select value={focusedId ?? ''} onChange={event => chooseRoute(Number(event.target.value) || null)}>
+          <option value="">{t('mapsAllRoutes')}</option>
+          {routes.map((route, index) => <option key={route.id} value={route.id}>{courierName(route)} · {t('mapsRoute')} {index + 1}</option>)}
+        </Select></label>}
+      </nav>}
+      <div className={board.grid} data-map={showMap}>
+        <section className={board.panel} aria-label={t(filter === 'queue' ? 'dispatchQueue' : view === 'history' ? 'deliveryPlanHistory' : 'deliveryPlanRoutes')}>
+          {filter === 'queue' ? <div className={board.queueHead}>
+            <Checkbox checked={allPicked || (visibleOrders.some(order => picked.has(order.id)) ? 'indeterminate' : false)} disabled={!visibleOrders.length} onCheckedChange={toggleAll} aria-label={t('selectAll')} />
+            <div><h2>{t('deliveryPlanUnplanned').replace('{count}', String(unplannedOrders.length))}</h2>
+              <span className={board.routeSummary}>{t('deliveryPlanAvailableCount').replace('{selected}', String(picked.size)).replace('{available}', String(unplannedOrders.length))}</span></div>
+          </div> : routes.length === 1 ? routeHeading(routes[0], 1) : <h2 className={board.groupHeading}>{t(view === 'history' ? 'deliveryPlanHistory' : 'deliveryPlanRoutes')}</h2>}
+          <div className={board.toolbar}>
+            <input type="search" aria-label={t(filter === 'queue' ? 'deliveryQueueSearch' : 'deliveryRouteSearch')} placeholder={t('dispatchSearch')}
+              value={filter === 'queue' ? queueQuery : routeQuery}
+              onChange={event => { (filter === 'queue' ? setQueueQuery : setRouteQuery)(event.target.value); setSelectedStopId(null); setSelectedRoute(null); setSelectedCourier(null); }} />
+            <button type="button" aria-pressed={showMap} onClick={() => setShowMap(current => !current)}>{t(showMap ? 'dispatchHideMap' : 'deliveryPlanShowMap')}</button>
+          </div>
+          {filter === 'queue' && <>
+            <div className={board.scroller}>
+              {!visibleOrders.length && <EmptyState icon={<ListPlusIcon />} title={t(loadFailures.length ? 'couldNotLoad' : queueQuery ? 'noResults' : 'dispatchQueueEmpty')} action={queueQuery ? <Button variant="ghost" onClick={() => setQueueQuery('')}>{t('deliveryFiltersClear')}</Button> : undefined} />}
+              {visibleOrders.map((order) => {
                 const address = formatDeliveryAddress({
                   address: order.delivery_address,
                   city: order.delivery_city,
@@ -933,6 +1104,16 @@ export default function DispatcherView({ rid }: { rid: number }) {
                       <Badge className="mt-2" tone={order.status === 'ready_for_delivery' ? 'success' : 'warning'}>
                         {localizeStatus(order.status, t)}
                       </Badge>
+                      <span className="mt-2 flex flex-wrap items-center gap-1" onClick={event => event.stopPropagation()}>
+                        {insertRoutes.length > 0 && <Button size="sm" variant="secondary" disabled={loading}
+                          onClick={() => { setInserted(''); setInsertingOrder(order); }}>
+                          <ListPlusIcon />{t('deliveryInsertTitle')}
+                        </Button>}
+                        <Button size="sm" variant="ghost" disabled={addressEditorLoading} onClick={() => void openAddressEditor(order.id)}
+                          aria-label={`${t('correctAddress')} #${order.id}`} title={t('correctAddress')}>
+                          <PencilIcon /><span>{t('correctAddress')}</span>
+                        </Button>
+                      </span>
                     </span>
                   </div>
                 );
@@ -945,104 +1126,68 @@ export default function DispatcherView({ rid }: { rid: number }) {
                 {t('deliveryPlanStepTwo')}
               </Button>
             </div>
-          </section>
-        )}
-
-        <section className={`${showMap && routes.length > 0 ? 'hidden xl:flex' : 'flex'} min-h-0 flex-col overflow-hidden rounded-r-lg border border-[var(--line)] bg-[var(--surface)]`}>
-          <div className="flex items-center justify-between border-b border-[var(--line)] px-4 py-3">
-            <div>
-              <h2 className="text-fs-md font-semibold text-[var(--fg)]">{t(view === 'history' ? 'deliveryPlanHistory' : 'deliveryPlanRoutes')}</h2>
-              <p className="text-fs-xs text-[var(--fg-subtle)]">
-                {routeCountLabel}
-              </p>
-            </div>
-            {routes.length > 0 && <Badge tone="neutral">{routes.length}</Badge>}
-          </div>
-
-          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
-            {routes.length === 0 ? (
+          </>}
+          {filter !== 'queue' && <div key={focusedId ?? archive.id ?? 'all'} className={board.scroller}>
+            {view === 'open' && loadFailures.includes('mapsRoute') ? <p role="status" className="p-4">{t('couldNotLoad')}</p> : routes.length === 0 ? (
               <EmptyState icon={view === 'history' ? <CheckIcon /> : <RouteIcon />} title={t(loading ? 'loading' : view === 'history' ? 'deliveryPlanNoHistory' : 'deliveryPlanNoActiveRoutes')} desc={loading ? undefined : t(view === 'history' ? 'deliveryPlanHistoryHint' : 'deliveryPlanActiveHint')} />
-            ) : routes.map((route, index) => (
-              <RouteRibbon
-                key={route.id}
-                route={route}
-                routeNumber={index + 1}
-                courier={courierById.get(route.courier_id)}
-                color={routeColorMap.get(route.id) ?? colorFor(0)}
-                locale={locale}
-                selectedStopId={selectedStopId}
-                busy={loading || routeBusy === route.id}
-                history={view === 'history'}
-                onSelectCourier={() => { setSelectedRoute(current => current === route.id ? null : route.id); setSelectedCourier(null); }}
-                onSelectStop={(stopId) => {
-                  setSelectedStopId(stopId);
-                  setSelectedRoute(route.id);
-                  setSelectedCourier(route.courier_id);
-                  setMoveTarget(null);
-                }}
-                onOptimize={() => void recalculateRoute(route.id)}
-                onSaveSettings={(input) => saveRouteSettings(route.id, input)}
-                onCancel={() => setUndoAction({ kind: 'route', routeId: route.id, stopCount: route.stops.filter(isPendingDeliveryStop).length })}
-                t={t}
-              />
-            ))}
-          </div>
+            ) : !visibleRoutes.length ? (
+              <EmptyState icon={<SearchIcon />} title={t(!routeQuery && filter === 'address' ? 'dispatchAddressesClear' : 'noResults')} action={routeQuery ? <Button variant="ghost" onClick={() => setRouteQuery('')}>{t('deliveryFiltersClear')}</Button> : undefined} />
+            ) : visibleRoutes.map(({ route, number, shownStops }) => <div key={route.id}>
+              {routes.length > 1 && routeHeading(route, number)}
+              <RouteTable route={route} number={number} shownStops={shownStops} courier={courierName(route)} locale={locale} selectedStopId={selectedEntry?.stop.id ?? null} t={t}
+                onSelectStop={id => { setSelectedStopId(id); setSelectedRoute(route.id); setSelectedCourier(route.courier_id); setMoveTarget(null); }} />
+            </div>)}
+          </div>}
+          <footer className={board.footer}><span>{t('dispatchDisplayedCount').replace('{count}', String(displayedCount))}</span><span>{zoneLabel}</span></footer>
         </section>
-
-        {routes.length > 0 && <div className="relative min-h-0">
-          <div className={`${showMap ? 'block' : 'hidden'} xl:block h-[420px] xl:h-full`}>
-          <DeliveryMap
-            restaurantId={rid}
-            routes={layers}
-            couriers={courierMarkers}
-            highlightCourierId={selectedCourier}
-            highlightRouteId={selectedRoute}
-            onRouteSelect={id => { setSelectedRoute(id); setSelectedCourier(null); setSelectedStopId(null); }}
-            onStopClick={(stop) => {
-              setSelectedStopId(stop.id);
-              const route = routes.find((candidate) => candidate.stops.some((candidateStop) => candidateStop.id === stop.id));
-              setSelectedRoute(route?.id ?? null);
-              setSelectedCourier(route?.courier_id ?? null);
-              setMoveTarget(null);
-            }}
-            className="h-full overflow-hidden rounded-r-lg border border-[var(--line)]"
-          />
-          </div>
+        {(showMap || selectedEntry) && <aside aria-label={t('dispatchMapDetail')} className={showMap ? board.mapPanel : board.floatingPanel}>
+          {showMap && <DispatchRouteMap title={mapTitle} initialRouteId={focusedId ?? selectedEntry?.route.id ?? selectedRoute}
+            initialStopId={selectedStopId} tours={filter === 'queue' ? [] : matchingRoutes.map(item => ({ ...item, courier: courierName(item.route) }))}
+            overview={{
+              restaurantId: rid, routes: mapLayers, queueOrders: filter === 'queue' ? queueMap : undefined,
+              onQueueClick: orderId => {
+                const order = visibleOrders.find(item => item.id === orderId);
+                if (!order) return;
+                if (insertRoutes.length) setInsertingOrder(order);
+                else {
+                  setQueueQuery(String(order.id));
+                  setPicked(new Set([order.id]));
+                }
+              },
+              selectedStopId: selectedEntry?.stop.id ?? null,
+              couriers: view === 'history' || filter === 'queue' || filter === 'address' ? [] : courierMarkers.filter(marker => visibleRoutes.some(({ route }) => route.courier_id === marker.courierId)),
+              highlightCourierId: selectedCourier, highlightRouteId: selectedRoute, onRouteSelect: chooseRoute,
+              onStopClick: stop => {
+                setSelectedStopId(stop.id);
+                const row = document.querySelector<HTMLElement>(`[data-stop-id="${stop.id}"]`);
+                if (row && window.matchMedia('(min-width: 1024px)').matches) row.scrollIntoView({ block: 'nearest' });
+                const route = routes.find((candidate) => candidate.stops.some((candidateStop) => candidateStop.id === stop.id));
+                if (tableRoute !== null) setTableRoute(route?.id ?? null);
+                setSelectedRoute(route?.id ?? null);
+                setSelectedCourier(route?.courier_id ?? null);
+                setMoveTarget(null);
+              },
+            }} />}
 
           {selectedEntry && editingOrder === null && (
-            <div className="relative mt-3 rounded-r-lg border border-[var(--line)] bg-[var(--surface)] p-4 xl:absolute xl:bottom-4 xl:left-4 xl:right-4 xl:z-[500] xl:mt-0 xl:max-w-md xl:shadow-3">
-              <div className="mb-3 flex items-start gap-3">
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-fs-sm font-bold text-white"
-                  style={{ background: routeColorMap.get(selectedEntry.route.id) ?? colorFor(0) }}
-                >
-                  {selectedEntry.stop.sequence}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-fs-md font-semibold text-[var(--fg)]">{selectedEntry.stop.customer_name}</p>
-                  </div>
-                  {selectedAddress && (
-                    <div className="mt-0.5 text-fs-xs text-[var(--fg-muted)]">
-                      <p>{selectedAddress.line1}</p>
-                      {selectedAddress.line2 && <p className="font-medium">{selectedAddress.line2}</p>}
-                    </div>
-                  )}
+            <div role="region" aria-label={t('dispatchStopDetail')} className={board.detail}>
+              <div className={board.detailHead}>
+                <div className="min-w-0">
+                  <p className={board.context}>{t('dispatchStopOf').replace('{stop}', String(selectedEntry.stop.sequence)).replace('{courier}', courierName(selectedEntry.route))} · <bdi>#{selectedEntry.stop.order_id}</bdi></p>
+                  <h3><bdi>{selectedAddress?.line1 || t('noAddress')}</bdi></h3>
+                  <p className={board.contact}><bdi>{selectedEntry.stop.customer_name}</bdi>{selectedAddress?.line2 && <> · <bdi>{selectedAddress.line2}</bdi></>}</p>
                   {selectedWindow && (
                     <p className="mt-1 text-fs-xs font-medium leading-snug text-[var(--info-500)]">
                       {buildDeliveryEtaLabel(t('deliveryExpectedArrival'), selectedWindow)}
                     </p>
                   )}
+                  {selectedEntry.stop.estimated_position && <p className="mt-1 text-fs-xs">{t('deliveryEstimatedEntrance')}</p>}
                   {!selectedWindow && selectedEntry.stop.needs_geocode && (
-                    <p className="mt-1 flex items-center gap-1 text-fs-xs font-medium leading-snug text-[var(--warning-500)]">
+                    <p className={board.issue}>
                       <AlertCircleIcon className="h-3.5 w-3.5 shrink-0" />
-                      {t('addressNeedsAttention')}
+                      {needsAddressReview(selectedEntry.route, selectedEntry.stop) ? t('dispatchSavedAddress') : deliveryLocationWarning(selectedEntry.route, t)}
                     </p>
                   )}
-                  <p className="mt-1 flex items-center gap-1 text-[11px] text-[var(--fg-subtle)]">
-                    <UserIcon className="h-3 w-3" />
-                    {courierById.get(selectedEntry.route.courier_id)?.full_name ?? `#${selectedEntry.route.courier_id}`}
-                  </p>
                   {selectedEntry.stop.delivery_notes?.trim() && (
                     <div className="mt-2 rounded-r-md border-s-2 border-[var(--brand-300)] bg-[var(--surface-2)] px-2.5 py-2">
                       <p className="text-fs-xs font-semibold text-[var(--fg-subtle)]">{t('deliveryNotes')}</p>
@@ -1053,18 +1198,18 @@ export default function DispatcherView({ rid }: { rid: number }) {
                 <button type="button" onClick={() => setSelectedStopId(null)} className="text-[var(--fg-subtle)] hover:text-[var(--fg)]" aria-label={t('close')}>✕</button>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {view === 'open' && <Button variant="secondary" disabled={addressEditorLoading} onClick={() => void openAddressEditor()}>
+              <div className={board.detailActions}>
+                {selectedEntry.stop.navigation_started_at && isPendingDeliveryStop(selectedEntry.stop) && (
+                  <Button variant="secondary" asChild>
+                    <Link href={orderDetailPath(rid, selectedEntry.stop.order_id)}>{t('courierReviewOrder')}</Link>
+                  </Button>
+                )}
+                {view === 'open' && <Button variant="secondary" disabled={addressEditorLoading} onClick={() => void openAddressEditor(selectedEntry.stop.order_id, selectedEntry.route.id)}>
                   <PencilIcon />
                   {t('correctAddress')}
                 </Button>}
                 {view === 'open' && selectedEntry.stop.customer_phone && (
-                  <Button asChild variant="primary">
-                    <a href={whatsappUrl(selectedEntry.stop.customer_phone, selectedMessage)} target="_blank" rel="noopener noreferrer">
-                      <MessageCircleIcon />
-                      {t('deliveryPlanWhatsApp')}
-                    </a>
-                  </Button>
+                  <Button variant="primary" onClick={() => setMessageTarget({ orderId: selectedEntry.stop.order_id })}><MessageCircleIcon />{t('deliveryPlanWhatsApp')}</Button>
                 )}
                 {view === 'open' && movableRoutes.length > 0 && selectedEntry.route.status === 'draft' && selectedEntry.stop.status === 'pending' && (
                   <>
@@ -1101,9 +1246,18 @@ export default function DispatcherView({ rid }: { rid: number }) {
               </div>
             </div>
           )}
-        </div>}
+        </aside>}
       </div>
 
+      {filter !== 'queue' && visibleRoutes.length > 0 && <div className={board.tools}>
+        {visibleRoutes.map(({ route }) => <RouteTools key={route.id} route={route} title={t('dispatchRouteFor').replace('{courier}', courierName(route))}
+          locale={locale} t={t} location={livePositions.get(route.courier_id)} busy={loading || routeBusy === route.id} history={view === 'history'}
+          onOptimize={() => void recalculateRoute(route.id)} onSaveSettings={input => saveRouteSettings(route.id, input)}
+          onCancel={() => setUndoAction({ kind: 'route', routeId: route.id, stopCount: route.stops.filter(isPendingDeliveryStop).length })}
+          onResetDeparture={() => setUndoAction({ kind: 'departure', routeId: route.id, stopCount: route.stops.length, startedAt: route.started_at, reports: route.stops.filter(stop => stop.issue_reason && stop.issue_review_at) })}
+          onRemind={() => void sendCourierReminder(route.id)} reminder={reminders[route.id]} />)}
+      </div>}
+      </>}
       <Drawer
         open={plannerOpen}
         onOpenChange={setPlannerOpen}
@@ -1118,7 +1272,8 @@ export default function DispatcherView({ rid }: { rid: number }) {
               <span className="mb-2 block text-fs-xs font-semibold text-[var(--fg-muted)]">{t('deliveryPlanDeparture')}</span>
               <Input id="delivery-departure" type="datetime-local" value={departure} onChange={(event) => setDeparture(event.target.value)} />
             </label>
-            <StopServiceField value={serviceMinutes} onChange={setServiceMinutes} disabled={planning} t={t} />
+            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2"><StopServiceField value={serviceMinutes} onChange={setServiceMinutes} disabled={planning} t={t} /><CustomerWindowField value={customerWindow} onChange={setCustomerWindow} disabled={planning} t={t} /></div>
+            <div className="sm:col-span-2"><OrderWindowField checked={respectOrderWindows} onChange={setRespectOrderWindows} disabled={planning} t={t} /></div>
             <Button size="lg" className="w-full sm:col-span-2" disabled={planning || !canCreatePlan} onClick={() => void createPlan()}>
               <RouteIcon />
               {planning ? t('deliveryPlanGenerating') : t('deliveryPlanGenerate').replace('{count}', String(picked.size))}
@@ -1173,14 +1328,23 @@ export default function DispatcherView({ rid }: { rid: number }) {
             </div>
           )}
 
+          {endpointCouriers.map(courier => <fieldset key={courier.id} className="space-y-3 rounded-r-md border border-[var(--line)] p-3">
+            <legend className="px-1 text-fs-sm font-semibold">{courier.full_name}</legend>
+            <p className="text-fs-xs text-[var(--fg-subtle)]">{t('routeSettingsHint')}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <RouteAddressField restaurantId={rid} locale={locale} label={t('routeSettingsStartAddress')} placeholder={t('routeSettingsStartPlaceholder')} value={courierEndpoints[courier.id]?.start_address ?? savedCourierEndpoints(courier.id).start_address} onChange={value => setEndpoint(courier.id, 'start_address', value)} onResolvingChange={resolving => setEndpointResolving(`${courier.id}:start`, resolving)} disabled={planning} t={t} />
+              <RouteAddressField restaurantId={rid} locale={locale} label={t('routeSettingsEndAddress')} placeholder={t('routeSettingsEndPlaceholder')} value={courierEndpoints[courier.id]?.end_address ?? savedCourierEndpoints(courier.id).end_address} onChange={value => setEndpoint(courier.id, 'end_address', value)} onResolvingChange={resolving => setEndpointResolving(`${courier.id}:end`, resolving)} disabled={planning} t={t} />
+            </div>
+          </fieldset>)}
+
           {distributionMode === 'zone' && (
             <div className="space-y-2">
-              {selectedZones.map((zone) => (
+              {selectedZones.map(({ key: zone, label, count }) => (
                 <label key={zone} className="grid grid-cols-1 items-center gap-3 rounded-r-md border border-[var(--line)] p-3 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.8fr)]">
                   <span className="min-w-0">
-                    <span className="block truncate text-fs-sm font-medium text-[var(--fg)]">{zone}</span>
+                    <span className="block truncate text-fs-sm font-medium text-[var(--fg)]">{label}</span>
                     <span className="text-fs-xs text-[var(--fg-subtle)]">
-                      {t('deliveryPlanZoneCount').replace('{count}', String(selectedOrders.filter((order) => deliveryZone(order, t('deliveryPlanUnknownZone')) === zone).length))}
+                      {t('deliveryPlanZoneCount').replace('{count}', String(count))}
                     </span>
                   </span>
                   <Select value={zoneCouriers.get(zone) ?? ''} onChange={(event) => setZoneCouriers((current) => new Map(current).set(zone, Number(event.target.value)))}>
@@ -1211,25 +1375,45 @@ export default function DispatcherView({ rid }: { rid: number }) {
         </div>
       </Drawer>
 
+      {insertingOrder && <InsertDeliveryDrawer restaurantId={rid} order={insertingOrder} routes={insertRoutes} initialRouteId={selectedRoute} couriers={courierById}
+        onClose={() => setInsertingOrder(null)} onRefresh={load} onSaved={(route, number) => {
+          setInserted(t('deliveryInsertSaved').replace('{order}', String(insertingOrder.id)).replace('{route}', String(number)));
+          setInsertingOrder(null);
+          setWorkFilter('route');
+          setRouteQuery('');
+          setSelectedStopId(route.stops.find(stop => stop.order_id === insertingOrder.id)?.id ?? null);
+          setSelectedRoute(route.id);
+          void load();
+        }} />}
       <EditCustomerDialog
+        allowMapPin
+        restaurantId={rid}
         open={editingOrder !== null}
         onOpenChange={(open) => { if (!open) setEditingOrder(null); }}
-        order={editingOrder}
-        onConfirm={saveVerifiedAddress}
+        order={editingOrder?.order ?? null}
+        onConfirm={saveAddressCorrection}
       />
 
       <AlertDialog open={undoAction != null} onOpenChange={(open) => { if (!open && routeBusy == null) setUndoAction(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {undoAction?.kind === 'route' ? t('deliveryPlanUnassignConfirmTitle') : t('deliveryPlanReturnConfirmTitle')}
+              {undoAction?.kind === 'departure' ? t('deliveryPlanResetDeparture') : undoAction?.kind === 'route' ? t('deliveryPlanUnassignConfirmTitle') : t('deliveryPlanReturnConfirmTitle')}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {undoAction?.kind === 'route'
+              {undoAction?.kind === 'departure'
+                ? t(undoAction.reports.length ? 'deliveryDepartureReviewedBody' : 'deliveryPlanResetDepartureConfirmBody').replace('{count}', String(undoAction.stopCount))
+                : undoAction?.kind === 'route'
                 ? t('deliveryPlanUnassignConfirmBody').replace('{count}', String(undoAction.stopCount))
                 : t('deliveryPlanReturnConfirmBody').replace('{customer}', undoAction?.customerName ?? '')}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {undoAction?.kind === 'departure' && undoAction.reports.length > 0 && <div>
+            <p className="text-fs-sm font-medium">{t('deliveryDepartureReviewIssues')}</p>
+            <ul className="mt-2 space-y-1 text-fs-sm">{undoAction.reports.map(stop => <li key={stop.id}>
+              <bdi>#{stop.order_id}</bdi> · {t(deliveryIssueLabels[stop.issue_reason!])}
+            </li>)}</ul>
+          </div>}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={routeBusy != null}>{t('cancel')}</AlertDialogCancel>
             <AlertDialogAction
@@ -1237,11 +1421,12 @@ export default function DispatcherView({ rid }: { rid: number }) {
               onClick={(event) => { event.preventDefault(); void confirmUndo(); }}
               className="bg-[var(--danger-500)] text-white hover:brightness-95"
             >
-              {t('confirm')}
+              {t(undoAction?.kind === 'departure' && undoAction.reports.length ? 'deliveryDepartureCorrectAndReset' : 'confirm')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {messageTarget && <DeliveryWhatsAppDrawer key={`${rid}:${departure.slice(0, 10)}:${messageTarget.orderId ?? 'all'}`} open onOpenChange={open => { if (!open) setMessageTarget(null); }} restaurantId={rid} date={departure.slice(0, 10)} routes={dayRoutes} couriers={courierById} orderId={messageTarget.orderId} />}
     </div>
   );
 }

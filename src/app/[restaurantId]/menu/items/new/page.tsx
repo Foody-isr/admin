@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
   getAllCategories, createMenuItem, uploadMenuItemImage, updateMenuItem,
-  listMenus, addItemsToGroup,
+  listMenus,
   listModifierSets, attachModifierSetToItems,
   listOptionSets,
   syncItemVariants,
@@ -23,17 +23,18 @@ import {
 } from '@/lib/itemDraft';
 import type { MenuItemSection } from '@/components/menu-item/TabBar';
 import MenuItemDistribution from '@/components/menu-item/MenuItemDistribution';
+import ItemMenuSaveNotice from '@/components/menu-item/ItemMenuSaveNotice';
+import { saveItemMenuAssignments, restoreLegacyItemAssignments, ItemMenuAssignmentError, type ItemMenuAssignment } from '@/lib/item-menu-assignments';
 import MenuItemPhoto from '@/components/menu-item/MenuItemPhoto';
+import { validateItemPhotos } from '@/lib/item-photos';
 import MenuItemEditorForm from '@/components/menu-item/MenuItemEditorForm';
 import MenuItemShell from '@/components/menu-item/MenuItemShell';
 import ItemUnsavedDialog from '@/components/menu-item/ItemUnsavedDialog';
 import { useItemLeaveGuard } from '@/components/menu-item/useItemLeaveGuard';
 import CompositionTab from '@/components/menu-item/combo/CompositionTab';
 import TypeSwitchConfirm, { TypeSwitchLossSummary } from '@/components/menu-item/combo/TypeSwitchConfirm';
-import ComboSavingsBreakdownModal from '@/components/menu-item/combo/ComboSavingsBreakdownModal';
 import type { ComboStepDraft } from '@/components/menu-item/combo/types';
 import { toComboStepInputs } from '@/components/menu-item/combo/serialize';
-import { computeComboSavingsBreakdown } from '@/components/menu-item/combo/pricing';
 import { Button, FullScreenEditor } from '@/components/ds';
 import Modal from '@/components/Modal';
 import { RestaurantRequestGuard } from '@/lib/restaurant-request-state';
@@ -68,7 +69,7 @@ function NewItemEditor() {
   const [draftStorageError, setDraftStorageError] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [createdId, setCreatedId] = useState<number | null>(null);
-  const progress = useRef({ id: 0, imageUrl: '', imageSaved: false, groups: new Set<number>(), modifiers: new Set<number>(), variants: false });
+  const progress = useRef({ id: 0, imageUrls: new Map<File, string>(), imageSaved: false, modifiers: new Set<number>(), variants: false });
   const busy = useRef(false);
   const requestGuard = useRef(new RestaurantRequestGuard());
   requestGuard.current.enterRestaurant(rid);
@@ -89,13 +90,14 @@ function NewItemEditor() {
   const [portion, setPortion] = useState('');
   const [categoryId, setCategoryId] = useState(defaultCatId);
   const [isActive, setIsActive] = useState(true);
-  const [allowNotes, setAllowNotes] = useState(true);
+  const [allowNotes, setAllowNotes] = useState(false);
   const [posAutoSelectFirstVariant, setPosAutoSelectFirstVariant] = useState(true);
   const [posSkipCustomization, setPosSkipCustomization] = useState(false);
   const [comboAllowQuantity, setComboAllowQuantity] = useState(true);
   const [itemType, setItemType] = useState<ItemType>('food_and_beverage');
-  const [pendingImage, setPendingImage] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState('');
+  const [pendingImages, setPendingImages] = useState<{ file: File; url: string }[]>([]);
+  const pendingImagesRef = useRef(pendingImages);
+  pendingImagesRef.current = pendingImages;
   const [saving, setSaving] = useState(false);
   const [vatRate, setVatRate] = useState(18);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -103,9 +105,10 @@ function NewItemEditor() {
   const [comboSteps, setComboSteps] = useState<ComboStepDraft[]>([]);
 
   const [menus, setMenus] = useState<Menu[]>([]);
-  // Selected menu_group IDs the new item should be added to. (Previously the
-  // picker only tracked menu IDs and silently used groups[0] on save.)
-  const [selectedGroupIds, setSelectedGroupIds] = useState<Set<number>>(new Set());
+  const [menuAssignments, setMenuAssignments] = useState<ItemMenuAssignment[]>([]);
+  const [assignmentSaveAttempted, setAssignmentSaveAttempted] = useState(false);
+  const [savedMenuNames, setSavedMenuNames] = useState<string[] | null>(null);
+  const savedTarget = useRef('');
 
   const [allModifierSets, setAllModifierSets] = useState<ModifierSet[]>([]);
   const [selectedModifierSetIds, setSelectedModifierSetIds] = useState<Set<number>>(new Set());
@@ -142,11 +145,12 @@ function NewItemEditor() {
     isActive,
     itemType,
     comboSteps,
-    selectedGroupIds: Array.from(selectedGroupIds),
+    selectedGroupIds: [],
+    menuAssignments,
     selectedModifierSetIds: Array.from(selectedModifierSetIds),
     variantGroups,
     activeTab: initialSection, pricingMode, pricePerKg, estimatedWeightGrams, aiContext, customerFacts, allowNotes, comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization,
-  }), [name, price, description, portion, categoryId, isActive, itemType, comboSteps, selectedGroupIds, selectedModifierSetIds, variantGroups, initialSection, pricingMode, pricePerKg, estimatedWeightGrams, aiContext, customerFacts, allowNotes, comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization]);
+  }), [name, price, description, portion, categoryId, isActive, itemType, comboSteps, menuAssignments, selectedModifierSetIds, variantGroups, initialSection, pricingMode, pricePerKg, estimatedWeightGrams, aiContext, customerFacts, allowNotes, comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization]);
 
   // First meaningful edit while the banner is up = "starting fresh."
   // Auto-dismiss the banner and turn autosave on so the new typing is captured.
@@ -165,14 +169,17 @@ function NewItemEditor() {
     setDraftStorageError(!saveItemDraft(rid, draftSnapshot));
   }, [autosaveEnabled, rid, draftSnapshot, createdId, canEdit]);
 
-  const handleResumeDraft = () => {
-    if (!bannerDraft) return;
+  const handleResumeDraft = async () => {
+    if (!bannerDraft || loading) return;
+    try {
+      setMenuAssignments(bannerDraft.menuAssignments ?? await restoreLegacyItemAssignments(rid, menus, bannerDraft.selectedGroupIds));
+    } catch { setSaveError(t('itemMenuDraftLoadFailed')); return; }
     setPricingMode(bannerDraft.pricingMode ?? 'standard');
     setPricePerKg(bannerDraft.pricePerKg ?? 0);
     setEstimatedWeightGrams(bannerDraft.estimatedWeightGrams ?? 0);
     setAiContext(bannerDraft.aiContext ?? '');
     setCustomerFacts(normalizeMenuItemCustomerFacts(bannerDraft.customerFacts));
-    setAllowNotes(bannerDraft.allowNotes ?? true);
+    setAllowNotes(bannerDraft.allowNotes ?? false);
     setPosAutoSelectFirstVariant(bannerDraft.posAutoSelectFirstVariant ?? true);
     setPosSkipCustomization(bannerDraft.posSkipCustomization ?? false);
     setComboAllowQuantity(bannerDraft.comboAllowQuantity ?? true);
@@ -184,7 +191,6 @@ function NewItemEditor() {
     setIsActive(bannerDraft.isActive);
     setItemType(bannerDraft.itemType);
     setComboSteps(bannerDraft.comboSteps);
-    setSelectedGroupIds(new Set(bannerDraft.selectedGroupIds));
     setSelectedModifierSetIds(new Set(bannerDraft.selectedModifierSetIds));
     setVariantGroups(bannerDraft.variantGroups);
     // Drafts persisted before the editor was simplified may carry a removed
@@ -218,14 +224,14 @@ function NewItemEditor() {
     finally { if (guard.isCurrent(token)) setLoading(false); }
   }, [rid]);
   useEffect(() => { const guard = requestGuard.current; void load(); return () => guard.invalidate(); }, [load]);
-  useEffect(() => () => { if (imagePreview) URL.revokeObjectURL(imagePreview); }, [imagePreview]);
+  useEffect(() => () => { pendingImagesRef.current.forEach(image => URL.revokeObjectURL(image.url)); }, []);
 
   // Price single-source-of-truth — see the edit page for rationale. When an
   // article has meaningful sizes, the Details base-price field hides and the
   // first size's price becomes the saved base price.
-  const meaningfulVariants = itemType !== 'combo' && hasMeaningfulVariants(variantGroups);
+  const meaningfulVariants = itemType !== 'combo' && hasMeaningfulVariants(variantGroups.filter(group => group.selectionRole !== 'identity'));
   const firstVariantPrice = useMemo(() => {
-    for (const g of variantGroups) {
+    for (const g of variantGroups.filter(group => group.selectionRole !== "identity")) {
       for (const r of g.rows) {
         if (r.name.trim() && !r.isComboOnly) return r.price;
       }
@@ -273,15 +279,15 @@ function NewItemEditor() {
         completed.id = item.id;
         setCreatedId(item.id);
       }
-      if (pendingImage && !completed.imageSaved) {
-        if (!completed.imageUrl) completed.imageUrl = await uploadMenuItemImage(rid, completed.id, pendingImage);
-        await updateMenuItem(rid, completed.id, { image_url: completed.imageUrl });
+      if (pendingImages.length && !completed.imageSaved) {
+        for (const image of pendingImages) {
+          if (!completed.imageUrls.has(image.file)) {
+            completed.imageUrls.set(image.file, await uploadMenuItemImage(rid, completed.id, image.file));
+          }
+        }
+        const urls = pendingImages.map(image => completed.imageUrls.get(image.file)!);
+        await updateMenuItem(rid, completed.id, { image_url: urls[0], image_urls: urls.slice(1) });
         completed.imageSaved = true;
-      }
-      for (const groupId of Array.from(selectedGroupIds)) {
-        if (completed.groups.has(groupId)) continue;
-        await addItemsToGroup(rid, groupId, [completed.id]);
-        completed.groups.add(groupId);
       }
       for (const setId of Array.from(selectedModifierSetIds)) {
         if (completed.modifiers.has(setId)) continue;
@@ -292,10 +298,14 @@ function NewItemEditor() {
         await syncItemVariants(rid, completed.id, { groups: toVariantSyncPayload(variantGroups) });
         completed.variants = true;
       }
+      setAssignmentSaveAttempted(true);
+      const names = await saveItemMenuAssignments(rid, completed.id, menuAssignments);
       clearItemDraft(rid);
-      leaveGuard.finish(continueTo ? `/${rid}/menu/items/${progress.current.id}?tab=${continueTo}` : `/${rid}/menu/items`);
+      const target = continueTo ? `/${rid}/menu/items/${completed.id}?tab=${continueTo}` : `/${rid}/menu/items`;
+      if (names.length) { savedTarget.current = target; setSavedMenuNames(names); }
+      else leaveGuard.finish(target);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : t('libraryOperationFailed'));
+      setSaveError(err instanceof ItemMenuAssignmentError ? t(err.translationKey) : err instanceof Error ? err.message : t('libraryOperationFailed'));
     } finally {
       busy.current = false; setSaving(false);
     }
@@ -305,7 +315,6 @@ function NewItemEditor() {
   // type-specific data exists, we show the confirmation modal before
   // mutating state. See `requestTypeChange` below.
   const [pendingType, setPendingType] = useState<ItemType | null>(null);
-  const [savingsModalOpen, setSavingsModalOpen] = useState(false);
 
   const lossSummary: TypeSwitchLossSummary = useMemo(() => ({
     variantsCount: variantGroups.reduce((sum, g) => sum + g.rows.filter((r) => r.name.trim()).length, 0),
@@ -350,15 +359,17 @@ function NewItemEditor() {
     setPendingType(null);
   };
 
-  const handleFileSelect = (file: File) => {
+  const handleFileSelect = (files: File[]) => {
     if (!canEdit || busy.current || progress.current.id) return;
-    setPendingImage(file);
-    setImagePreview(URL.createObjectURL(file));
+    const invalid = validateItemPhotos(files, pendingImages.length);
+    if (invalid) { setSaveError(t(invalid)); return; }
+    setSaveError('');
+    setPendingImages(current => [...current, ...files.map(file => ({ file, url: URL.createObjectURL(file) }))]);
   };
 
   const initialCategory = useRef<number | null>(null);
   useEffect(() => { if (!loading && !loadError && initialCategory.current === null) initialCategory.current = categoryId; }, [loading, loadError, categoryId]);
-  const hasDraft = (initialCategory.current !== null && initialCategory.current !== categoryId) || isMeaningfulDraft(draftSnapshot) || !!pendingImage || !!aiContext || pricingMode !== 'standard' || !allowNotes || !comboAllowQuantity || JSON.stringify(customerFacts) !== JSON.stringify(normalizeMenuItemCustomerFacts());
+  const hasDraft = (initialCategory.current !== null && initialCategory.current !== categoryId) || isMeaningfulDraft(draftSnapshot) || pendingImages.length > 0 || !!aiContext || pricingMode !== 'standard' || !comboAllowQuantity || JSON.stringify(customerFacts) !== JSON.stringify(normalizeMenuItemCustomerFacts());
   const leaveGuard = useItemLeaveGuard(() => hasDraft, () => busy.current);
   const goBack = () => leaveGuard.request(`/${rid}/menu/items`);
 
@@ -367,11 +378,6 @@ function NewItemEditor() {
   // Compute combo savings for the rail. The same pure helper backs the
   // PricingCard inside CompositionTab, so the two stay in sync. Hooks must
   // run unconditionally — declared here, *above* the loading early return.
-  const comboItemsById = useMemo(() => {
-    const m = new Map<number, MenuItem>();
-    for (const cat of categories) for (const it of cat.items ?? []) m.set(it.id, it);
-    return m;
-  }, [categories]);
 
   const draftSavedAgo = useMemo(() => {
     if (!bannerDraft) return '';
@@ -395,11 +401,15 @@ function NewItemEditor() {
       categoryId={categoryId}
       setCategoryId={setCategoryId}
       menus={menus}
-      selectedGroupIds={selectedGroupIds}
-      setSelectedGroupIds={setSelectedGroupIds}
+      restaurantId={rid}
+      itemId={createdId ?? undefined}
+      preserveRemovals={assignmentSaveAttempted}
+      menuAssignments={menuAssignments}
+      setMenuAssignments={setMenuAssignments}
       isActive={isActive}
       setIsActive={setIsActive}
-      disabled={saving || !!createdId}
+      disabled={saving}
+      itemLocked={!!createdId}
     />
   );
 
@@ -408,11 +418,12 @@ function NewItemEditor() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/gif,image/webp" multiple
         className="hidden"
         onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) handleFileSelect(f);
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          if (files.length) handleFileSelect(files);
         }}
       />
 
@@ -459,7 +470,7 @@ function NewItemEditor() {
               <Button variant="ghost" onClick={handleDiscardDraft}>
                 {t('discard')}
               </Button>
-              <Button variant="secondary" onClick={handleResumeDraft}>
+              <Button variant="secondary" disabled={loading} onClick={() => void handleResumeDraft()}>
                 {t('resumeDraft')}
               </Button>
             </div>
@@ -503,16 +514,18 @@ function NewItemEditor() {
               hideBasePrice={meaningfulVariants && firstVariantPrice > 0}
               photo={
                 <MenuItemPhoto
-                  imageUrl={imagePreview || undefined}
+                  imageUrls={pendingImages.map(image => image.url)}
                   onRemove={
                     canEdit && !saving && !createdId
-                      ? () => {
-                          setPendingImage(null);
-                          setImagePreview('');
-                          if (fileInputRef.current) fileInputRef.current.value = '';
+                      ? (index) => {
+                          URL.revokeObjectURL(pendingImages[index].url);
+                          setPendingImages(current => current.filter((_, position) => position !== index));
                         }
                       : undefined
                   }
+                  onPrimary={canEdit && !saving && !createdId
+                    ? (index) => setPendingImages(current => [current[index], ...current.filter((_, position) => position !== index)])
+                    : undefined}
                   name={name}
                   onImageClick={
                     canEdit && !saving && !createdId
@@ -615,7 +628,6 @@ function NewItemEditor() {
                     categories={categories}
                     menus={menus}
                     restaurantId={rid}
-                    onShowSavingsDetail={() => setSavingsModalOpen(true)}
                     comboAllowQuantity={comboAllowQuantity}
                     onComboAllowQuantityChange={setComboAllowQuantity}
                   />
@@ -741,6 +753,8 @@ function NewItemEditor() {
         error={saveError}
       />
 
+      {savedMenuNames && <ItemMenuSaveNotice names={savedMenuNames} onClose={() => leaveGuard.finish(savedTarget.current)} />}
+
       {/* ── Type-switch confirmation modal ─────────────────────── */}
       {pendingType && (
         <TypeSwitchConfirm
@@ -752,18 +766,6 @@ function NewItemEditor() {
         />
       )}
 
-      {/* ── Combo savings breakdown modal ──────────────────────── */}
-      {savingsModalOpen && itemType === 'combo' && (
-        <ComboSavingsBreakdownModal
-          comboName={name || undefined}
-          breakdown={computeComboSavingsBreakdown(
-            price,
-            comboSteps,
-            comboItemsById,
-          )}
-          onClose={() => setSavingsModalOpen(false)}
-        />
-      )}
     </>
   );
 }

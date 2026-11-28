@@ -1,4 +1,62 @@
+Customer phone numbers are edited in the existing Customers profile modal. Add up to ten contact numbers and select one WhatsApp recipient; the primary contact and login/OTP phone remain separate from that recipient. Profile and phone edits save atomically. Bulk corrections remain available in Actions after selecting at least two customers. Deploy API migration 276 before this interface.
+
+Staff → employee → Edit contact details explicitly saves restaurant-owned name,
+phone and home address without changing login credentials or another restaurant.
+Couriers also have a default final destination and a Same as home address choice.
+New plans (including empty courier placeholders) snapshot that default unless an
+explicit endpoint overrides it; existing routes with deliveries keep their settings.
+Upcoming courier reminders use updated contact details; completed orders retain
+history. Deploy the API staff-profile schema (migration 272 audit) before this UI.
+Synthetic regression: `npx playwright test -c playwright.redesign.config.ts
+staff-profile.spec.ts delivery-planner.spec.ts team-square.spec.ts`.
+
+Articles and Cartes share the same centered availability dialog: opening never
+writes, and Apply confirms unlimited, unavailable, predefined remaining stock or
+automatic rules. Articles loads fresh tenant stock and shows the current series
+when applicable; outside series, all size counters save atomically with revision
+checks. Deploy the matching API restock extension before this Admin version.
+
+The carte Availability badge opens a spacious centered dialog. Choose unlimited,
+unavailable, predefined remaining stock or the existing automatic rules, then Apply.
+Opening, changing choices and cancelling never write stock. Quantities can be
+counted, measured in base g/ml or entered per size; committed orders are preserved.
+Errors retain input and allow an explicit stock reload. The row ellipsis opens the
+same editor. The dialog fits the viewport, scrolls only its content and keeps
+Cancel/Apply visible. Per-size inputs use two columns on wider screens.
+The saved product's Availability rule selector lives inside that dialog. Apply
+saves the product-wide rule immediately, without product Save. Rule-only changes
+never adjust stock; mixed stock/rule requests commit atomically. Cancel/Escape
+before confirmation discard the local choice. Pending saves lock duplicate clicks
+and closing; errors retain inputs. A confirmed save with a failed refresh offers a
+read-only retry rather than replaying stock. In the non-series Stock tracking
+dialog, the rule is also immediate while other stock/preparation drafts retain
+product Save. Unrelated product drafts remain untouched. Deploy the API's optional
+availability_rule_id extension before this Admin. Stock preparation and carte
+publication remain separate workflows.
+Website V3 → Order page → Fulfillment can draft and publish the optional entry sign-in invitation. Deploy the remaining-stock route before this Admin version.
+
+Orders → Deliveries → WhatsApp reminders reviews the approved current route message
+for every pending customer across all routes on the selected date. Previewing can
+happen early; manual sending opens on J−1 in the restaurant timezone. One explicit
+confirmation sends eligible customers separately; per-customer actions use the same
+review and dispatch ledger. Already submitted/uncertain reminders are not replayed,
+and route changes stop queued sends until review is refreshed. Automatic sending
+remains configured in Order workflow with its own stage template/timing; choose
+Day before for J−1. Requires the matching API reminder preview/claim update first.
+Browser regressions use synthetic API fixtures:
+`npx playwright test -c playwright.redesign.config.ts delivery-whatsapp.spec.ts`.
+
 # Foody Admin
+
+Carte editing uses private drafts with explicit Save draft, Preview and Publish.
+The selected series scopes a rotating carte and its prepared sale allowances.
+Unsaved navigation offers save/discard/continue; operational availability switches
+marked immediate are journaled independently. Stock history is a read-only restaurant
+journal with item, series-date and movement filters, also accessible from a product.
+Prepare or adjust series allowances in the carte draft, then publish them. Product prices and recipes
+remain shared library edits. Requires API migration 267 and its draft/stock routes;
+deploy the API before this Admin revision.
+
 
 Delivery planning limits scheduled deliveries to the selected route date and
 displays total duration with separate driving, waiting and handover times in the
@@ -18,6 +76,20 @@ draft/publication writes: `FOODY_CRISPY_MENU=1 npx playwright test -c
 playwright.website-editor.config.ts order-list-styles.spec.ts`.
 
 Self-service web portal for restaurant owners and managers. Used to manage day-to-day restaurant operations from any browser: view orders, manage the menu, track analytics, invite staff, and handle billing. **Not for end customers** — access is restricted to users with the `owner` or `manager` role.
+
+## Controlled loyalty payment follow-up
+
+The `/[restaurantId]/loyalty/checkouts` workspace is hidden unless the Admin build explicitly sets `NEXT_PUBLIC_LOYALTY_CHECKOUT_RESOLUTION_ENABLED=true`. It requires the matching opt-in staff API and its current `can_request_close` detail capability; missing authority stays read-only. This flag activates no program, enrollment or Wallet. The queue, localized detail, confirmation and session-bound recovery use the existing API client and financial permissions. See [review and internal pilot](docs/reviews/loyalty-checkout-workspace.md). Keep public FR/HE/EN guides and activation coordinated before a user rollout. No real environment is changed by this implementation.
+
+## Restaurant loyalty program
+
+**Customers → Loyalty program** shows the saved earning rule, reward and enrollment status.
+Managers with settings edit permission can change the rules and maintain the enrollment texts in three languages.
+**Wallet Studio** manages card artwork. **Customers → Discounts** manages promotional codes.
+Saving with **Program active** enables that restaurant's program and customer
+enrollment. An unconfigured restaurant has no active program. Deploy the
+compatible API before Admin and Web. Apple and Google Wallet keep independent
+provider controls. See the [configuration review](docs/reviews/loyalty-program-configuration.md).
 
 ## Environments
 
@@ -57,8 +129,9 @@ manual WhatsApp message. Delivery reminders require an assigned courier and save
 delivery date/window. Only the saved order supplies recipient and variables.
 An accepted or uncertain attempt is never submitted twice.
 
-The four-variable reminder announces tomorrow's delivery and can only be prepared
-and sent the day before, using the restaurant's timezone. Its variables are customer
+The four-variable reminder announces tomorrow's delivery. Its read-only preview
+can be prepared early; manual sending is limited to the day before, using the
+restaurant's timezone. Its variables are customer
 full name, time window, courier full name and phone, and restaurant name. Existing
 five-variable reminder templates retain their original mapping and date handling.
 
@@ -97,7 +170,7 @@ directly. This presentation does not change sending rules, provider selection or
 the mandatory confirmation/reminder pair.
 
 Accepting an order leaves the order open and never automatically opens the manual
-WhatsApp composer. Its explicit Actions → Send confirmation action remains available;
+WhatsApp composer. Its explicit Actions → Send a WhatsApp message action remains available;
 server-side automatic notifications retain their configured triggers.
 Order details → **Customer messages** (also under Actions) opens a read-only drawer
 of tracked attempts with current provider status and evidence timestamps. It refreshes
@@ -204,12 +277,47 @@ Full order list with:
 - Status update buttons on each order (accept, send to kitchen, mark ready, mark served/delivered)
 - Real-time: page re-fetches automatically to stay current
 
+Internal orders (`/[restaurantId]/orders/new`) can select **Article library**
+beside the carte tabs. It lists the restaurant's active items independently of
+menu membership, POS channels and rotating-series composition, including when
+there is no POS carte. Search, customization, stock checks and checkout use the
+same item data and ticket. Switching sources preserves the cart and does not
+publish library items on customer channels. Browser regressions:
+`npx playwright test -c playwright.redesign.config.ts internal-order-library.spec.ts`.
+
 The list and order detail routes share a persistent workspace. Opening or closing
 an order, including browser Back/Forward, preserves the selected date/série,
 filters, search, page and scroll position. Search runs while typing or on submit;
 older responses and live events cannot replace the current filtered results.
 Failed list requests show a retry action. Regression checks use synthetic data:
 `npx playwright test -c playwright.redesign.config.ts orders-square.spec.ts orders-detail-square.spec.ts`.
+
+### Verifone refunds and VOID
+
+The order payment section includes **Refund or void payment** for an owner or
+manager with `payments.manage`. It supports a single verified Verifone ILS online
+sale or confirmed capture. Choose the full remaining amount or a partial amount,
+enter a reason and review the exact amount before confirming once. A full VOID
+is available only for a compatible provider settlement state, not simply an
+order placed today. Uncaptured holds use the existing cancellation/release flow.
+For a captured ABS sale still authorised/unsettled, only the full VOID action
+and **Available to void** are offered, with an explanation that refund is not
+available before settlement. **Available to refund** and partial/total refunds
+appear only after verified settlement (or matched partially-refunded history).
+Ambiguous states offer neither action. A rejected request is explicitly labelled
+as rejected by Verifone, not as refunded or necessarily an issuer decline.
+Mixed/table/session, external-terminal and catering payments are outside this
+first Admin control. The API rejects unsupported allocations.
+
+History displays confirmation, refusal or verification-required states. An
+uncertain operation disables new money actions and **Check with Verifone** only
+reconciles the recorded request; it never resends a financial POST. A lost result
+without a recoverable provider ID needs Central/support verification. Food
+preparation, stock, items and fulfillment are unchanged. Invoice4U credit or
+cancellation documents require a separate check. Deploy API migration 265 before
+this UI; FoodyPOS buttons are not part of this version. Browser tests use only
+synthetic in-memory fixtures:
+`npx playwright test -c playwright.redesign.config.ts payment-adjustments.spec.ts`.
 
 ### Deliveries (`/[restaurantId]/orders/deliveries`)
 
@@ -249,7 +357,7 @@ Full menu management:
 
 Creation and editing use one continuous form: identity and photo, pricing and variants, personalizations or combo composition, customer facts, availability, recipe/cost, and assistant context. The full-page editor uses Cash Sans, inset field labels and a centered two-column layout. Status, internal categories and menu groups have separate cards alongside the form; on mobile they follow it. Translations open beside the item name. The fixed header shows unsaved changes and keeps Save/Cancel reachable, with the title appearing in the header after scrolling.
 
-Existing `?tab=recipe`, `?tab=availability` and legacy links scroll to the corresponding section. New articles expose **Save and configure** for stock and recipe settings that need a saved item. Form fields, variants, recipe instructions and availability commit with Save; existing explicit image, modifier and ingredient operations retain their immediate persistence.
+Existing `?tab=recipe`, `?tab=availability` and legacy links scroll to the corresponding section. New articles expose **Save and configure** for stock and recipe settings that need a saved item. Form fields, variants, recipe instructions and availability commit with Save; photo gallery changes apply with Save; explicit AI cover confirmation, modifier and ingredient operations retain their immediate persistence.
 
 Regular articles also expose **Customization at checkout** for Foody POS:
 automatic first-variant selection and skipping optional customization. Both
@@ -282,6 +390,13 @@ Browser regressions use synthetic fixtures only:
 
 ### Settings (`/[restaurantId]/settings`)
 
+Payments & VAT → Card hold for by-weight items exposes the scoped 0–100% margin
+(20% default) to `settings.edit`. Only changed fields are sent; explicit zero,
+partial saves, failed drafts, reset and read-only users retain their semantics.
+The example adds a margin only to weighted items, not fixed items or delivery.
+Deploy the matching settings API first; an omitted legacy field stays unavailable.
+Synthetic checks: `npx playwright test -c playwright.redesign.config.ts payment-settings.spec.ts`.
+
 **Restaurant → General** includes **Country**, saved explicitly as the restaurant's
 ISO 3166-1 alpha-2 `country_code`. The country scopes delivery address suggestions
 and geocoding without changing currency, language, timezone or delivery zones.
@@ -304,11 +419,22 @@ Two sections, saved separately:
 
 ### Website (`/[restaurantId]/website-v3`)
 
+Item list → Item view offers **Compact presentation** for a 16:9 image, compact
+width and rounded corners, preserving assigned colors and saved image framing.
+Independent image ratio/fit, width and corner controls remain authoritative.
+The standard mobile layout is labelled **Full screen on mobile**. Both layouts
+start with a floating close control and group quantity/add in the persistent
+footer. Missing ratios default to 16:9 in editor and public rendering alike.
+Synthetic full-flow regression: `FOODY_ITEM_MODAL=1 FOODY_WEB_DIR=../foodyweb
+npx playwright test -c playwright.website-editor.config.ts item-modal.spec.ts`.
+
 **Foody online** opens the restaurant website editor directly, without a submenu or beta badge. It manages pages, sections, appearance and checkout settings with a live iframe preview. Draft autosaves remain separate from publication; the existing guest website and stored website data are unaffected by removal of the old admin editors.
 
 The legacy `/[restaurantId]/website` and `/[restaurantId]/website-v2` implementations have been removed. Their URLs redirect to Website V3, preserving the restaurant and query parameters. Components shared with V3 and QR customization remain in use.
 
 Draft endpoints: `GET`/`PUT /restaurants/:id/website-draft`, `POST /restaurants/:id/website-publish`, and `POST /restaurants/:id/website-discard`. Website configuration endpoints also remain available to their other consumers.
+
+The Website editor sends `X-Website-Draft-Revision` on save, publish and discard. Deploy the matching API before Admin. When another tab changes the draft or publishes it, recovery reapplies edits to different fields and asks the operator to review the new preview. Conflicting local edits stay in the editor.
 
 The **Text** appearance panel exposes section spacing, automatic or
 S/M/L/XL minimum height (240/400/560/720 px), and content width (automatic,
@@ -594,9 +720,9 @@ src/
 ## Authentication
 
 - Login at `/login` with email + password
-- JWT returned by `POST /api/v1/auth/login`
-- Role must be `owner` or `manager` — any other role is rejected at login
-- Token stored in `localStorage` under `foody_restaurant_token`
+- A 202 response opens the authenticator step. Restaurant selection uses the completed sign-in and the account's restaurant assignments. Superadmin access is explicit.
+- A tab left on the sign-in form across a release checks the current page before submitting a password or starting passkey sign-in. If it refreshes, enter your details on the refreshed page.
+- The API binds the encrypted session reference to a Secure HttpOnly cookie. Remember me controls persistence. Existing sessions require a fresh sign-in after this upgrade.
 - All API calls send `Authorization: Bearer <token>` and `X-Restaurant-ID: <id>` header
 - Multi-restaurant support: `restaurant_ids` array in JWT payload drives the restaurant picker
 
@@ -659,6 +785,8 @@ npm run build         # Full production build (catches all errors)
 Run `npm run build` before marking a PR ready to merge. Iterative feature-branch pushes may use targeted checks.
 
 ## Deployment (Vercel)
+
+The Vercel project builds the application once from `develop`. The development domain tracks the generated `dev-portal-routing` branch in the Preview environment. Its homepage redirects to `/login` on the development domain. Other paths go to the exact application deployment. The **Publish development portal** workflow verifies the homepage redirect and the `X-Foody-Login-Revision` header on `/login` before reporting success. Keep this domain assigned to the routing branch when editing project domains. Use the workflow's manual run on `develop` to retry publication.
 
 Vercel's Git integration deploys `develop` to the development environment. Production is a manual promotion of a verified `develop` deployment; no second PR to `main` and no GitHub Actions rebuild are required.
 
@@ -841,6 +969,20 @@ Settings now separates the restaurant policy from device checkout profiles:
   profiles assigned to registered devices. Checkout sections control entry tile
   size/progression, covers/seats, coursing and cart sorting; Open checks controls
   Send & Stay. Unsaved changes persist across sections of the same profile.
+  The searchable/sortable list opens an undimmed 464px profile panel; Manage opens
+  the full-screen editor. Rename, creation and selected deletion are staged until
+  explicit Save. The API has no mode creation timestamp, so that column shows a
+  dash rather than invented dates. Read-only staff can inspect profiles.
+  Deleting a profile from its editor stages the removal until Save. The editor
+  shows Deletion pending and Undo deletion restores the complete edited profile.
+  A confirmed save returns to the modes list; failed, conflicting or unconfirmed
+  saves keep the pending removal visible. A genuinely missing profile is separate.
+  While the confirmed removal waits for list navigation, the editor keeps its
+  name and a locked loading state instead of reporting a missing profile.
+  With Open checks home enabled, a confirmed non-stay POS send releases only the
+  editor: the saved table/named check stays intact, while Menu opens a fresh sale.
+  Continue retains the current check. Foody tracks all saved orders, including
+  open checks; the Square no-tracking restriction does not apply.
 - Device management → **Kitchen displays** (`/settings/kitchen-displays`):
   registered tablets, phones, computers or displays with
 Prep/Expo role, completion scope, columns, text size, timers, held courses and
@@ -857,78 +999,59 @@ Admin and POS consume the same persisted policy; kitchen progress remains separa
 from payments, table occupancy and inventory. Comp/void reasons are configuration
 only until the corresponding operational actions are implemented. Additive
 mode/fulfillment/menu/printing policies reuse `full_service` JSONB and need no new
-migration. POS reloads settings explicitly; changing Admin does not push a live
-mode update. Fired/held printing currently adds held context to fired tickets;
+migration. The matching POS reloads settings on foreground resume, sale navigation
+and actions, with foreground polling; changes are deferred during sending or
+payment. This is refresh synchronization, not an instantaneous WebSocket push.
+Fired/held printing currently adds held context to fired tickets;
 standalone held-only printing remains unsupported. Custom dining labels are now
 implemented in the newer follow-up below.
+
+Shared POS policy saves now require the API capability
+`pos_settings_merge_supported`. Admin sends the unchanged original policy as
+`full_service_base` alongside its edited `full_service`; the API merges edited
+fields and modes by stable ID without replacing another device's unrelated
+changes. A conflict keeps the draft visible instead of retrying a mutation.
+**Reload saved settings** asks before discarding unsaved input and then displays
+the current shared policy. Missing support or an unconfirmed save remains an
+explicit error. Deploy the matching API before this Admin version; there is no
+new migration or environment variable.
+Incomplete policy reads never expose editable invented defaults. A save response
+must retain the canonical core and complete explicit check behavior before its
+edited fields can be confirmed; omitted/null inherited behavior is not expanded.
+
+Table status colours and yellow/red elapsed-time thresholds remain restaurant-wide,
+independent of checkout mode or fulfillment method. Their save confirms every
+submitted value against the complete API response (hexadecimal colour case may
+normalize). An omitted or rolled-back value retains the unsaved draft and shows
+the existing save error rather than claiming success. Hidden, historical and
+reversed thresholds keep their existing semantics and are not rewritten by a
+mode, course or fulfillment edit.
+Order processing likewise confirms each changed service mode, preparation time,
+prepayment requirement and kitchen-dispatch override before clearing the draft.
+An HTTP 200 response with a missing or old changed value is not confirmation;
+the existing error retains the input for review and deliberate retry. This does
+not collect a payment or change provider, deposit or settlement behavior.
 
 Isolated checks: `npx playwright test -c playwright.redesign.config.ts pos-settings.spec.ts item-checkout.spec.ts`.
 
 ## Delivery address autocomplete
 
-The Website V3 delivery checkout editor discovers server-side Geoapify availability
-via `/api/v1/public/address-autocomplete/config?restaurant_id=...`. Configure
-`GEOAPIFY_API_KEY` on the API, then enable **Address autocomplete** and publish the
-website draft. The key is never sent to the admin or its preview iframe. Enabling
-the toggle makes the delivery address field enabled, required and unconditional.
-The API refuses a published autocomplete form that hides its address field.
+In the website editor, open the delivery checkout settings, switch Google address autocomplete on or off, then publish. In the delivery workspace, select a Google suggestion in French or Hebrew and save the correction. The form keeps the house number when Google returns only the street. A building number can also be reviewed manually.
 
-The public fulfillment dialog, checkout and customer correction form use the same
-provider. Staff customer/order/courier address editors retain their existing
-manual correction tools. Provider setup and deployment remain explicit operations;
-no account, subscription or deployment is created by this change.
+## Delivery maps and road itineraries
 
-## Geoapify delivery maps and road itineraries
-
-Deploy the API with migration 238 before this client. Delivery, courier and zone
-maps load restaurant-scoped map configuration and use the API's credential-free
-Geoapify tile proxy. Light mode uses Positron; dark mode uses Dark Matter. The
-provider key stays on the API. No new Admin environment variable is needed.
-Road geometry is rendered per stop so completed deliveries disappear from the
-operational map. Approximate historic/unconfigured routes are labelled and keep
-dashed straight-line paths until recalculated. Quota, infeasible plans and provider
-outages have localized feedback; a failed map background leaves stops/actions usable.
-Waze/Google Maps navigation links remain available.
-
-Checks: `npx tsx --test src/lib/__tests__/delivery-planning.test.ts` and
-`npx playwright test -c playwright.redesign.config.ts delivery-planner.spec.ts delivery-zones.spec.ts`.
-The browser fixtures use synthetic road geometry and tiles; no provider credentials
-or customer data are used.
-
-### Website image framing
-
-Website V3 image controls include non-destructive pan, 50–300% zoom, and fill/entire-image modes. Desktop and mobile frames are stored independently; the mobile control can explicitly inherit desktop framing. Header backgrounds/logos, section images/backgrounds/galleries, catering/chain imagery and per-item website photos use the same control. Framing affects website presentation without replacing catalogue assets.
-
-Order mode settings accept an independent `website_order.modal_cover_url` and `modal_cover_framing`, shared by fulfillment and scheduling windows. An empty URL inherits the restaurant cover; the cover toggle hides it. Optional frame objects live beside their media in the existing draft JSON, including `background.framing`/`logo.framing` in headers and `image_framing` in section content. Item overrides use `item_image_frames` keyed by item ID.
-
-The isolated image suite runs with `FOODY_WEB_DIR=/path/to/foodyweb npx playwright test -c playwright.image-framing.config.ts`; its API writes are in memory only.
-
-### Preparation timing and suggested service hours
-
-Orders and availability exposes continuous elapsed preparation, saved service
-hours, or a custom daily production start. For service/custom hours, owners can
-require one uninterrupted service or allow work to accumulate across services.
-This requires API migration `242_preparation_clock.sql`; the save is rejected if
-the API does not confirm the changed fields. Unrelated saves preserve the policy.
-
-Suggested 09:00–22:00 values are not treated as saved delivery hours. Owners can
-explicitly apply the suggestions or copy saved pickup hours for missing delivery
-days, then save. Neither action replaces already configured delivery days.
-
-The preparation example is a read-only live preview from the API's actual slot
-resolver. It sends the displayed delay, clock, split policy, booking horizon,
-slot duration, custom windows and service hours. Saved and unsaved values are
-identified separately; stale responses are discarded, errors remain visible,
-and an unavailable service never borrows another service's hours. Deploy the
-API's `preparation-preview` endpoint before Admin.
+The dispatch map uses Google Maps for route geometry and attribution. Delivery staff can update an address on a planned route and recalculate it. The other stops keep their assignments.
 
 ## Delivery calendars by zone
 
 Settings → Ordering & delivery → Delivery zones supports multiple cities and,
 for restaurants with country France, multiple department codes. Each zone can
-inherit the restaurant calendar, offer customer-selected weekly windows, assign
-the next window automatically, or reserve the next delivery day for staff to
-confirm its time after ordering. Days and windows are saved with the zone.
+inherit the restaurant calendar, restrict delivery to selected weekdays, assign
+the next slot automatically, or reserve the next delivery day for staff to
+confirm its time after ordering. Zone editors save weekdays without hours.
+Orders & availability supplies delivery hours, preparation clocks, slot duration
+and booking horizon. Legacy zone windows retain their weekdays for new bookings;
+existing orders keep their frozen promised calendar.
 An optional pickup suggestion respects the restaurant's enabled pickup service.
 
 The order detail displays pending delivery confirmation and an explicit window
@@ -984,12 +1107,28 @@ Checks: `npx tsx --test src/lib/__tests__/restaurant-calendar.test.ts` and
 
 ## Courier actions, stop duration and destination preflight
 
-Couriers see every unfinished assigned route (including future plans) directly,
-without Assigned/Available tabs or self-pick requests. Each stop exposes tap-to-call
-before departure and a visible delivered action. Delivery completion requires an
-active route, but no separate Arrived action. A current run must finish before the
-UI starts another; GPS reporting uses only the first active run. Future-route maps
-load only when expanded, avoiding tile requests for every assignment.
+The courier workspace opens on a map with numbered destinations and an adjustable
+mobile timeline; desktop shows the timeline beside the map. A route selector
+includes current and future assignments. Only the viewed route mounts its map,
+while GPS reporting continues for the first active route across selections.
+The last accepted courier position is shown in both delivery views with its receipt
+time and a stale notice after one minute. Courier mode exposes GPS permission,
+acquisition and transmission errors with Retry, retains the latest throttled GPS
+reading and resumes acquisition when Foody becomes visible again. Browser tracking
+requires Foody visible on the courier’s own phone; background navigation or a locked
+screen cannot guarantee updates. GPS events do not repeat paid routing/geocoding.
+Owners viewing another courier never transmit their own position.
+Search filters addresses, contacts, order numbers and notes without changing the
+saved sequence; selecting a pin clears the filter and reveals its stop. The
+panel handle supports dragging, arrow keys and Home/End.
+
+Tap-to-call is available before departure. The fixed dock offers Start for
+a draft, then navigation and delivery confirmation for the selected stop,
+identified above the actions. Another stop can be completed from its selected
+row. Completion requires an active route but no separate Arrived action. A current
+run must finish before another can start. Account, restaurant, language and theme
+controls are in the floating menu. FR/HE/EN, RTL, safe areas and dark mode share the
+existing Foody tokens. Incomplete routes hide stale timing and distance totals.
 
 Planning and pre-departure route settings accept `stop_service_minutes` (integer
 0–60, default 3). It is stored per route and included in optimizer handovers,
@@ -1000,43 +1139,19 @@ The courier preflights each changed set of destinations through an owner-scoped
 API call. Missing, imprecise or mismatched coordinates are warned before departure.
 Provider outages are visible and retryable without disabling call/completion.
 Waze receives a checked GPS point, avoiding language-dependent text matching.
-Unverified text searches require an explicit warning; the correction editor accepts
-local/Hebrew addresses or a manually checked point. This checks Foody's destination,
+Unverified text searches require an explicit warning; address problems must be
+reviewed by the dispatcher. This checks Foody's destination,
 not Waze's private address index, and never silently changes a saved destination.
 
-Isolated synthetic checks: `npx playwright test -c playwright.courier.config.ts` and
+Courier mode is execution-only for couriers, owners and superadmins. Route
+settings, reoptimization, address correction and stop reordering are unavailable.
+Total-duration details are read-only. Plan-warning Retry only reloads saved data.
+Authorized dispatchers change plans in Orders → Deliveries. The matching API
+rejects legacy courier planning writes and blocks Courier memberships from route
+planning even with a historical orders.manage grant.
+
+Isolated synthetic checks: `npx playwright test -c playwright.redesign.config.ts tests/redesign/courier-workflow.spec.ts tests/redesign/delivery-planner.spec.ts` and
 `npx tsx --test src/lib/__tests__/delivery-links.test.ts src/lib/__tests__/delivery-planning.test.ts`.
-
-## Delivery maps and usage
-
-Settings → Ordering & delivery → Maps and routes exposes this restaurant's Google usage,
-platform availability and a protected provider choice. Google resumes after the
-monthly quota reset unless Geoapify was pinned manually. The planner's legend
-selects individual routes, including several routes for the same courier. Routes
-are numbered from 1 within the displayed list; the ribbon and map legend share
-that number, courier name and route color. Internal route IDs no longer appear in
-map labels; route actions continue to use the persisted IDs.
-The delivery planner and delivery-zone page expose Maps and routes as an outlined
-header action, and the settings sidebar offers it directly beside Delivery zones.
-Pricing contact actions open contact-Foody information without initiating payment.
-
-The workspace separates Usage, Services and choice, and Foody pricing. Usage has
-Google and Geoapify tabs. Geoapify displays restaurant-scoped credit estimates,
-the declared shared Free-plan allowance (3,000 credits/day, 5 requests/second),
-the tracking start and UTC counter periods. Earlier history and account use outside
-the current API environment are not included; unavailable tracking never appears
-as zero usage. The comparison describes the implemented features and explicitly
-distinguishes estimated traffic from live traffic.
-
-The API supplies the planned Maps Plus offer: 149 ILS excluding VAT per
-establishment/month, 500 weighted Foody optimization credits and defined Google
-volumes. Its contact dialog takes no payment, creates no entitlement and leaves
-all current provider caps intact. Public pricing mirrors the canonical API JSON.
-
-Deploy API migrations 249 (application DB) and 250 (dedicated Google budget DB)
-before enabling the production rollout. Credentials stay on the API. The API's
-`docs/GOOGLE_DELIVERY.md` describes activation, billing units and quota protection.
-Browser checks: `npx playwright test -c playwright.redesign.config.ts tests/redesign/delivery-planner.spec.ts tests/redesign/delivery-maps-settings.spec.ts`.
 
 ## Temporary IP test access
 
@@ -1080,13 +1195,41 @@ The existing settings page now describes this scope and order details show a
 recorded per-item override. Manage by location now edits up to ten stable named
 methods mapped to dine-in/pickup/delivery, including a distinct Retrait preset.
 Drag or accessible up/down controls set the shared choice order; the first active
-method is the new-sale default. The edit drawer and explicit Save preserve staged
+method is the new-sale default. The centered method editor and explicit Save preserve staged
 changes/cancellation. Existing checks retain frozen names after rename/archive. Deploy the matching API
 with migrations `254_item_dining_option.sql` and `255_custom_pos_dining_methods.sql`,
 `item_dining: true`/`custom_dining: true` capabilities and the settings response
 `pos_custom_dining_supported: true` before the POS/Admin client. Catalogue-aware
 KDS/printer filters, progress tracking and reports remain separate work. An override changes preparation context only; it
 does not create another delivery, charge, or order lifecycle.
+## POS fulfillment editors (local refinement, 2026-10-22)
+
+Settings → Fulfillment uses the shared restaurant catalogue: labels, stable IDs,
+order-type mappings, active methods, order/default and prompt timing. Desktop
+editors are centered; mobile editors use the full screen. The current restaurant
+is explicit. Done stages a method; Save persists the configuration, and closing
+can discard the draft. Disabling/re-enabling the prompt preserves its timing
+within the draft. A missing `pos_custom_dining_supported` capability prevents
+editing; a server response that loses submitted fulfillment fields reports an
+unconfirmed save rather than success. Service/device modes retain their own
+checkout policies but do not define a separate fulfillment catalogue.
+
+Each method can also offer the optional **Customer information screen** after
+whole-order fulfillment selection. It is not an item-level customer or delivery
+setting. Done stages the toggle; Save persists it. Missing historical values
+remain absent until explicitly changed, and explicit off remains off. This does
+not weaken mandatory delivery details, hide orders, or enable SMS notifications.
+Deploy the matching API and FoodyPOS before this Admin control. The API must
+advertise `pos_fulfillment_customer_information_supported` on GET and PUT settings;
+an older API hides this control and cannot silently drop an existing preference.
+Every submitted method field, including explicit false, must be confirmed by the
+save response. A lost capability or field leaves the draft open and unconfirmed.
+
+Escape cancels only the current editor and restores focus to its trigger. Save
+locks dismissal until the response; late responses cannot replace another
+restaurant's policy. No tracking toggle or independent per-item delivery is
+claimed. Tests use synthetic API fixtures and do not change production settings.
+
 ## WhatsApp messages in the order workflow
 
 In Settings → Restaurant → Order workflow, each stage can select its own approved
@@ -1155,3 +1298,485 @@ checks local preparation. Remote CI uses a pinned immutable Landing commit and
 checks all French, Hebrew and English procedures. New source and behavior changes
 require an updated inventory/guide release or an exact reviewed no-user-impact
 explanation. See Landing’s `docs/help/MAINTENANCE.md` for the complete workflow.
+
+## Photo and PDF attachments in native Meta automations
+
+Create a model in Settings → Communications → WhatsApp and select Photo or PDF
+document under Message attachment. Upload a private JPEG/PNG (5 MiB max) or PDF
+(10 MiB max), or select Receipt for this order for a dynamic Foody PDF. After Meta
+approval, choose the model and its attachment in the message drawer or directly
+on an order-workflow stage, then save that page. A text-only model needs a new
+media-header version; each message supports one attachment. These controls apply
+to direct Meta routing, not Twilio.
+
+Requires API migration 263 first. Files are accessed through authenticated scoped
+API requests and temporary blob previews, without public storage URLs. The PDF
+is an informational order summary from saved items/totals, not a fiscal invoice.
+Order history retains attachment filenames with attempts and provider statuses.
+Regression: `npx playwright test -c playwright.whatsapp.config.ts` and
+`npx playwright test -c playwright.workflow-whatsapp.config.ts`.
+### Delivery endpoint and customer-window planning
+
+Deploy the matching API and migration 262 first. Allocation now accepts each
+courier's departure/final addresses, with server-backed address suggestions, and
+a customer window beside handover duration. New plans propose 90 minutes;
+`1:30`, `1h30` and `90` all mean 90 minutes. Route settings share these controls
+for admins and the assigned courier before departure. Endpoint changes reset a
+manual sequence and optimize towards the saved final destination.
+
+WhatsApp route links and delivery reminders use arrival plus the configured
+range. Original scheduled windows remain operational constraints. Historic
+unconfigured routes retain their previous reminder slot. An unavailable current
+range blocks the manual reminder until recalculation and review. Start route
+confirms departure for every unfinished assigned delivery together, including
+accepted and preparing orders; held kitchen/weight-settlement gates remain.
+
+## Internal combo exceptions
+
+In New order or Edit order → combo composition, each step exposes **Choose
+another item** to users with `orders.manage`. Remove a unit first if the step is
+full, then search the restaurant library and select a replacement and its size.
+**Exception · included** marks a zero-upcharge choice on this order only. Step
+quantities, per-item/size limits, pinned portions and availability still apply.
+Inactive, sold-out, weight-priced items and other combos are excluded. Other
+normal selections retain their configured supplements. The saved combo is not
+modified; saved-order editing preserves its original base price even if the
+catalog price changes. Drafts and subsequent composition edits retain the marker.
+Requires the matching API and migration 264 before this UI. Guest and POS pickers
+retain their standard choices. Copy and public help cover French, Hebrew and
+English. Synthetic browser checks:
+`npx playwright test -c playwright.redesign.config.ts internal-combo-substitutions.spec.ts internal-order-library.spec.ts`.
+
+Staff invitation activation now requests a POS PIN only for the current restaurant’s
+orders.manage or payments.manage permissions, including custom roles. Courier and
+kitchen-only activation uses password and profile only. Existing unused email links
+remain valid; failures preserve credentials and the invite for retry. Used, expired
+or ambiguous legacy links have explicit recovery via the existing staff resend
+action. No migration/environment change; deploy API before Admin.
+
+## Explicit delivery time constraints
+
+Deploy the API with migration `273_delivery_order_window_constraints.sql` before
+this client. New plans leave **Respect order time windows** disabled: optimize
+stop order first, then derive customer arrival ranges from the route. Enable it
+only when the saved order times have actually been agreed with customers. The
+choice is visible in the route summary, saved as `respect_order_windows`, and
+editable before departure. Changing it recalculates the sequence, including an
+old manual sequence. Existing routes retain their order until **Recalculate**;
+order dates and stored scheduling fields remain intact. Review reminder previews
+again after recalculation; sending remains an explicit, separate operation.
+
+Regression: `npx playwright test -c playwright.redesign.config.ts delivery-planner.spec.ts`.
+
+The matching API also returns an optional, bounded `routing_error`. Dispatch and
+courier views distinguish a provider quota or outage from an invalid address.
+Known Google positions remain visible on a Google basemap when only the road
+calculation fails; unresolved positions show a temporary service warning. Partial
+paths and arrival estimates stay hidden, and an incomplete reassignment is rejected
+before changing orders. Check Settings → Usage and quotas, then refresh and
+recalculate when the service is available. No allowance or production data change
+is part of this UI fix. The same planner browser suite covers this recovery state.
+
+## Undo an accidental route departure
+
+Orders → Deliveries offers **Undo departure** on an active route whose stops are
+all pending. Confirmation explains that out-for-delivery orders return to
+preparation, the route returns to draft and the courier remains assigned. Managers
+can then unassign and allocate to the correct courier. Existing sent messages
+remain recorded. The API rechecks all progress and ownership transactionally;
+conflicts reload the route and show localized recovery. The action is absent once
+any arrival, delivery or skipped stop is visible, and is never offered in courier
+mode. Deploy the matching API first; no environment change is required.
+
+
+## Conditional modifier positions
+
+The item-specific **Conditions and display** editor maps a format option or an
+independent single-choice modifier to 0–12 visible positions. Repeated positions
+require exactly one choice each and preserve repeated values and order through
+cart editing, API validation, POS and kitchen snapshots. The shared catalog group
+is not duplicated. Formats retain absolute prices; modifier prices remain deltas.
+Long single-choice guest lists use a searchable compact picker; the letters/digits
+presentation adds a character grid. Existing articles are not converted.
+
+Deploy API migration `274_conditional_modifier_positions.sql` and the matching
+API before these clients. Configure only after web/POS consumers are updated.
+See the three-language modifier help procedure and local synthetic regression
+tests. No production data or deployments are changed by local preparation.
+
+## Conditional option/variant dimensions
+
+Price and variants now gives each item group a role: **Determines the price** or
+**Describes the variant**. Save a priced format first, then configure descriptive
+positions from it (for example one or two Number Cake characters). **Add digits
+and letters** appends missing 0–9/A–Z options. Descriptive groups have no price or
+portion input; their per-item prices are sent as zero while the priced format
+retains its absolute price. Roles and conditions are item-specific and travel in
+the existing atomic variants sync. Existing catalogs are not converted.
+Order creation and edits preserve these selections separately from modifiers;
+tickets show their position labels. Deploy API migration 275 first. Regression:
+`npx playwright test -c playwright.modifiers.config.ts` (variant and modifier
+configuration). Public procedure: `/fr/help/menu/variants-and-sizes#conditional-positions`.
+
+
+## Unified WhatsApp order composer
+
+Order details now expose **Send a WhatsApp message** under customer contacts and in
+Actions. The orders list supports current-page selection (up to 25 orders) and the
+same composer. Filter, date, page or restaurant changes clear the selection.
+
+Choose **WhatsApp Business** for the configured approved confirmation, delivery
+reminder or satisfaction model; its saved language and attachment control the
+exact server preview. Choose **WhatsApp app** for individually editable confirmation,
+delivery information or receipt-link drafts, with customer/restaurant locale
+fallback and explicit discard protection. API free text and arbitrary model
+selection are not introduced. Workflow automations keep their saved triggers.
+
+Bulk API sends confirm the eligible count and report each order separately. Missing
+or blocked previews are excluded. A changed order stops remaining sends for review;
+a lost response retains its original dispatch identity even across channel/type
+changes. Refresh checks evidence without replay. App opening never counts as sent.
+Two orders for one phone can produce two messages, as explained in the panel.
+
+Requires the matching API read permission first: orders.manage may read the scoped
+message-template list without settings access; editing still needs settings.edit.
+No schema migration or environment change. Local regression:
+`npx playwright test -c playwright.redesign.config.ts order-whatsapp.spec.ts orders-detail-square.spec.ts orders-square.spec.ts`
+and `npx tsx --test src/lib/orders/__tests__/whatsapp-composer.test.ts`.
+Design decisions: `docs/foodyadmin-redesign/unified-whatsapp-composer.md`.
+Help contracts pin the reviewed immutable Landing documentation commit before
+PR readiness and coordinated publication.
+
+## Website menu tabs and groups
+
+On Website V3 order pages, multiple visible cartes have separate underlined tabs.
+Only the selected carte renders its items and groups. Category-menu shapes and
+visibility control the groups within that carte; hiding category navigation never
+hides the carte tabs. Switching cartes clears menu search and keeps the cart.
+The Admin interactive preview and public storefront share the same renderer.
+Synthetic browser regression: `FOODY_MENU_TABS=1 npx playwright test -c
+playwright.website-editor.config.ts menu-tabs.spec.ts` from foodyadmin.
+
+Menu-tab text and category navigation text have separate shared menu color roles:
+`menu_text` and `category_text`. **Site design → Colors → Customize menu colors →
+Category menu** exposes **Menu text** independently of **Category text**. The
+former colors carte tabs and their underline; category links, search and icons
+keep their existing roles. Automatic menu text uses the style paragraph color
+when readable against the bar, otherwise contrasting neutral ink. Explicit text
+colors remain authoritative. Each role survives draft, preview and publication
+and can be reset independently. The Wolt preset retains its dedicated palette.
+
+Weekly batch rollover: `GET /orders/series` includes current configured service
+dates even with zero orders and marks the default with optional `is_current`.
+The operational batch advances after its last service day in restaurant time.
+Home and Orders in Series mode start on that date and refresh it independently
+of new orders, while keeping history selected on the open page and explicit
+payment-attention links. Ordering windows and carte publication keep their own
+rules; no migration is required. Deploy API before Admin.
+
+## Manual weekly ordering
+
+Weekly batches accept `batch_ordering_mode: calendar | manual` (default calendar).
+Admin → Settings → Ordering & delivery → Orders & availability → Weekly batch
+offers Manual opening or According to a calendar. Save the policy, then explicitly
+open/pause using Pause online orders. Choosing manual preserves the effective pause
+and clears a scheduled reopening. Automatic intake times are retained for returning
+to calendar mode. Delivery days/windows, product rules, stock and existing orders
+are preserved. Manual orders use the operational current delivery series through
+its final service day in the restaurant timezone. Public batch timestamps are empty
+in manual mode; clients must not invent a reopening countdown. Active temporary
+test access must be disabled before public reopening. Deploy API migration
+`277_manual_batch_ordering.sql` before the clients and publish the reviewed guides
+with the feature.
+
+## Responsive category navigation
+
+Website V3 category-menu style applies to groups on desktop and mobile. Menu
+tabs remain separately underlined. Pill/rounded selections use their active
+background and text colors; underlined selections use the active text color.
+Long group headings wrap inside the page instead of widening the document.
+Synthetic Chromium/WebKit regression: from foodyadmin run
+`FOODY_MENU_TABS=1 FOODY_MENU_LAYOUT=1 npx playwright test -c
+playwright.website-editor.config.ts mobile-menu-layout.spec.ts`.
+
+## Product photos
+
+Item creation and editing accept up to ten JPEG/PNG/GIF/WebP photos (5 MB each).
+The first is the cover; open another thumbnail to make it primary. File selection,
+cover selection and removal are applied with Save. Existing-item uploads prepare
+files without committing the gallery or other form fields. Partial uploads retain
+successful files. Creation retries reuse the item and successful uploads. Explicit
+AI cover confirmation retains its existing immediate save and preserves detail photos.
+Deploy API migration 278 before this Admin and the matching guest gallery.
+Regression: `npx playwright test -c playwright.redesign.config.ts item-continuous.spec.ts`.
+
+The saved-product stock editor uses the same immediate Apply flow for library and
+series stock. Its four choices distinguish unlimited, unavailable, manually defined
+remaining quantity and recipe calculation. Recipe calculation is an explicit API
+source change and preserves frozen manual reservations. Advanced stock settings
+collapse the product-wide stock profile and describe its effective behavior;
+non-tracking profiles show a visible explanation. Apply saves only stock settings
+and the optional profile atomically. Name, price and preparation drafts remain
+local until product Save. Read failures after a confirmed write only reload data.
+Requires the API explicit recipe source (migration 279); deploy API first.
+
+## Independent order lifecycle facts
+
+Order detail keeps the configured workflow, payment badge, and existing layout.
+The optional API `order.lifecycle` v1 is scoped to exactly the displayed Order ID;
+financial checks and table sessions never replace it. Preparation and customer
+handoff use their own facts: payment, refund and commercial closure do not mark
+kitchen stages complete. Known handoff history remains visible after a refund.
+Pending alone means payment is expected and preserves the existing collection
+and hosted-link conditions; it does not prove an active attempt. Card authorizations
+remain protected, and provider claims/journals remain authoritative. Weight
+settlement keeps its specific Confirm weights action.
+Older APIs without this field keep the explicit legacy path. Advertised invalid
+or unavailable facts display unavailable status and Retry; collection, financial
+correction and handoff shortcuts remain blocked until a scoped refresh succeeds.
+Legacy WebSocket events invalidate then refresh the detail through HTTP.
+
+The existing paid-order shortcut now says **Confirm served**, **Confirm customer
+pickup**, or **Confirm delivery**, with a matching confirmation. It still invokes
+the existing order handoff endpoint, preserves permissions and balance/weight
+holds, and does not close a financial check. QR orders remain distinct.
+
+Synthetic regressions: `npx tsx --test src/lib/orders/__tests__/lifecycle*.test.ts`
+and `npx playwright test -c playwright.lifecycle.config.ts` (FR/HE/EN).
+
+
+## Exact French postal delivery coverage (local preparation)
+
+Delivery settings adds Postal codes (France), with exact five-digit strings such
+as 75016 and 01000, separately from whole-department coverage (75, 2A, 971).
+Deploy API migration 281_delivery_zone_postal_codes.sql and the matching API
+before Admin. Postal rules take precedence over other zones, with oldest-ID
+precedence for equal types. A provider-verified French postcode supplies the
+match; caller coordinates/city text cannot bypass it. Missing postal metadata
+blocks broader fallback so its fees/minimum/calendar cannot bypass a postal rule.
+Existing zones and order snapshots are not converted. Web/POS use unchanged
+server delivery decisions and do not author zone models.
+
+Local regressions: API common/delivery tests cover all three providers, exact
+coverage, country scope, leading zeros, CRUD, fee/minimum/calendar persistence,
+precedence, metadata outages and tour checks. Admin delivery-zone-state tests and
+Playwright delivery-zones.spec.ts cover FR/HE/EN form save/edit/search and the
+postal-versus-department error. Publish the qualified three-language delivery
+procedure with the compatible product release; immutable documentation pins
+require an authorized documentation commit before remote CI.
+
+
+Postal lists also accept multiline pastes, spaces and semicolons. Compatible
+postal rules for the same exact code combine their weekdays when fee, nullable
+minimum, booking mode and pickup alternative agree. Original zone records remain
+separate; incompatible settings and overlapping windows keep oldest-zone priority.
+An order address change revalidates the effective calendar even if its priority
+zone ID stays the same. No business codes, days, fees or restaurant data are seeded.
+
+## Owner courier mode
+
+Orders → Courier mode lets the active restaurant owner select a current restaurant
+courier and use the shared route view, like a superadmin. Selection does not
+replace the signed-in account or report its GPS for the courier. The API checks
+actual restaurant ownership and selected courier membership/route ownership.
+Deploy the matching API before this Admin; no migration is required.
+
+## Prepared Sumit internal checkout
+
+Compatible API/Admin/Web versions add staff-prepared pickup/delivery baskets:
+`internal_checkout: link` returns a private Foody basket URL, while `card` opens
+Sumit's hosted form in Admin. Both require the active configured Sumit provider;
+creation requires `orders.manage`, and Admin card entry additionally requires
+`payments.manage`. Recipient delivery uses the existing server-resolved zones,
+minimum and retained service date, reviews recalculated fees/discounts/total, and
+compares `expected_total_minor` again before payment. Admin card orders keep the
+staff delivery quote. No PAN/CVV enters a Foody form or API in these flows.
+
+One durable claim binds contacts and the hosted URL; retries resume the same
+page. Uncertain creation blocks another attempt. The order stays pending and
+immutable until provider confirmation; unpaid baskets expire after 24 hours via
+the cancellation/stock-release path. Saved Admin orders expose recovery actions.
+No schema or environment change is needed. See the FR/HE/EN prepared Sumit guide
+in Landing and `docs/help/reviews/sumit-internal-checkout.json`. Release requires an immutable reviewed documentation pin and coordinated
+API-first development verification. Synthetic regression tests replace Sumit;
+provider acceptance is verified separately before production promotion.
+
+## Cash eligibility and Stancer card guarantees
+
+Settings → Payments uses Yes for all customers / No for everyone when the server
+advertises a supported cash-guarantee integration. The card guarantee remains a
+separate opt-in. Prior trusted-only policies remain unchanged until an explicit
+global choice; saving VAT or tips does not widen cash eligibility. Other providers
+keep the existing Disabled / Trusted customers / All customers selector. Require a card guarantee appears only for supported
+restaurants (initially configured Stancer in EUR), or to explicitly turn off a
+previously enabled rule that became unsupported. Online-only remains prioritary.
+The option defaults off and requires settings.edit. Order payment details show
+the reservation independently from cash owed/received. payments.manage permits
+explicit confirmed full capture and read-only verification; uncertainty never
+offers a second debit. Existing cash collection records receipt and requests
+release, retaining normal POS drawer guards. Deploy API migration 282 first,
+then Admin/Web; verify Stancer sandbox cancellation before enabling a real tenant.
+Targeted browser coverage: payment-settings.spec.ts cash-guarantee cases.
+
+Internal order finalization stays inside the ticket after Continue. Staff explicitly
+choose a prepared Sumit link, hosted card collection, a received payment or pay later.
+Received payments require acknowledgement of the current amount; hosted flows trust
+API confirmation. Back keeps contact/date, and removed lines offer ten-second Undo
+including restored-draft warnings. Discounts and production controls are collapsible.
+The guest-facing prepared link continues to use the restaurant's existing Web cart.
+Synthetic regressions: `npx playwright test -c playwright.redesign.config.ts
+internal-sumit-checkout.spec.ts internal-order-library.spec.ts
+internal-combo-substitutions.spec.ts selection-controls.spec.ts`.
+
+## Pink Coffee website theme
+
+Site design → Website themes → **Pink Coffee** composes an editable home page
+and retains the existing order page, menu links and checkout policy. Its pink
+header uses the restaurant's original logo. The public renderer presents that
+logo in black only while this theme is selected. Existing unrelated pages remain
+saved and can be restored; the theme does not delete catalogue content.
+
+The main banner's **Campaign** layout supports up to six image/video slides with
+independent title, description, button, background and image framing. Slides can
+be added, reordered and removed. Autoplay defaults to off; slide duration is
+5–30 seconds (10 by default). Image/video uploads reuse the existing scoped media
+endpoints. Image framing also previews video framing when a poster is available.
+The featured-item grid offers **Card presentation → Campaign**, one/two mobile
+columns and alternating image backgrounds. Titles expose a **Display** size.
+All controls use the same draft for autosave, undo, reload, iframe preview and
+publication. Existing layouts keep their previous defaults.
+
+Deploy Web capabilities `campaign_hero: 1`, `campaign_products: 1` and
+`display_typography: 1` before enabling their editor controls. Missing capabilities
+disable only the new controls/theme and block publication only for drafts using
+the unsupported presentation; existing websites remain editable. No migration or
+new endpoint is required. Regression: `FOODY_FEATURED_REGRESSION=1
+FOODY_PREVIEW_LOW_DISK=1 npx playwright test -c playwright.website-editor.config.ts
+campaign-editor.spec.ts` (synthetic local APIs only).
+
+The optional `campaign_layout_controls: 1` renderer capability enables carousel
+control alignment, counter/playback visibility, desktop/mobile card widths and
+slide gaps. Autoplay always retains a pause control. Header navigation offers
+standard or staggered menu lines with size/thickness controls; the existing cart
+icon checkbox remains independent. Legacy sites retain their original defaults.
+Campaign grids also expose content width, row spacing and a background per real
+product ID, alongside existing per-item framing and price/button/description
+visibility. Select all visible products prepares a manual picker selection;
+Save applies those explicit IDs. The Pink Coffee preset prepares up to twelve
+products, descriptions on, prices/buttons off, and right-aligned hero controls.
+
+
+## Delivery rules by zone
+
+The zone editor groups normal delivery days, advance-order time choice and
+explicit same-day days/time/transport. Restaurant Orders & availability remains
+the common service/preparation calendar; Scheduled orders includes today. A
+collapsed default preview is distinct from Simulate an order, which checks saved
+basket/address/date calendars without creating an order or reserving stock.
+The simulation needs existing menu and delivery access. The new editor is gated
+by the zone-list capability and rejects old-server omissions. Deploy API first;
+an active legacy global policy must be converted before explicit zone rules.
+Existing guest Web already supports per-date time confirmation and estimates.
+
+The saved basket simulation in Orders & availability accepts an order date/time
+in the effective restaurant timezone, displays its weekday and keeps the receiving
+date on or after that day. Now reloads the server clock through the protected
+simulation endpoint. Current saved rules and ready stock are used, including for
+past references; it neither reconstructs history nor creates/reserves an order,
+stock, courier or payment. Deploy the private simulation API before this interface.
+
+
+## Carte groups from the item editor
+
+Item creation and editing can select draft groups or stage a new group under an
+existing carte without leaving the article. Choices, temporary group keys and
+explicit series dates are retained in the local new-item draft. Nothing writes a
+group until the article is saved. Saving updates only the item's memberships in
+freshly read private carte drafts, preserving other editorial and stock changes.
+The API's existing optimistic revisions detect concurrent saves. Stable temporary
+keys let an explicit retry verify an uncertain save without duplicating a group.
+Publication remains a separate action, explained in the save confirmation.
+After partial creation, item details stay locked while group choices remain editable.
+Regression: `npx tsx --test src/lib/item-menu-assignments.test.ts` and
+`npx playwright test -c playwright.redesign.config.ts item-menu-assignment.spec.ts`.
+Publish the matching FR/HE/EN help and embedded API corpus with this client.
+
+
+## Event handover calendar and delivery fees
+
+Event finalization keeps a free handover date and time window, independent of
+weekly carte series, while ordinary orders keep their series selector. Delivery
+fees are entered in Fulfillment before payment intent. Returning to articles
+preserves the fee during composition; persisted drafts still exclude financial
+inputs. A private link can retain a staff fee (including zero) by submitting
+`delivery_fee_fixed: true` alongside `delivery_fee`. A blank field omits both
+and retains address-based pricing. Deploy the compatible API before Admin.
+Synthetic regressions: `internal-sumit-checkout.spec.ts`.
+
+
+## Manual order steps (4 November 2026)
+
+New-order finalization has Reception and customer, then Payment and confirmation;
+Event / Catering inserts Event between them. Visited step titles and Previous
+retain all in-memory fields, including payment choice, delivery quotes and discounts.
+Continue validates required fields and focuses the first error; the correction list
+opens earlier steps and collapsed optional sections. All invalid controls receive
+an outline and a linked inline message. Equal start/end handover windows remain
+invalid with a specific explanation; an event at the handover end is accepted.
+An event starting before handover finishes produces a nonblocking warning.
+Recipient-provided details remain deferrable through the explicit Foody-link choice.
+Only the final step asks Add to production plan with mandatory Yes/No radios;
+neither is selected initially and earlier steps have no production banner.
+The choice survives step/payment changes. No also excludes automatically eligible
+orders after scheduling/payment. Yes retains prepared-link/event confirmation gates. Optional event date/address/contact reuse is explicit and never
+silently synchronizes later edits. Deploy the compatible API accepting optional staff production_plan before this UI.
+Guest and older POS clients retain their existing omitted-field behavior; the
+server owns the stored metadata. No schema migration is needed.
+
+Synthetic acceptance: `FOODY_PREVIEW_PRODUCTION=1 FOODY_PREVIEW_LOW_DISK=1 npx
+playwright test -c playwright.redesign.config.ts internal-sumit-checkout.spec.ts
+internal-combo-substitutions.spec.ts` (41 passing). The adjacent library submission
+assertion still expects a carte item without its existing source_menu_id; this
+payload is unchanged by this feature. The FR/HE/EN help and identical API support
+corpus are prepared together. Documentation contracts pin the reviewed immutable Landing commit for CI;
+release promotes the same verified develop artifacts.
+
+## Transaction history workspace
+
+The restaurant Transactions destination requires payments.view or payments.manage and reads the same /api/v1/transactions projection as POS. Search, dates, channel and payment-method filters retain restaurant headers and query scoping. Details is read-only; gross confirmed collection and locally recorded returns remain separate by currency. Stancer, Sumit and Verifone keep their actual origins, without changing POS terminal providers. An unavailable original order never removes an immutable cash tender or grants a refund. Publish the matching FR/HE/EN transactions guide with the compatible API/Admin/POS release.
+
+
+## Configurable production and delivery intake (local preparation)
+
+Compatible API migration 288 adds an independent Products already prepared counter and receiving-date validity in a saved article’s Stock & availability section. Apply saves only that counter with its current revision; conflicts retain input and require Reload current stock. Delivery zones advertise order-deadline support before exposing day-offset/time controls. Empty/default policies retain existing behavior. These settings are restaurant-owned and do not configure Lovely or other tenants automatically.
+
+## Versioned plans and licence quotas (development)
+
+The matching migration 320/API provides editable public modules, composed plans,
+prices and categorized capabilities. Backoffice publishes a revision; Landing
+Pricing reads the same environment; Admin reviews purchased rights and paid
+additions. Employee accounts and physical POS devices use separate quotas.
+Accepted contracts and invitations retain their version. See the synchronized
+FR/HE/EN billing, staff and catalogue help for the sandbox test procedures.
+
+## Reviewed commercial grid — 16 November 2026
+
+The software catalogue uses three independent modules: Restaurant 590 ILS/month
+with 2 active POS devices, Orders 590 standalone, and Kitchen 890 with 1 chef and
+1 KDS. Restaurant + Orders is 990 with 2 devices; recommended Foody Integral is
+1,790 with 3 devices, 1 chef and 1 KDS. Additional active POS devices cost 149.
+All prices exclude VAT and are per site. Personal POS accounts are not charged
+per employee on these offers; historical named-user grants keep their rules.
+Restaurant includes the table-QR web interface; remote ordering remains Orders.
+Hardware, setup, payment services and options are separate.
+
+The API owns the versioned catalogue. Its reviewed seed is
+`foodyserver/internal/entitlements/offer-grid.json`; Landing keeps the identical
+marketing grid. In development, **Load reviewed software offers** prepares the
+Backoffice draft without publishing it or overwriting equipment/payment prices.
+Automatic bundles apply only to new exact-module selections and never remove
+features or capacity. Saved quotations, invitations, trials, negotiated prices
+and accepted grants retain their snapshots. Production activation requires the
+normal coordinated API/client release and catalogue review.
+
+Dispatch opens on the restaurant’s current service day. A dated dispatch link and the next planned day shortcut support upcoming deliveries. Managers can review each mistaken incident before undoing a departure. The courier, date, stop order and original incident audit are retained. A recorded arrival or receipt blocks the correction. Deploy the matching API before Admin.

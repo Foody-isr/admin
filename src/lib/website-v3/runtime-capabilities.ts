@@ -1,4 +1,4 @@
-import type { DraftStatePayload } from "./types";
+import {sectionKey, type DraftStatePayload, type FieldError} from "./types";
 
 const REQUIRED_PROTOCOL = "foody.website-v3";
 const REQUIRED_VERSION = 1;
@@ -13,6 +13,13 @@ const REQUIRED_PAGE_TYPES = [
 const REQUIRED_SURFACES = ["page", "checkout"] as const;
 
 export type WebsiteV3RuntimeCapabilities = {
+  mobile_experience?: 1;
+  mobile_app_home?: 1;
+  site_typography?: 1;
+  campaign_layout_controls?: 1;
+  campaign_hero?: 1;
+  campaign_products?: 1;
+  display_typography?: 1;
   protocol: typeof REQUIRED_PROTOCOL;
   version: number;
   editor_catalog: 2;
@@ -22,6 +29,9 @@ export type WebsiteV3RuntimeCapabilities = {
   text_section_dimensions: 1;
   video_playback: 1;
   video_height: 1;
+  video_carousel?: 1;
+  responsive_video_sections?: 1;
+  web_story_player?: 1;
   receipt_editor: 1;
   order_list_styles: 1;
   order_wolt_preset: 1;
@@ -32,6 +42,71 @@ export type WebsiteV3RuntimeCapabilities = {
     version: typeof REQUIRED_RENDERER_VERSION;
   };
 };
+
+/** Rejects drafts using an optional section feature absent from the selected renderer. */
+export function campaignRuntimeErrors(state: DraftStatePayload, capabilities: WebsiteV3RuntimeCapabilities | null, translate?: (key: string) => string): FieldError[] {
+  const errors: FieldError[] = state.sections.flatMap(section => {
+    if (!section.is_visible) return [];
+    const layoutControls = section.section_type === "hero_banner" && section.layout === "campaign"
+      ? (section.settings.controls_alignment !== undefined && section.settings.controls_alignment !== "center")
+        || section.settings.show_counter === false || section.settings.show_playback_control === false
+        || (section.settings.card_width_percent !== undefined && section.settings.card_width_percent !== 92)
+        || (section.settings.card_width_percent_mobile !== undefined && section.settings.card_width_percent_mobile !== 90)
+        || section.settings.card_gap !== undefined
+      : section.section_type === "menu_highlights" && section.settings.card_presentation === "campaign"
+        && ((section.settings.item_image_backgrounds && typeof section.settings.item_image_backgrounds === "object" && Object.keys(section.settings.item_image_backgrounds).length > 0)
+          || (section.settings.content_max_width !== undefined && section.settings.content_max_width !== 1440)
+          || (section.settings.row_spacing !== undefined && section.settings.row_spacing !== Number(section.settings.column_spacing ?? 2) * 10));
+    const responsiveVideoSettings = section.section_type === "video" && section.layout === "carousel"
+      ? section.settings.mobile_at_end === true || section.settings.reel_preview_autoplay === true
+      : section.section_type === "hero_banner" && section.layout === "split"
+        && (section.settings.mobile_media_first === true || section.settings.hide_video_playback_button === true);
+    const missing = section.section_type === "video" && section.layout === "carousel" && capabilities?.video_carousel !== 1
+      ? "video_carousel"
+      : section.section_type === "video" && section.layout === "carousel" && section.settings.web_story_player === true && capabilities?.web_story_player !== 1
+        ? "web_story_player"
+      : responsiveVideoSettings && capabilities?.responsive_video_sections !== 1 ? "responsive_video_sections"
+      : layoutControls && capabilities?.campaign_layout_controls !== 1 ? "campaign_layout_controls"
+      : section.section_type === "hero_banner" && section.layout === "campaign" && capabilities?.campaign_hero !== 1
+      ? "campaign_hero"
+      : section.section_type === "menu_highlights" && section.settings.card_presentation === "campaign" && capabilities?.campaign_products !== 1
+        ? "campaign_products"
+        : Object.entries(section.settings).some(([key,value]) => key.endsWith("_size") && value === "display") && capabilities?.display_typography !== 1
+          ? "display_typography" : null;
+    const messages = {
+      responsive_video_sections: ["editorResponsiveVideoUnsupported", "Mettez à jour le site public pour utiliser ces réglages vidéo."],
+      video_carousel: ["editorReelsUnsupported", "Mettez à jour le site public pour utiliser le carrousel vidéo."],
+      web_story_player: ["editorWebStoryPlayerUnsupported", "Mettez à jour le site public pour utiliser le lecteur Web Stories."],
+      campaign_layout_controls:["campaignUnsupportedLayoutControls","Mettez à jour le rendu public avant de publier ces réglages de présentation."],
+      campaign_hero:["campaignUnsupportedHero","Le rendu public doit être mis à jour avant de publier ce diaporama."],
+      campaign_products:["campaignUnsupportedProducts","Le rendu public doit être mis à jour avant de publier ces cartes."],
+      display_typography:["campaignUnsupportedDisplay","Le rendu public doit être mis à jour avant de publier ces grands titres."],
+    };
+    return missing ? [{fieldId: "section.layout", message: translate ? translate(messages[missing][0]) : messages[missing][1],sectionKey:sectionKey(section),sectionPanel:"appearance" as const}] : [];
+  });
+  const config = state.config.nav_layout as Record<string, unknown> | undefined;
+  if (config?.mobile_experience && capabilities?.mobile_experience !== 1) {
+    errors.push({
+      fieldId: "site.mobile_experience",
+      message: translate ? translate("editorMobileUnavailable") : "Mettez à jour Foody Web avant de publier l’expérience mobile.",
+    });
+  }
+  const mobile = config?.mobile_experience as { home?: { enabled?: boolean } } | undefined;
+  if (mobile?.home?.enabled && capabilities?.mobile_experience === 1 && capabilities.mobile_app_home !== 1) {
+    errors.push({
+      fieldId: "site.mobile_experience",
+      message: translate ? translate("editorMobileHomeUnavailable") : "Mettez à jour Foody Web pour publier l’accueil de l’app.",
+    });
+  }
+  const header = config?.header as Record<string, unknown> | undefined;
+  const navigation = header?.navigation as Record<string, unknown> | undefined;
+  if (navigation && capabilities?.campaign_layout_controls !== 1 && (
+    navigation.hamburger_style === "staggered" ||
+    (navigation.hamburger_size !== undefined && navigation.hamburger_size !== 24) ||
+    (navigation.hamburger_stroke !== undefined && navigation.hamburger_stroke !== 1.5)
+  )) errors.push({fieldId:"site.header.navigation.hamburger_style",message:translate ? translate("campaignUnsupportedLayoutControls") : "Mettez à jour le rendu public avant de publier ces réglages de présentation."});
+  return errors;
+}
 
 /** Ensures the selected public storefront can render every Website V3 draft the Admin can publish. */
 export async function requireWebsiteV3RuntimeCapabilities(

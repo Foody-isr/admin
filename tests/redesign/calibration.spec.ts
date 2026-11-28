@@ -5,7 +5,7 @@ async function install(page: Page, options: {locale?: string; theme?: string; em
   const fixture = createFixture(options);
   await page.addInitScript(({locale,theme,authenticated}) => {
     if (authenticated) {
-    localStorage.setItem('foody_restaurant_token', 'isolated-ui-fixture');
+    localStorage.setItem('foody_restaurant_portal_session', 'fp1p.e30.fixture.00');
     localStorage.setItem('foody_restaurant_user', JSON.stringify({id:1,full_name:'Équipe démo',role:'owner',email:'demo@foody.test'}));
     localStorage.setItem('foody_restaurant_ids', '[1,2]');
     }
@@ -75,11 +75,11 @@ test('empty dashboard has no fabricated green comparison',async({page})=>{
 
 test('mobile menu traps focus and returns to the trigger',async({page})=>{
   await page.setViewportSize({width:375,height:812});await install(page);await page.goto('/1/dashboard');
-  const menu=page.getByRole('button',{name:'Articles et cartes',exact:true});await menu.click();
-  await expect(page.getByRole('dialog',{name:'Articles et cartes'})).toBeVisible();
+  const menu=page.getByRole('button',{name:'Navigation principale',exact:true});await menu.click();
+  await expect(page.getByRole('dialog',{name:'Navigation principale'})).toBeVisible();
   for (let i=0;i<20;i++) {
     await page.keyboard.press('Tab');
-    expect(await page.getByRole('dialog',{name:'Articles et cartes'}).evaluate(el=>el.contains(document.activeElement))).toBe(true);
+    expect(await page.getByRole('dialog',{name:'Navigation principale'}).evaluate(el=>el.contains(document.activeElement))).toBe(true);
   }
   await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(menu).toBeFocused();
@@ -236,11 +236,11 @@ for (const variant of [{locale:'fr',theme:'light',width:375,height:812},{locale:
     await expect(ticket).toContainText('96.00');
     expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);
     await page.screenshot({path:testInfo.outputPath('new-order.png'),fullPage:true,animations:'disabled'});
-    await ticket.getByRole('button',{name:variant.locale==='fr'?/^Encaisser/:/^תשלום/}).click();
-    const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
+    await ticket.getByRole('button',{name:variant.locale==='fr'?'Continuer':'המשך'}).click();
+    const dialog=page.getByRole('region',{name:variant.locale==='fr'?'Finaliser la commande':'סיום ההזמנה',exact:true});await expect(dialog).toBeVisible();
     await expect.poll(async()=>{const box=await dialog.boundingBox();return !!box && box.x>=-1 && box.x+box.width<=variant.width+1;}).toBe(true);
     await page.screenshot({path:testInfo.outputPath('checkout.png'),fullPage:true,animations:'disabled'});
-    await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
+    await dialog.getByRole('button',{name:variant.locale==='fr'?'Retour aux articles':'חזרה לפריטים',exact:true}).click();await expect(dialog).toBeHidden();
     await expect(ticket).toContainText('96.00');
     expect(fixture.unhandled).toEqual([]);expect(fixture.writes).toEqual([]);
   });
@@ -563,7 +563,7 @@ test('reset password retains the draft after failure and follows the existing se
   await expect(page.getByRole('status')).toContainText('Password Updated');
   expect(payload).toEqual({token:'reset-demo',password:'local-demo-only'});
   await expect(page).toHaveURL(/\/select-restaurant$/);
-  expect(await page.evaluate(()=>!!localStorage.getItem('foody_restaurant_token'))).toBe(true);
+  expect(await page.evaluate(()=>!!localStorage.getItem('foody_restaurant_portal_session'))).toBe(true);
 });
 
 for (const variant of [{locale:'fr',theme:'light',width:375,height:812},{locale:'he',theme:'dark',width:1440,height:1000}]) {
@@ -584,7 +584,7 @@ for (const variant of [{locale:'fr',theme:'light',width:375,height:812},{locale:
     fail=false;await page.locator('form button[type="submit"]').click();
     await expect(page.locator('main h1')).toBeVisible();await expect(page.locator('#setup-posPin')).toHaveCount(0);
     expect(payload).toEqual({token:'staff-demo',password:'local-demo-only',full_name:'Équipe démo',pos_pin:'123456'});
-    expect(await page.evaluate(()=>localStorage.getItem('foody_restaurant_token'))).toBeNull();
+    expect(await page.evaluate(()=>localStorage.getItem('foody_restaurant_portal_session'))).toBeNull();
     await expect(page.locator('.card button')).toHaveCount(0);
     await page.screenshot({path:testInfo.outputPath('setup-staff-ready.png'),fullPage:true,animations:'disabled'});
     expect(fixture.unhandled).toEqual([]);
@@ -621,7 +621,7 @@ test('owner setup reports an unavailable download without undoing successful act
   await expect(page.getByRole('heading',{name:'Tout est prêt !',exact:true})).toBeVisible();
   await expect(page.getByRole('status').filter({hasText:'Le lien de téléchargement'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Aller au tableau de bord',exact:true})).toBeVisible();
-  expect(await page.evaluate(()=>!!localStorage.getItem('foody_restaurant_token'))).toBe(true);
+  expect(await page.evaluate(()=>!!localStorage.getItem('foody_restaurant_portal_session'))).toBe(true);
 });
 
 for (const variant of [{locale:'fr',theme:'light',width:375,height:812},{locale:'he',theme:'dark',width:1440,height:1000}]) {
@@ -1223,34 +1223,57 @@ for(const existing of [false,true]){
   });
 }
 
-for(const variant of [{locale:'fr',theme:'light',width:375,height:1000,tab:'Composition',step:'Étape 1',search:'Rechercher articles ou catégories',upcharge:'Supplément',name:'Nom',save:'Enregistrer'},{locale:'he',theme:'dark',width:1440,height:1000,tab:'הרכב',step:'שלב 1',search:'חיפוש פריטים או קטגוריות',upcharge:'תוספת',name:'שם',save:'שמור'}]){
-  test(`combo implicit first step preserves the selected item and surcharge ${variant.locale}`,async({page},info)=>{
-    const fixture=await install(page,variant);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[]});await page.setViewportSize(variant);await page.goto('/1/menu/items/1');const editor=page.getByRole('dialog').first();await editor.getByRole('tab',{name:variant.tab,exact:true}).click();await editor.getByRole('textbox',{name:variant.search,exact:true}).fill('Focaccia');await editor.getByRole('complementary').getByRole('button',{name:/^Focaccia/}).click();const step=editor.getByRole('region',{name:variant.step,exact:true});await expect(step).toBeVisible();await step.getByRole('textbox',{name:`${variant.upcharge} — ${fixture.items[1].name}`,exact:true}).fill('5');await step.getByRole('textbox',{name:variant.name,exact:true}).fill('Choix du plat · מנה');await page.screenshot({path:info.outputPath('existing-item-combo-composition.png'),fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);await editor.getByRole('button',{name:variant.save,exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items[0]).toMatchObject({item_type:'combo',combo_steps:[{name:'Choix du plat · מנה',min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,price_delta:5,force_off_carte:true}]}]});expect(fixture.unhandled).toEqual([]);
+async function installComboEditor(page: Page, options: Parameters<typeof install>[1] = {}) {
+  const fixture = await install(page, options);
+  await page.route('**/api/v1/menu/menus/1/draft?*', async route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    const menu = fixture.menus[0];
+    const series = new URL(route.request().url()).searchParams.get('serie_date') ?? '';
+    const groups = menu.groups.map(group => ({
+      key: String(group.id),
+      id: group.id,
+      name: group.name,
+      item_ids: group.items.map(item => item.id),
+    }));
+    await route.fulfill({
+      json: { menu_id: menu.id, series_key: series, payload: { groups } },
+    });
+  });
+  await page.route('**/api/v1/menu/items/*/prepared-stock', route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({ json: { quantity: null, revision: 0, available_until: '' } });
+  });
+  return fixture;
+}
+
+for(const variant of [{locale:'fr',theme:'light',width:375,height:1000,addStep:'Nouvelle étape',addItems:'Ajouter des articles',step:'Étape 1',search:'Rechercher articles ou catégories',upcharge:'Supplément',name:'Nom',save:'Enregistrer'},{locale:'he',theme:'dark',width:1440,height:1000,addStep:'שלב חדש',addItems:'הוספת פריטים',step:'שלב 1',search:'חיפוש פריטים או קטגוריות',upcharge:'תוספת',name:'שם',save:'שמור'}]){
+  test(`combo manual step preserves the selected item and surcharge ${variant.locale}`,async({page},info)=>{
+    const fixture=await installComboEditor(page,variant);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[]});await page.setViewportSize(variant);await page.goto('/1/menu/items/1');const editor=page.locator('#item-composition');await editor.getByRole('button',{name:variant.addStep,exact:true}).click();await editor.getByRole('button',{name:variant.addItems,exact:true}).click();await editor.getByRole('textbox',{name:variant.search,exact:true}).fill('Focaccia');await editor.getByRole('button',{name:/^Focaccia/}).click();const step=editor.getByRole('region',{name:variant.step,exact:true});await expect(step).toBeVisible();await step.getByRole('textbox',{name:`${variant.upcharge} — ${fixture.items[1].name}`,exact:true}).fill('5');await step.getByRole('textbox',{name:variant.name,exact:true}).fill('Choix du plat · מנה');await page.screenshot({path:info.outputPath('existing-item-combo-composition.png'),fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);await page.getByRole('button',{name:variant.save,exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items[0]).toMatchObject({item_type:'combo',combo_steps:[{name:'Choix du plat · מנה',min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,price_delta:5,force_off_carte:true}]}]});expect(fixture.unhandled).toEqual([]);
   });
 }
 
-test('combo bulk add uses visible catalogue matches and creates a single step',async({page})=>{
-  const fixture=await install(page);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[]});await page.goto('/1/menu/items/1');const editor=page.getByRole('dialog').first();await editor.getByRole('tab',{name:/^Composition(?: \d+)?$/,exact:true}).click();await editor.getByRole('textbox',{name:'Rechercher articles ou catégories',exact:true}).fill('Focaccia');await editor.getByRole('button',{name:'tout ajouter — Cuisine',exact:true}).click();await expect(editor.getByRole('region',{name:'Étape 1',exact:true})).toBeVisible();await expect(editor.getByRole('textbox',{name:/^Supplément — /})).toHaveCount(1);await editor.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items[0]).toMatchObject({combo_steps:[{source_type:'explicit',items:[{menu_item_id:2}]}]});expect(fixture.unhandled).toEqual([]);
+test('combo bulk add uses visible matches within the active manual step',async({page})=>{
+  const fixture=await installComboEditor(page);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[]});await page.goto('/1/menu/items/1');const editor=page.locator('#item-composition');await editor.getByRole('button',{name:'Nouvelle étape',exact:true}).click();await editor.getByRole('button',{name:'Ajouter des articles',exact:true}).click();await editor.getByRole('textbox',{name:'Rechercher articles ou catégories',exact:true}).fill('Focaccia');await editor.getByRole('button',{name:'tout ajouter — Cuisine',exact:true}).click();await expect(editor.getByRole('region',{name:'Étape 1',exact:true})).toBeVisible();await expect(editor.getByRole('textbox',{name:/^Supplément — /})).toHaveCount(1);await page.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items[0]).toMatchObject({combo_steps:[{source_type:'explicit',items:[{menu_item_id:2}]}]});expect(fixture.unhandled).toEqual([]);
 });
 
-test('combo closed step uses sibling controls and confirms removal with focus restoration',async({page},info)=>{
-  const fixture=await install(page);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[{id:1,name:'Choix du plat',min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,price_delta:0}]}]});await page.goto('/1/menu/items/1');const editor=page.getByRole('dialog').first();await editor.getByRole('tab',{name:/^Composition(?: \d+)?$/,exact:true}).click();expect(await editor.locator('button button').count()).toBe(0);const remove=editor.getByRole('button',{name:"Supprimer l'étape",exact:true});await remove.click();await page.screenshot({path:info.outputPath('existing-item-combo-remove-step.png'),fullPage:true});await page.keyboard.press('Escape');await expect(remove).toBeFocused();await expect(editor.getByRole('button',{name:'Choix du plat',exact:true})).toBeVisible();await remove.click();await page.getByRole('alertdialog').getByRole('button',{name:'Supprimer',exact:true}).click();await expect(editor.getByRole('button',{name:'Choix du plat',exact:true})).toHaveCount(0);expect(fixture.writes).toEqual([]);expect(fixture.unhandled).toEqual([]);
+test('combo step confirms removal and restores focus after cancel',async({page},info)=>{
+  const fixture=await installComboEditor(page);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[{id:1,name:'Choix du plat',min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,price_delta:0}]}]});await page.goto('/1/menu/items/1');const editor=page.locator('#item-composition');expect(await editor.locator('button button').count()).toBe(0);await editor.getByRole('button',{name:'Choix du plat',exact:true}).click();const remove=editor.getByRole('button',{name:"Supprimer l'étape",exact:true});await remove.click();await page.screenshot({path:info.outputPath('existing-item-combo-remove-step.png'),fullPage:true});await page.keyboard.press('Escape');await expect(remove).toBeFocused();await expect(editor.getByRole('region',{name:'Choix du plat',exact:true})).toBeVisible();await remove.click();await page.getByRole('alertdialog').getByRole('button',{name:'Supprimer',exact:true}).click();await expect(editor.getByRole('button',{name:'Choix du plat',exact:true})).toHaveCount(0);expect(fixture.writes).toEqual([]);expect(fixture.unhandled).toEqual([]);
 });
 
 test('combo read-only role can inspect a step without modifying its price or rules',async({page})=>{
-  const fixture=await install(page,{permissions:['menu.view']});Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[{id:1,name:'Choix du plat',min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,price_delta:0}]}]});await page.goto('/1/menu/items/1');const editor=page.getByRole('dialog').first();await editor.getByRole('tab',{name:/^Composition(?: \d+)?$/,exact:true}).click();await expect(editor.getByRole('textbox',{name:'Prix de base',exact:true})).toBeDisabled();await editor.getByRole('button',{name:'Choix du plat',exact:true}).click();const step=editor.getByRole('region',{name:'Choix du plat',exact:true});await expect(step.getByRole('textbox',{name:'Nom',exact:true})).toBeDisabled();await expect(step.getByRole('textbox',{name:'Min',exact:true})).toBeDisabled();await expect(step.getByRole('button',{name:'Carte (groupe)',exact:true})).toBeDisabled();await expect(editor.getByRole('button',{name:"Supprimer l'étape",exact:true})).toHaveCount(0);expect(fixture.writes).toEqual([]);expect(fixture.unhandled).toEqual([]);
+  const fixture=await installComboEditor(page,{permissions:['menu.view']});Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[{id:1,name:'Choix du plat',min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,price_delta:0}]}]});await page.goto('/1/menu/items/1');const editor=page.locator('#item-composition');await editor.getByRole('button',{name:'Choix du plat',exact:true}).click();const step=editor.getByRole('region',{name:'Choix du plat',exact:true});await expect(step.getByRole('textbox',{name:'Nom',exact:true})).toBeDisabled();await expect(step.getByRole('textbox',{name:'Min',exact:true})).toBeDisabled();await expect(step.getByRole('button',{name:'Groupe de carte',exact:true})).toBeDisabled();await expect(editor.getByRole('button',{name:"Supprimer l'étape",exact:true})).toHaveCount(0);expect(fixture.writes).toEqual([]);expect(fixture.unhandled).toEqual([]);
 });
 
 test('combo dynamic group retries its authoritative preview and preserves size and item caps',async({page},info)=>{
-  const fixture=await install(page);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[{id:1,name:'Choix du plat',min_picks:1,max_picks:2,source_type:'explicit',items:[{menu_item_id:2,price_delta:0}]}]});Object.assign(fixture.items[1],{option_sets:[fixture.optionSets[0]]});let fail=true;await page.route('**/api/v1/menu/combo/resolve-preview?*',route=>fail?route.fulfill({status:503,json:{error:'Source indisponible'}}):route.fallback());await page.goto('/1/menu/items/1');const editor=page.getByRole('dialog').first();await editor.getByRole('tab',{name:/^Composition(?: \d+)?$/,exact:true}).click();await editor.getByRole('button',{name:'Choix du plat',exact:true}).click();const step=editor.getByRole('region',{name:'Choix du plat',exact:true});await step.getByRole('button',{name:'Carte (groupe)',exact:true}).click();await expect(page.getByRole('alertdialog')).toContainText('supprimera la sélection');await page.getByRole('alertdialog').getByRole('button',{name:'Confirmer',exact:true}).click();await step.getByRole('combobox',{name:'Choisir un groupe de carte…',exact:true}).selectOption('1');await expect(step.getByRole('alert')).toContainText('Aperçu indisponible');fail=false;await step.getByRole('button',{name:'Réessayer',exact:true}).click();await expect(step).toContainText('2 article(s) disponible(s) au client');await step.getByLabel('Max — À partager',{exact:true}).fill('1');await step.getByLabel('Max du même article',{exact:true}).fill('2');await step.getByRole('combobox',{name:'+ Limiter un article précis…',exact:true}).selectOption('2');await step.getByLabel(`Max du même article — ${fixture.items[1].name}`,{exact:true}).fill('1');await page.screenshot({path:info.outputPath('existing-item-combo-group.png'),fullPage:true});await editor.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items[0]).toMatchObject({combo_steps:[{source_type:'group',source_group_id:1,source_variant_label:null,max_per_item:2,item_limits:[{menu_item_id:2,max_qty:1}],variant_rules:[{variant_label:'Individuelle',min_picks:0,max_picks:0},{variant_label:'À partager',min_picks:0,max_picks:1}],items:[]}]});expect(fixture.unhandled).toEqual([]);
+  const fixture=await installComboEditor(page);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[{id:1,name:'Choix du plat',min_picks:1,max_picks:2,source_type:'explicit',items:[{menu_item_id:2,price_delta:0}]}]});Object.assign(fixture.items[1],{option_sets:[{...fixture.optionSets[0], options:fixture.optionSets[0].options.map(option=>({...option,size_id:option.id+100}))}]});let fail=true;await page.route('**/api/v1/menu/combo/resolve-preview?*',route=>fail?route.fulfill({status:503,json:{error:'Source indisponible'}}):route.fallback());await page.goto('/1/menu/items/1');const editor=page.locator('#item-composition');await editor.getByRole('button',{name:'Choix du plat',exact:true}).click();const step=editor.getByRole('region',{name:'Choix du plat',exact:true});await step.getByRole('button',{name:'Groupe de carte',exact:true}).click();await expect(page.getByRole('alertdialog')).toContainText('Le changement de source efface');await page.getByRole('alertdialog').getByRole('button',{name:'Confirmer',exact:true}).click();await step.getByRole('combobox',{name:'Choisir un groupe de carte…',exact:true}).selectOption('1');await expect(step.getByRole('alert')).toContainText('Aperçu indisponible');fail=false;await step.getByRole('button',{name:'Réessayer',exact:true}).click();await expect(step).toContainText('2 choix disponibles');await step.getByText('Limites par taille (optionnel)',{exact:true}).click();await step.getByLabel('Max — À partager',{exact:true}).fill('1');await step.getByText('Limites par article',{exact:true}).click();await step.getByLabel('Max du même article',{exact:true}).fill('2');await step.getByRole('combobox',{name:'+ Limiter un article précis…',exact:true}).selectOption('2');await step.getByLabel(`Max du même article — ${fixture.items[1].name}`,{exact:true}).fill('1');await page.screenshot({path:info.outputPath('existing-item-combo-group.png'),fullPage:true});await page.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items[0]).toMatchObject({combo_steps:[{source_type:'group',source_group_id:1,source_variant_label:null,max_per_item:2,item_limits:[{menu_item_id:2,max_qty:1}],variant_rules:expect.arrayContaining([expect.objectContaining({size_id:101,min_picks:0,max_picks:0}),expect.objectContaining({size_id:102,min_picks:0,max_picks:1})]),items:[]}]});expect(fixture.unhandled).toEqual([]);
 });
 
 test('combo source variants preserve inclusion, default ordering and price deltas on mobile',async({page},info)=>{
-  const fixture=await install(page);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[{id:1,name:'Choix du plat',min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,option_id:1,price_delta:0},{menu_item_id:2,option_id:2,price_delta:5}]}]});Object.assign(fixture.items[1],{option_sets:[fixture.optionSets[0]]});await page.setViewportSize({width:375,height:1000});await page.goto('/1/menu/items/1');const editor=page.getByRole('dialog').first();await editor.getByRole('tab',{name:/^Composition(?: \d+)?$/,exact:true}).click();await editor.getByRole('button',{name:'Choix du plat',exact:true}).click();const step=editor.getByRole('region',{name:'Choix du plat',exact:true});await step.getByRole('textbox',{name:'Supplément — À partager',exact:true}).fill('7');await step.getByRole('button',{name:'Définir défaut — À partager',exact:true}).click();await step.getByRole('button',{name:'Inclure cette variante — Individuelle',exact:true}).click();await expect(step.getByRole('textbox',{name:'Supplément — Individuelle',exact:true})).toBeDisabled();await step.getByRole('textbox',{name:'Supplément — À partager',exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('existing-item-combo-variants-mobile.png'),fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);await editor.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items[0]).toMatchObject({combo_steps:[{items:[{menu_item_id:2,option_id:2,price_delta:7}]}]});expect(fixture.unhandled).toEqual([]);
+  const fixture=await installComboEditor(page);Object.assign(fixture.items[0],{item_type:'combo',combo_steps:[{id:1,name:'Choix du plat',min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,option_id:1,price_delta:0},{menu_item_id:2,option_id:2,price_delta:5}]}]});Object.assign(fixture.items[1],{option_sets:[fixture.optionSets[0]]});await page.setViewportSize({width:375,height:1000});await page.goto('/1/menu/items/1');const editor=page.locator('#item-composition');await editor.getByRole('button',{name:'Choix du plat',exact:true}).click();const step=editor.getByRole('region',{name:'Choix du plat',exact:true});await step.getByRole('textbox',{name:'Supplément — À partager',exact:true}).fill('7');await step.getByRole('button',{name:'Définir défaut — À partager',exact:true}).click();await step.getByRole('button',{name:'Inclure cette variante — Individuelle',exact:true}).click();await expect(step.getByRole('textbox',{name:'Supplément — Individuelle',exact:true})).toBeDisabled();await step.getByRole('textbox',{name:'Supplément — À partager',exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:info.outputPath('existing-item-combo-variants-mobile.png'),fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);await page.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items[0]).toMatchObject({combo_steps:[{items:[{menu_item_id:2,option_id:2,price_delta:7}]}]});expect(fixture.unhandled).toEqual([]);
 });
 
 test('combo new item saves its first source selection with a base price',async({page})=>{
-  const fixture=await install(page);await page.goto('/1/menu/items/new');const editor=page.getByRole('dialog').first();await editor.locator('#menu-item-name').fill('Menu de démonstration');await editor.getByRole('radio',{name:/^Combo/}).click();await editor.getByRole('tab',{name:'Composition',exact:true}).click();await editor.getByRole('textbox',{name:'Prix de base',exact:true}).fill('65');await editor.getByRole('textbox',{name:'Rechercher articles ou catégories',exact:true}).fill('Focaccia');await editor.getByRole('complementary').getByRole('button',{name:/^Focaccia/}).click();await editor.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items.at(-1)).toMatchObject({name:'Menu de démonstration',price:65,item_type:'combo',combo_steps:[{min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,price_delta:0}]}]});expect(fixture.writes.filter(path=>path==='/api/v1/menu/items')).toHaveLength(1);expect(fixture.unhandled).toEqual([]);
+  const fixture=await installComboEditor(page);await page.goto('/1/menu/items/new');const editor=page.locator('#item-composition');await page.locator('#menu-item-name').fill('Menu de démonstration');await page.locator('#menu-item-type').selectOption('combo');await page.locator('#item-information').getByRole('textbox',{name:'Prix de base',exact:true}).fill('65');await editor.getByRole('button',{name:'Nouvelle étape',exact:true}).click();await editor.getByRole('button',{name:'Ajouter des articles',exact:true}).click();await editor.getByRole('textbox',{name:'Rechercher articles ou catégories',exact:true}).fill('Focaccia');await editor.getByRole('button',{name:/^Focaccia/}).click();await page.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(page).toHaveURL(/\/1\/menu\/items$/);expect(fixture.items.at(-1)).toMatchObject({name:'Menu de démonstration',price:65,item_type:'combo',combo_steps:[{min_picks:1,max_picks:1,source_type:'explicit',items:[{menu_item_id:2,price_delta:0}]}]});expect(fixture.writes.filter(path=>path==='/api/v1/menu/items')).toHaveLength(1);expect(fixture.unhandled).toEqual([]);
 });
 
 for(const variant of [
@@ -1835,6 +1858,10 @@ test('supplier email failure retains the draft and does not repeat a confirmed d
 
 async function installPreparations(page:Page,options:Parameters<typeof install>[1]={}) {
   const fixture=await install(page,{stockLibrary:true,...options});
+  await page.route('**/api/v1/restaurants/1/foody-billing', route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({ status: 404, json: { error: 'foody_billing_not_found' } });
+  });
   Object.assign(fixture.preps[0],{cost_per_unit:12.34,prep_time_mins:20,reorder_threshold:15,updated_at:new Date().toISOString()});
   const recipes:Record<number,any[]>={1:[{id:11,prep_item_id:1,stock_item_id:1,quantity_needed:2,recipe_quantity:2000,recipe_unit:'g',stock_item:fixture.stock[0]}]};
   const steps:Record<number,any[]>={1:[{id:21,prep_item_id:1,step_number:1,instruction:'Cuire les tomates\nRemuer doucement.',duration_mins:15,image_url:'/brand/favicon.svg'}]};
@@ -1863,8 +1890,12 @@ async function installPreparations(page:Page,options:Parameters<typeof install>[
         return route.fulfill({json:result});
       }
       if(method==='DELETE'){fixture.preps.splice(fixture.preps.indexOf(item),1);return route.fulfill({json:{}});}
-      if(method==='PUT'){const {quantity,...rest}=body;Object.assign(item,rest);if(quantity>0)item.quantity=quantity;return route.fulfill({json:item});}
-      return route.fulfill({json:{item}});
+      if (method === 'PUT') {
+        const { quantity, ...rest } = body;
+        Object.assign(item, rest);
+        if (quantity > 0) item.quantity = quantity;
+      }
+      return route.fulfill({ json: item });
     }
     if(path==='categories'){if(method==='POST'){const category={id:2,color:'',image_url:'',sort_order:0,...body};categories.push(category);return route.fulfill({json:{category}});}return route.fulfill({json:{categories}});}
     if(path.match(/^categories\/\d+$/)){const category=categories.find(value=>value.id===Number(path.split('/')[1]))!;const oldName=category.name;Object.assign(category,body);fixture.preps.forEach(item=>{if(item.category===oldName)item.category=category.name;});return route.fulfill({json:{category}});}
@@ -1875,9 +1906,32 @@ async function installPreparations(page:Page,options:Parameters<typeof install>[
   return {fixture,recipes,steps,writes};
 }
 
-for(const variant of [{locale:'fr',theme:'light',width:375,height:812},{locale:'he',theme:'dark',width:1440,height:1000}])test(`preparation workspace and editor ${variant.locale}`,async({page},info)=>{
-  const {fixture,writes}=await installPreparations(page,variant);await page.setViewportSize(variant);await page.goto('/1/kitchen/prep');await expect(page.getByRole('button',{name:'Sauce tomate',exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);await page.screenshot({path:info.outputPath(`prep-list-${variant.locale}.png`),fullPage:true,animations:'disabled'});await page.getByRole('button',{name:'Sauce tomate',exact:true}).click();const editor=page.getByRole('dialog');await expect(editor.getByRole('button',{name:variant.locale==='fr'?'Mettre à jour':'עדכן',exact:true})).toBeEnabled();await page.screenshot({path:info.outputPath(`prep-details-${variant.locale}.png`),fullPage:true,animations:'disabled'});await editor.getByRole('tab',{name:variant.locale==='fr'?'Recette':'מתכון',exact:true}).click();await expect(editor.getByLabel(variant.locale==='fr'?'Étape 1':'שלב 1',{exact:true})).toHaveValue('Cuire les tomates');await page.screenshot({path:info.outputPath(`prep-recipe-${variant.locale}.png`),fullPage:true,animations:'disabled'});expect(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth)).toBe(false);expect(writes).toEqual([]);expect(fixture.unhandled).toEqual([]);
-});
+for (const variant of [
+  { locale: 'fr', theme: 'light', width: 375, height: 812 },
+  { locale: 'he', theme: 'dark', width: 1440, height: 1000 },
+]) {
+  test(`preparation workspace and editor ${variant.locale}`, async ({ page }, info) => {
+    const { fixture, writes } = await installPreparations(page, variant);
+    const isFrench = variant.locale === 'fr';
+    await page.setViewportSize(variant);
+    await page.goto('/1/kitchen/prep');
+    const preparation = page.getByRole('button', { name: 'Sauce tomate', exact: true });
+    await expect(preparation).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    await page.screenshot({ path: info.outputPath(`prep-list-${variant.locale}.png`), fullPage: true, animations: 'disabled' });
+    await preparation.click();
+    const editor = page.getByRole('dialog');
+    await expect(editor.getByRole('button', { name: isFrench ? 'Mettre à jour' : 'עדכן', exact: true })).toBeEnabled();
+    await page.screenshot({ path: info.outputPath(`prep-details-${variant.locale}.png`), fullPage: true, animations: 'disabled' });
+    await editor.getByRole('tab', { name: isFrench ? 'Recette' : 'מתכון', exact: true }).click();
+    await expect(editor.getByLabel(isFrench ? 'Étape 1' : 'שלב 1', { exact: true })).toHaveValue('Cuire les tomates');
+    await expect(editor.getByLabel(isFrench ? 'Temps de préparation' : 'זמן הכנה', { exact: true })).toHaveValue('20');
+    await page.screenshot({ path: info.outputPath(`prep-recipe-${variant.locale}.png`), fullPage: true, animations: 'disabled' });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    expect(writes).toEqual([]);
+    expect(fixture.unhandled).toEqual([]);
+  });
+}
 
 test('preparation recipe load error cannot overwrite instructions with an empty recipe',async({page})=>{
   const {fixture,writes}=await installPreparations(page);let fail=true;await page.route('**/api/v1/prep/items/1/steps',route=>fail?route.fulfill({status:503,json:{error:'Instructions indisponibles'}}):route.fallback());await page.goto('/1/kitchen/prep?edit=1&source=cost');const editor=page.getByRole('dialog');await expect(editor.getByRole('alert')).toContainText('Instructions indisponibles');await expect(editor.getByRole('button',{name:'Mettre à jour',exact:true})).toBeDisabled();await expect(page).toHaveURL(/source=cost/);fail=false;await editor.getByRole('button',{name:'Réessayer',exact:true}).click();await editor.getByRole('tab',{name:'Recette',exact:true}).click();await expect(editor.getByLabel('Étape 1',{exact:true})).toHaveValue('Cuire les tomates');expect(writes).toEqual([]);expect(fixture.unhandled).toEqual([]);

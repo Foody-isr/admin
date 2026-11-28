@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import {
   getAllCategories, updateMenuItem, deleteModifier, uploadMenuItemImage,
   detachModifierSetFromItem, setModifierSetItemOverrides,
-  listMenus, addItemsToGroup, removeItemFromGroup,
+  listMenus,
   listModifierSets, attachModifierSetToItems,
   listOptionSets, getItemOptionPrices,
   syncItemVariants,
@@ -24,7 +24,10 @@ import { useI18n } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions-context';
 import type { MenuItemSection } from '@/components/menu-item/TabBar';
 import MenuItemDistribution from '@/components/menu-item/MenuItemDistribution';
+import ItemMenuSaveNotice from '@/components/menu-item/ItemMenuSaveNotice';
+import { saveItemMenuAssignments, ItemMenuAssignmentError, type ItemMenuAssignment } from '@/lib/item-menu-assignments';
 import MenuItemPhoto from '@/components/menu-item/MenuItemPhoto';
+import { itemPhotos, validateItemPhotos } from '@/lib/item-photos';
 import MenuItemEditorForm from '@/components/menu-item/MenuItemEditorForm';
 import MenuItemTabOptions from '@/components/menu-item/MenuItemTabOptions';
 import VariantsEditor, {
@@ -42,11 +45,9 @@ import { useItemLeaveGuard } from '@/components/menu-item/useItemLeaveGuard';
 import type { SimulatorReceipt } from '@/components/menu-item/WhatIfSimulator';
 import CompositionTab from '@/components/menu-item/combo/CompositionTab';
 import TypeSwitchConfirm, { TypeSwitchLossSummary } from '@/components/menu-item/combo/TypeSwitchConfirm';
-import ComboSavingsBreakdownModal from '@/components/menu-item/combo/ComboSavingsBreakdownModal';
 import type { ComboStepDraft } from '@/components/menu-item/combo/types';
 import { deriveStepKind } from '@/components/menu-item/combo/types';
 import { toComboStepInputs } from '@/components/menu-item/combo/serialize';
-import { computeComboSavingsBreakdown } from '@/components/menu-item/combo/pricing';
 import { Button, ConfirmDialog } from '@/components/ds';
 import { keyedRecipeIngredients } from '@/lib/recipe-editor-rows';
 import { RestaurantRequestGuard } from '@/lib/restaurant-request-state';
@@ -138,29 +139,27 @@ function EditItemEditor() {
   const [sourceLocale, setSourceLocale] = useState<Locale>('en');
   const [categoryId, setCategoryId] = useState(() => item?.category_id ?? 0);
   const [isActive, setIsActive] = useState(() => item?.is_active ?? true);
-  const [allowNotes, setAllowNotes] = useState<boolean>(() => item?.allow_notes ?? true);
+  const [allowNotes, setAllowNotes] = useState<boolean>(() => item?.allow_notes ?? false);
   const [posAutoSelectFirstVariant, setPosAutoSelectFirstVariant] = useState(() => item?.pos_auto_select_first_variant ?? true);
   const [posSkipCustomization, setPosSkipCustomization] = useState(() => item?.pos_skip_customization ?? false);
   const [comboAllowQuantity, setComboAllowQuantity] = useState<boolean>(() => item?.combo_allow_quantity ?? true);
   const [itemType, setItemType] = useState<ItemType>(
     () => (item?.item_type as ItemType) || 'food_and_beverage',
   );
-  const [imageUrl, setImageUrl] = useState(() => item?.image_url ?? '');
+  const [photos, setPhotos] = useState<string[]>(() => itemPhotos(item ?? undefined));
   const [saving, setSaving] = useState(false);
   const saveLock = useRef(false);
   const [saveError, setSaveError] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [aiModalOpen, setAiModalOpen] = useState(false);
 
-  // Combo steps — shape now imported from combo/types.ts (shared between
-  // create + edit pages).
   const [comboSteps, setComboSteps] = useState<ComboStepDraft[]>([]);
+  const savedComposition = useRef<string | null>(null);
 
   // Type-switch confirmation. The picker requests a switch; if any
   // type-specific data exists, this holds the pending target until the user
   // confirms. See `requestTypeChange` below.
   const [pendingType, setPendingType] = useState<ItemType | null>(null);
-  const [savingsModalOpen, setSavingsModalOpen] = useState(false);
 
   // Modifier sets modal
   const [allModifierSets, setAllModifierSets] = useState<ModifierSet[]>([]);
@@ -194,8 +193,9 @@ function EditItemEditor() {
   // can pick the exact group inside each carte. The previous menu-only model
   // dropped items into whichever group happened to be first on save.
   const [menus, setMenus] = useState<Menu[]>([]);
-  const [selectedGroupIds, setSelectedGroupIds] = useState<Set<number>>(new Set());
-  const [initialGroupIds, setInitialGroupIds] = useState<Set<number>>(new Set());
+  const [menuAssignments, setMenuAssignments] = useState<ItemMenuAssignment[]>([]);
+  const [assignmentSaveAttempted, setAssignmentSaveAttempted] = useState(false);
+  const [savedMenuNames, setSavedMenuNames] = useState<string[] | null>(null);
 
   // Food cost / ingredients state
   const [ingredients, setIngredients] = useState<MenuItemIngredient[]>([]);
@@ -229,14 +229,13 @@ function EditItemEditor() {
   const [prepItems, setPrepItems] = useState<PrepItem[]>([]);
   const [vatRate, setVatRate] = useState(18);
   const [defaultLeadMinutes, setDefaultLeadMinutes] = useState(0);
-  const [defaultStockUnit, setDefaultStockUnit] = useState<'' | 'g' | 'kg'>('');
 
   const recipeRef = useRef<MenuItemTabRecipeHandle>(null);
   const availabilityRef = useRef<ItemAvailabilityPanelHandle>(null);
 
   const formSnapshot = JSON.stringify({ name, price, pricingMode, pricePerKg, estimatedWeightGrams,
-    description, imageUrl, aiContext, customerFacts, portion, translations, categoryId, isActive, allowNotes,
-    comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization, itemType, comboSteps, variantGroups, groups: Array.from(selectedGroupIds).sort((a,b) => a-b) });
+    description, photos, aiContext, customerFacts, portion, translations, categoryId, isActive, allowNotes,
+    comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization, itemType, comboSteps, variantGroups, menuAssignments });
   const initialSnapshot = useRef<string | null>(null);
   useEffect(() => {
     if (initialized.current && !loading && !loadError && initialSnapshot.current === null) initialSnapshot.current = formSnapshot;
@@ -256,7 +255,7 @@ function EditItemEditor() {
     setLoadError('');
     try {
       const [cats, allMenus, ms, optSets, optOverrides, stock, prep, ings, restaurant, settings] = await Promise.all([
-        getAllCategories(rid),
+        getAllCategories(rid, { comboConfiguration: true }),
         listMenus(rid),
         listModifierSets(rid),
         listOptionSets(rid),
@@ -271,7 +270,6 @@ function EditItemEditor() {
       const foundItem = cats.flatMap(category => category.items ?? []).find(value => value.id === iid);
       if (!foundItem) throw new Error('itemNotFound');
       setVatRate(settings.vat_rate ?? 18);
-      setDefaultStockUnit((settings.default_stock_unit as '' | 'g' | 'kg') ?? '');
       setDefaultLeadMinutes((settings.scheduling_lead_time_minutes ?? 0) > 0 ? settings.scheduling_lead_time_minutes! : (settings.scheduling_min_days_ahead ?? 0) * 1440);
       const defaultLocale = restaurant.default_locale;
       if (defaultLocale === 'en' || defaultLocale === 'he' || defaultLocale === 'fr') {
@@ -285,13 +283,14 @@ function EditItemEditor() {
       setPrepItems(prep ?? []);
       ingredientsCurrent.current = ings ?? [];
       setIngredients(ings ?? []);
+      const effectiveSets = cats.flatMap(category => category.items ?? []).find(item => item.id === iid)?.option_sets;
       const attached = (optSets ?? []).filter((os) =>
         (os.menu_items ?? []).some((mi) => mi.id === iid)
-      );
+      ).map(set => ({ ...set, selection_role: effectiveSets?.find(effective => effective.id === set.id)?.selection_role, selection_config: effectiveSets?.find(effective => effective.id === set.id)?.selection_config }));
       setAllOptionSets(optSets ?? []);
       setAttachedOptionSets(attached);
       if (!initialized.current) {
-        setVariantGroups(variantGroupsFromOptionSets(attached, optOverrides ?? [], iid));
+        setVariantGroups(variantGroupsFromOptionSets(attached, optOverrides ?? [], iid, cats.flatMap(category => category.items ?? []).find(item => item.id === iid)?.option_sets));
         setVariantsDirty(false);
       }
       for (const cat of cats) {
@@ -311,18 +310,25 @@ function EditItemEditor() {
           setTranslations(found.translations ?? {});
           setCategoryId(found.category_id);
           setIsActive(found.is_active);
-          setAllowNotes(found.allow_notes ?? true);
+          setAllowNotes(found.allow_notes ?? false);
           setPosAutoSelectFirstVariant(found.pos_auto_select_first_variant ?? true);
           setPosSkipCustomization(found.pos_skip_customization ?? false);
           setComboAllowQuantity(found.combo_allow_quantity ?? true);
           setItemType(found.item_type || 'food_and_beverage');
-          setImageUrl(found.image_url ?? '');
-          if (found.item_type === 'combo' && found.combo_steps) {
-            setComboSteps(found.combo_steps.map((s) => {
+          setPhotos(itemPhotos(found));
+          if (found.item_type === 'combo') {
+            const configuredSteps = (found.combo_steps ?? []).map((s) => {
+              // Group choices are resolved from the carte and can be null.
+              // A manual list must be loaded before it can be saved again.
+              const items = s.items;
+              if (items == null && s.source_type !== 'group') {
+                throw new Error('libraryOperationFailed');
+              }
               const draft: ComboStepDraft = {
                 key: crypto.randomUUID(),
                 name: s.name,
                 description: s.description ?? '',
+                fixed_modifier_name: s.fixed_modifier_name,
                 min_picks: s.min_picks,
                 max_picks: s.max_picks,
                 // Legacy "category" steps are coerced to explicit (category mode
@@ -330,8 +336,10 @@ function EditItemEditor() {
                 source_type: s.source_type === 'group' ? 'group' : 'explicit',
                 source_group_id: s.source_group_id ?? undefined,
                 source_variant_label: s.source_variant_label ?? undefined,
+                source_size_id: s.source_size_id ?? undefined,
                 variant_rules: (s.variant_rules ?? []).map((r) => ({
                   variant_label: r.variant_label,
+                  size_id: r.size_id ?? undefined,
                   min_picks: r.min_picks,
                   max_picks: r.max_picks,
                 })),
@@ -340,7 +348,7 @@ function EditItemEditor() {
                   menu_item_id: l.menu_item_id,
                   max_qty: l.max_qty,
                 })),
-                items: s.items.map((si) => ({
+                items: (items ?? []).map((si) => ({
                   menu_item_id: si.menu_item_id,
                   price_delta: si.price_delta,
                   // Server defaults this column to TRUE on migration, so any
@@ -355,23 +363,13 @@ function EditItemEditor() {
               };
               draft.kind = deriveStepKind(draft);
               return draft;
-            }));
+            });
+            setComboSteps(configuredSteps);
+            savedComposition.current = JSON.stringify(toComboStepInputs(configuredSteps));
           }
           }
           break;
         }
-      }
-      const gIds = new Set<number>();
-      for (const menu of allMenus) {
-        for (const group of menu.groups ?? []) {
-          if ((group.items ?? []).some((i) => i.id === iid)) {
-            gIds.add(group.id);
-          }
-        }
-      }
-      if (!initialized.current) {
-        setSelectedGroupIds(gIds);
-        setInitialGroupIds(new Set(gIds));
       }
       initialized.current = true;
     } catch (cause) {
@@ -470,9 +468,9 @@ function EditItemEditor() {
   // price is owned by the size rows. We mirror the first size's price into the
   // saved base price so the data model stays valid and the rail / cost use the
   // right number. Combos keep their own explicit base price.
-  const meaningfulVariants = itemType !== 'combo' && hasMeaningfulVariants(variantGroups);
+  const meaningfulVariants = itemType !== 'combo' && hasMeaningfulVariants(variantGroups.filter(group => group.selectionRole !== 'identity'));
   const firstVariantPrice = useMemo(() => {
-    for (const g of variantGroups) {
+    for (const g of variantGroups.filter(group => group.selectionRole !== "identity")) {
       for (const r of g.rows) {
         if (r.name.trim() && !r.isComboOnly) return r.price;
       }
@@ -512,19 +510,23 @@ function EditItemEditor() {
         combo_allow_quantity: comboAllowQuantity,
         item_type: itemType,
         category_id: categoryId,
-        image_url: imageUrl,
+        image_url: photos[0] ?? '',
+        image_urls: photos.slice(1),
         translations,
       };
-      if (itemType === 'combo') {
-        updatePayload.combo_steps = toComboStepInputs(comboSteps);
+      const composition = itemType === 'combo' ? toComboStepInputs(comboSteps) : undefined;
+      const compositionSnapshot = composition ? JSON.stringify(composition) : null;
+      if (composition && compositionSnapshot !== savedComposition.current) {
+        updatePayload.combo_steps = composition;
       }
       const updated = await updateMenuItem(rid, iid, updatePayload as Parameters<typeof updateMenuItem>[2]);
+      savedComposition.current = compositionSnapshot;
       setItem((prev) => prev ? { ...prev, ...updated } : prev);
       if (itemType !== 'combo' && recipeRef.current?.isDirty()) {
         await recipeRef.current.save();
       }
-      // Stock & disponibilité tab is transactional: it stages edits locally and
-      // only persists here on Save (never on change/blur), so Annuler discards.
+      // Save remaining preparation and legacy stock drafts. Series stock and
+      // availability rules persist from their explicit Apply actions.
       if (availabilityRef.current?.isDirty()) {
         await availabilityRef.current.save();
       }
@@ -533,29 +535,27 @@ function EditItemEditor() {
           groups: toVariantSyncPayload(variantGroups),
         });
       }
-      const addedGroups = Array.from(selectedGroupIds).filter((id) => !initialGroupIds.has(id));
-      const removedGroups = Array.from(initialGroupIds).filter((id) => !selectedGroupIds.has(id));
-      for (const groupId of addedGroups) {
-        await addItemsToGroup(rid, groupId, [iid]);
-      }
-      for (const groupId of removedGroups) {
-        await removeItemFromGroup(rid, groupId, iid);
-      }
-      leaveGuard.finish(backTarget);
+      setAssignmentSaveAttempted(true);
+      const names = await saveItemMenuAssignments(rid, iid, menuAssignments);
+      if (names.length) setSavedMenuNames(names);
+      else leaveGuard.finish(backTarget);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : t('saveFailed'));
+      setSaveError(err instanceof ItemMenuAssignmentError ? t(err.translationKey) : err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       saveLock.current = false; setSaving(false);
     }
   };
 
-  const handleImageUpload = async (file: File) => {
-    if (!canEdit || saving || modifierLock.current || imageLock.current) return;
+  const handleImageUpload = async (files: File[]) => {
+    if (!canEdit || loading || loadError || saving || modifierLock.current || imageLock.current) return;
+    const invalid = validateItemPhotos(files, photos.length);
+    if (invalid) { setImageError(t(invalid)); return; }
     imageLock.current = true; setImageBusy(true); setImageError('');
     try {
-      const url = await uploadMenuItemImage(rid, iid, file);
-      await updateMenuItem(rid, iid, { image_url: url });
-      setImageUrl(url);
+      for (const file of files) {
+        const url = await uploadMenuItemImage(rid, iid, file);
+        setPhotos(current => [...current, url]);
+      }
     } catch (cause) { setImageError(cause instanceof Error ? cause.message : t('libraryOperationFailed')); }
     finally { imageLock.current = false; setImageBusy(false); if (fileInputRef.current) fileInputRef.current.value = ''; }
   };
@@ -605,14 +605,6 @@ function EditItemEditor() {
     [categories, categoryId],
   );
 
-  // Combo savings for the rail. Mirrors the PricingCard math via the same
-  // pure helper, so the two stay in sync. Hooks must run unconditionally —
-  // declared here, *above* the loading early return below.
-  const comboItemsById = useMemo(() => {
-    const m = new Map<number, MenuItem>();
-    for (const cat of categories) for (const it of cat.items ?? []) m.set(it.id, it);
-    return m;
-  }, [categories]);
 
   // Render the modal shell immediately — matches the stock-editor UX where
   // the dimmed backdrop + inset container appear in one frame, then the body
@@ -660,8 +652,11 @@ function EditItemEditor() {
       categoryId={categoryId}
       setCategoryId={setCategoryId}
       menus={menus}
-      selectedGroupIds={selectedGroupIds}
-      setSelectedGroupIds={setSelectedGroupIds}
+      restaurantId={rid}
+      itemId={iid}
+      preserveRemovals={assignmentSaveAttempted}
+      menuAssignments={menuAssignments}
+      setMenuAssignments={setMenuAssignments}
       isActive={isActive}
       setIsActive={setIsActive}
       disabled={loading || saving || imageBusy || modifierBusy}
@@ -673,11 +668,13 @@ function EditItemEditor() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/gif,image/webp"
+        multiple
         className="hidden"
         onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) handleImageUpload(file);
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          if (files.length) void handleImageUpload(files);
         }}
       />
 
@@ -690,7 +687,7 @@ function EditItemEditor() {
         open={aiModalOpen}
         onClose={() => setAiModalOpen(false)}
         onSaved={(url, updated) => {
-          setImageUrl(url);
+          setPhotos(current => Array.from(new Set([url, ...current.slice(1)])));
           setItem((prev) => (prev ? { ...prev, ...updated } : prev));
         }}
       />
@@ -784,20 +781,23 @@ function EditItemEditor() {
               hideBasePrice={meaningfulVariants && firstVariantPrice > 0}
               photo={
                 <MenuItemPhoto
-                  imageUrl={imageUrl || undefined}
+                  imageUrls={photos}
                   name={name}
                   onImageClick={
-                    canEdit && !imageBusy && !saving && !modifierBusy
+                    canEdit && !loading && !loadError && !imageBusy && !saving && !modifierBusy
                       ? () => fileInputRef.current?.click()
                       : undefined
                   }
                   onRemove={
-                    canEdit && !imageBusy && !saving && !modifierBusy
-                      ? () => setImageUrl('')
+                    canEdit && !loading && !loadError && !imageBusy && !saving && !modifierBusy
+                      ? (index) => setPhotos(current => current.filter((_, position) => position !== index))
                       : undefined
                   }
+                  onPrimary={canEdit && !loading && !loadError && !imageBusy && !saving && !modifierBusy
+                    ? (index) => setPhotos(current => [current[index], ...current.filter((_, position) => position !== index)])
+                    : undefined}
                   onAiImageClick={
-                    canEdit && !imageBusy && !saving && !modifierBusy
+                    canEdit && !loading && !loadError && !imageBusy && !saving && !modifierBusy
                       ? () => setAiModalOpen(true)
                       : undefined
                   }
@@ -890,7 +890,6 @@ function EditItemEditor() {
                     categories={categories}
                     menus={menus}
                     restaurantId={rid}
-                    onShowSavingsDetail={() => setSavingsModalOpen(true)}
                     comboAllowQuantity={comboAllowQuantity}
                     onComboAllowQuantityChange={setComboAllowQuantity}
                   />
@@ -903,7 +902,7 @@ function EditItemEditor() {
                   rid={rid}
                   itemId={iid}
                   item={item}
-                  defaultStockUnit={defaultStockUnit}
+                  inheritedRuleId={categories.find(category => category.id === item.category_id)?.availability_rule_id}
                   defaultLeadMinutes={defaultLeadMinutes}
                 />
               }
@@ -917,7 +916,7 @@ function EditItemEditor() {
                     ingredients={ingredients}
                     stockItems={stockItems}
                     prepItems={prepItems}
-                    variants={variantGroups.flatMap((g) =>
+                    variants={variantGroups.filter(group => group.selectionRole !== "identity").flatMap((g) =>
                       g.rows
                         .filter(
                           (r) =>
@@ -1180,6 +1179,8 @@ function EditItemEditor() {
         </Modal>
       )}
 
+      {savedMenuNames && <ItemMenuSaveNotice names={savedMenuNames} onClose={() => leaveGuard.finish(backTarget)} />}
+
       {/* ── Type-switch confirmation modal ─────────────────────── */}
       {pendingType && (
         <TypeSwitchConfirm
@@ -1192,18 +1193,6 @@ function EditItemEditor() {
         />
       )}
 
-      {/* ── Combo savings breakdown modal ──────────────────────── */}
-      {savingsModalOpen && itemType === 'combo' && (
-        <ComboSavingsBreakdownModal
-          comboName={name || undefined}
-          breakdown={computeComboSavingsBreakdown(
-            price,
-            comboSteps,
-            comboItemsById,
-          )}
-          onClose={() => setSavingsModalOpen(false)}
-        />
-      )}
     </>
   );
 }

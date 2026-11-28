@@ -1,4 +1,5 @@
 import { normalizeImageFraming, type ImageFraming } from "./image-framing";
+import type { DraftConfigPayload } from "./types";
 
 /** Persisted Header component contract. Kept identical in Admin, Web and the server validator. */
 export type WebsiteHeader = {
@@ -18,6 +19,9 @@ export type WebsiteHeader = {
   navigation: {
     enabled: boolean;
     mode: "dropdown" | "mega";
+    hamburger_style: "standard" | "staggered";
+    hamburger_size: number;
+    hamburger_stroke: number;
     uppercase: boolean;
     color: string;
     links: HeaderLink[];
@@ -40,7 +44,7 @@ export type WebsiteHeader = {
     link: HeaderTarget;
   };
   icons: { cart: boolean; search: boolean; color: string };
-  fulfillment: { enabled: boolean; background: string };
+  fulfillment: { enabled: boolean; background: string; scroll: "inherit" | "sticky" | "none" };
   restaurant: {
     height: "small" | "medium" | "large";
     show_name: boolean;
@@ -122,6 +126,30 @@ export function headerSafeUrl(value: unknown, media = false): string {
   return "";
 }
 
+/** Uses the draft logo when explicitly set, including an empty string for removal. */
+export function draftRestaurantLogo(config: DraftConfigPayload, publishedLogoUrl = ""): string {
+  return text(config.restaurant_logo_url, publishedLogoUrl);
+}
+
+/** Changes the main logo and the existing header image as one draft edit. */
+export function updateWebsiteMainLogo(config: DraftConfigPayload, image: string): DraftConfigPayload {
+  const nav = record(config.nav_layout);
+  const header = record(nav.header);
+  if (header.version !== 1) return { ...config, restaurant_logo_url: image };
+
+  return {
+    ...config,
+    restaurant_logo_url: image,
+    nav_layout: {
+      ...nav,
+      header: {
+        ...header,
+        logo: { ...record(header.logo), image, type: image ? "image" : "text" },
+      },
+    },
+  };
+}
+
 /** Normalizes an authored target without accepting script or cross-protocol URLs. */
 export function normalizeHeaderTarget(
   value: unknown,
@@ -187,6 +215,9 @@ export function normalizeWebsiteHeader(value: unknown): WebsiteHeader {
     navigation: {
       enabled: bool(nav.enabled, true),
       mode: choice(nav.mode, ["dropdown", "mega"] as const, "dropdown"),
+      hamburger_style: choice(nav.hamburger_style, ["standard", "staggered"] as const, "standard"),
+      hamburger_size: range(nav.hamburger_size, 16, 40, 24),
+      hamburger_stroke: range(nav.hamburger_stroke, 1, 4, 1.5),
       uppercase: bool(nav.uppercase, false),
       color: color(nav.color),
       links: links(nav.links),
@@ -226,6 +257,7 @@ export function normalizeWebsiteHeader(value: unknown): WebsiteHeader {
     },
     fulfillment: {
       enabled: bool(fulfillment.enabled, false),
+      scroll: choice(fulfillment.scroll, ["inherit", "sticky", "none"] as const, "inherit"),
       // Keep the legacy wire field empty: fulfillment inherits the Header style.
       background: "",
     },

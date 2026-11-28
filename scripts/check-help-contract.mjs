@@ -7,18 +7,19 @@ import { fileURLToPath } from 'node:url';
 export const hash = value => crypto.createHash('sha256').update(value).digest('hex');
 /** Defines the application footprint, excluding generated code and tests. */
 export const isSource = file => /^(?:src|app|components|lib|services|store|internal|config|cmd|ios\/Runner|ios\/AppIntents|android\/app\/src)\//.test(file)
- && /\.(?:tsx?|jsx?|mjs|css|go|dart|swift|kt|json|arb)$/.test(file)
+ && /\.(?:tsx?|jsx?|mjs|css|go|dart|swift|kt|m|h|json|arb)$/.test(file)
  && !/(?:^|\/)(?:__tests__|test|tests|node_modules|build|Pods|\.dart_tool|generated|l10n\/app_localizations[^/]*)(?:\/|$)|(?:\.test|\.spec|_test|\.g|\.freezed)\./.test(file);
 const git = (root, ...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore','pipe','pipe'] }).trim();
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
-function sourceFiles(root) {
+function sourceFiles(root, additionalSource = () => false) {
+ const accepted = file => isSource(file) || additionalSource(file);
  let top;
  try { top=git(root,'rev-parse','--show-toplevel'); } catch { /* Local-only application. */ }
- if(top===path.resolve(root)) return [...new Set((git(root,'ls-files')+'\n'+git(root,'ls-files','--others','--exclude-standard')).split('\n').filter(isSource))];
+ if(top===path.resolve(root)) return [...new Set((git(root,'ls-files')+'\n'+git(root,'ls-files','--others','--exclude-standard')).split('\n').filter(file=>accepted(file)&&fs.existsSync(path.join(root,file))))];
  const walk=(directory='')=>fs.readdirSync(path.join(root,directory),{withFileTypes:true}).flatMap(item=>{
   if(item.name.startsWith('.')||['node_modules','Pods','build','vendor'].includes(item.name))return [];
   const file=path.posix.join(directory,item.name);
-  return item.isDirectory()?walk(file):item.isFile()&&isSource(file)?[file]:[];
+  return item.isDirectory()?walk(file):item.isFile()&&accepted(file)?[file]:[];
  });
  return walk();
 }
@@ -37,7 +38,14 @@ export function checkContract(root, docsRoot, base) {
   const file = path.join(docsRoot, translation.path);
   if (!fs.existsSync(file) || hash(fs.readFileSync(file)) !== translation.sha256) errors.push(`${id}: ${lang} translation is stale.`);
  }
- const files = sourceFiles(root);
+ // Match the inventory's opt-in SQL boundary: only authored migration
+ // selectors in this reviewed documentation checkout expand the footprint.
+ const cataloguePath=path.join(docsRoot,'docs/help/catalog/features.json');
+ const catalogue=contract.service==='foodyserver' && fs.existsSync(cataloguePath) ? read(cataloguePath) : [];
+ const glob=value=>new RegExp('^'+value.split('**').map(part=>part.split('*').map(x=>x.replace(/[.+?^(){}$|[\]\\]/g,'\\$&')).join('[^/]*')).join('.*')+'$');
+ const selected=Array.isArray(catalogue) ? catalogue.flatMap(feature=>feature.selectors?.foodyserver || []).filter(value=>typeof value==='string').map(glob) : [];
+ const migration=file=>contract.service==='foodyserver' && /^migrations\/[^/]+\.sql$/.test(file) && selected.some(pattern=>pattern.test(file));
+ const files = sourceFiles(root,migration);
  for (const file of files) {
   const expected = contract.sources[file];
   if (!expected) { errors.push(`${file}: new source is not inventoried.`); continue; }
@@ -63,11 +71,19 @@ export function checkContract(root, docsRoot, base) {
   for (const file of changed) {
    const source = contract.sources[file] || previous.sources[file];
    const currentHash = contract.sources[file]?.sha256 || 'deleted';
-   const review = reviews.find(r => r.path===file && r.sha256===currentHash && r.disposition==='no-user-impact' && typeof r.reason==='string' && r.reason.trim().length>=50);
-   if (review) continue;
+   const exactReviews = reviews.filter(r => r.path===file && r.sha256===currentHash && r.disposition==='no-user-impact' && typeof r.reason==='string' && r.reason.trim().length>=50);
+   // Legacy reviews cover the whole file. An explicit scope, even invalid or
+   // empty, must never fall back to that broader exemption.
+   if (exactReviews.some(r => !Object.hasOwn(r,'features'))) continue;
+   const reviewedFeatures = new Set(exactReviews.filter(r =>
+    Array.isArray(r.features) && r.features.length>0 && new Set(r.features).size===r.features.length &&
+    r.features.every(id => typeof id==='string' && source.features.includes(id) && release.features.some(f => f.id===id)) &&
+    typeof r.baseSha256==='string' && /^[a-f0-9]{64}$/.test(r.baseSha256) && r.baseSha256===previous.sources[file]?.sha256
+   ).flatMap(r => r.features));
    const publicFeatures = source.features.filter(id => release.features.find(f => f.id===id)?.audience==='public');
    const affected = publicFeatures.length ? publicFeatures : source.features;
    for (const featureId of affected) {
+    if (reviewedFeatures.has(featureId)) continue;
     const feature = release.features.find(f=>f.id===featureId);
     const article = release.articles[feature?.article];
     if (!article) {errors.push(`${file}: missing guide for ${featureId}.`);continue;}

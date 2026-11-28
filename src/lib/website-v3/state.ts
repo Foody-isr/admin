@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { pageKey, sectionKey } from "./types";
 import { isReservedPublicWebsiteSlug } from "./public-route-segments";
+import { normalizeCampaignSection } from "./campaign";
 
 export type NavbarStyle = "solid" | "transparent" | "overlay";
 
@@ -24,12 +25,14 @@ export function normalizeNavbarStyle(value: unknown): NavbarStyle {
 /** Normalizes an API response into the strict V3 editor contract. */
 export function normalizeDraftResponse(response: {
   state: unknown;
+  revision?: string;
   draft_dirty: boolean;
   draft_saved_at?: string | null;
   published_at?: string | null;
 }): DraftResponse {
   const source = response;
   return {
+    revision: source.revision,
     draft_dirty: Boolean(source.draft_dirty),
     draft_saved_at: source.draft_saved_at,
     published_at: source.published_at,
@@ -272,7 +275,14 @@ export function convertPageType(
   nextType: WebsitePageType,
 ): DraftPagePayload {
   const appearance = { ...page.appearance_overrides };
-  if (nextType !== "order") delete appearance.order_header;
+  if (nextType !== "order") {
+    delete appearance.order_header;
+    if (isRecord(appearance.website_order) && "fulfillment_scroll" in appearance.website_order) {
+      const websiteOrder = { ...appearance.website_order };
+      delete websiteOrder.fulfillment_scroll;
+      appearance.website_order = websiteOrder;
+    }
+  }
   const base = {
     ...page,
     type: nextType,
@@ -657,7 +667,7 @@ export function validateDraftForPublish(
 }
 
 /** Maps server validation errors back to deterministic field identifiers. */
-export function mapWebsiteDraftError(error: unknown): FieldError | null {
+export function mapWebsiteDraftError(error: unknown, pages: DraftPagePayload[] = [], slugConflictMessage?: string): FieldError | null {
   const message =
     error &&
     typeof error === "object" &&
@@ -669,6 +679,16 @@ export function mapWebsiteDraftError(error: unknown): FieldError | null {
         ? error.message
         : String(error);
   const normalized = message.toLowerCase();
+  const omittedSlug = /slug "([^"]+)" belongs to omitted page/.exec(message)?.[1];
+  if (omittedSlug) {
+    const page = pages.find((candidate) => candidate.slug === omittedSlug);
+    return {
+      fieldId: "page.slug",
+      message: slugConflictMessage ?? message,
+      pageKey: page ? pageKey(page) : undefined,
+      sectionPanel: "settings",
+    };
+  }
   if (normalized.includes("reserved slug")) {
     return { fieldId: "page.slug", message, sectionPanel: "settings" };
   }
@@ -820,7 +840,7 @@ function compareHomepageCandidates(
 
 function normalizeSection(value: unknown): DraftSectionPayload {
   const section = isRecord(value) ? value : {};
-  return {
+  return normalizeCampaignSection({
     id: positiveInteger(section.id),
     tmp_id: typeof section.tmp_id === "string" ? section.tmp_id : undefined,
     section_type:
@@ -839,7 +859,7 @@ function normalizeSection(value: unknown): DraftSectionPayload {
     layout: typeof section.layout === "string" ? section.layout : "default",
     content: isRecord(section.content) ? { ...section.content } : {},
     settings: isRecord(section.settings) ? { ...section.settings } : {},
-  };
+  });
 }
 
 function sectionBelongsToPage(

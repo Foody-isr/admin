@@ -9,7 +9,7 @@ async function install(page: Page, options: { locale?: string; permissions?: str
   const control = { settings: { preorders_only: false, scheduling_lead_time_minutes: 90, scheduling_max_days_ahead: 7, scheduling_slot_duration_minutes: 30, scheduling_require_prepayment: false, batch_require_prepayment: true, batch_fulfillment_days: [], orders_paused: false, orders_paused_until: null, rush_mode: false, scheduling_enabled: true, batch_fulfillment_enabled: false } as Record<string, any>, restaurant: { dine_in_enabled: true, pickup_enabled: true, delivery_enabled: false, timezone: 'Asia/Jerusalem', opening_hours_config: { pickup: structuredClone(week), dine_in: structuredClone(week) } } as Record<string, any>, reads: 0, failRead: false, failSave: 0, applyAndFail: false, gate: null as Promise<void> | null };
   const writes: { body: any; restaurant?: string }[] = [];
   await page.clock.setFixedTime(new Date('2026-10-04T12:00:00Z'));
-  await page.addInitScript(({ locale }) => { localStorage.setItem('foody_restaurant_token','isolated-ui-fixture'); localStorage.setItem('foody_restaurant_user',JSON.stringify({ id:1, full_name:'Équipe démo',role:'owner',email:'demo@foody.test' })); localStorage.setItem('foody_restaurant_ids','[1,2]'); localStorage.setItem('foody-admin-locale',locale); localStorage.setItem('foody_admin_theme',locale === 'he' ? 'dark' : 'light'); }, { locale: options.locale ?? 'fr' });
+  await page.addInitScript(({ locale }) => { localStorage.setItem('foody_restaurant_portal_session','fp1p.e30.fixture.00'); localStorage.setItem('foody_restaurant_user',JSON.stringify({ id:1, full_name:'Équipe démo',role:'owner',email:'demo@foody.test' })); localStorage.setItem('foody_restaurant_ids','[1,2]'); localStorage.setItem('foody-admin-locale',locale); localStorage.setItem('foody_admin_theme',locale === 'he' ? 'dark' : 'light'); }, { locale: options.locale ?? 'fr' });
   await page.route('**/api/v1/**',async route => {
     const req=route.request(), path=new URL(req.url()).pathname, method=req.method(), body=req.postDataJSON() ?? {}, restaurant=req.headers()['x-restaurant-id'];
     if (/\/restaurants\/\d+\/settings$/.test(path)) {
@@ -97,4 +97,19 @@ test('saving the ordering policy preserves an unfinished reopening draft', async
   expect(state.writes[0].body).toEqual({ preorders_only: true });
   await expect(reopen(page)).toHaveValue('2026-10-06T12:00');
   await expect(apply(page)).toBeEnabled();
+});
+
+
+test('active test access refusal explains how to reopen without claiming an uncertain save', async ({ page }) => {
+  const state = await install(page);
+  state.control.settings.orders_paused = true;
+  await page.goto('/1/settings/orders');
+  await page.route('**/restaurants/1/settings', async route => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    return route.fulfill({ status: 400, json: { error: 'could not update settings', details: 'ordering_test_access_disable_before_reopening' } });
+  });
+  await pause(page).click();
+  await expect(page.locator('main [role=alert]')).toContainText('Désactivez l’accès de test temporaire');
+  await expect(page.locator('main [role=alert] a')).toHaveAttribute('href', '/1/settings/orders/test-access');
+  await expect(pause(page)).toHaveAttribute('aria-checked', 'true');
 });

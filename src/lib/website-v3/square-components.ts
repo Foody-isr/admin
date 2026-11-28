@@ -101,7 +101,7 @@ export const SQUARE_COMPONENT_GROUPS = [
         cta_text: "Learn more",
         cta_link: "",
       }),
-      component("video", "editorVideo", ["contained", "full_width"], {
+      component("video", "editorVideo", ["contained", "full_width", "carousel"], {
         title: "",
         video_url: "",
         poster_url: "",
@@ -284,7 +284,7 @@ export function squareLayouts(type: string) {
   const values =
     SQUARE_COMPONENTS[type]?.layouts ??
     (type === "hero_banner"
-      ? ["centered", "left_aligned", "split", "inset"]
+      ? ["centered", "left_aligned", "split", "inset", "campaign"]
       : type === "footer"
         ? ["columns", "centered", "minimal"]
         : ["default"]);

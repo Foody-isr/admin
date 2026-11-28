@@ -52,7 +52,7 @@ test("order menu reuses shared styles instead of competing local colors and reta
   assert.doesNotMatch(markup, /categoryBarSticky\./);
 });
 
-test("category headings have a visible toggle; menu headings follow the number of menus", () => {
+test("category headings have a visible toggle independent of menu tabs", () => {
   const markup = render(React.createElement(OrderPageEditor, {
     restaurantId: 24,
     page: { type: "order", slug: "order", title: "Order", sort_order: 0,
@@ -86,7 +86,7 @@ test("sticky category control stays visible outside the collapsed category setti
   }
 });
 
-test("desktop category style is visible and keeps explicit choices independent of card styling", () => {
+test("responsive category style is visible and keeps explicit choices independent of card styling", () => {
   for (const shape of [undefined, "plain", "underline", "rounded", "pill"]) {
     const markup = render(React.createElement(OrderPageEditor, {
       restaurantId: 24,
@@ -97,8 +97,10 @@ test("desktop category style is visible and keeps explicit choices independent o
     }));
     const content = markup.slice(markup.indexOf("<h3>Content</h3>"));
     const beforeDetails = content.slice(0, content.indexOf("<details"));
-    assert.match(beforeDetails, /Category menu style \(desktop\)/);
-    assert.match(beforeDetails, /Mobile keeps its full-width underlined tabs/);
+    assert.match(beforeDetails, /Category menu style/);
+    assert.match(beforeDetails, /on desktop and mobile/);
+    assert.match(beforeDetails, /groups within the selected menu/);
+    assert.match(beforeDetails, /Menus have separate underlined tabs/);
     assert.match(beforeDetails, /value="underline"/);
     assert.match(beforeDetails, new RegExp(`value="${shape ?? "pill"}" selected=""`));
   }
@@ -433,6 +435,23 @@ test("service windows expose their own shared color assignment", () => {
   assert.match(markup, /pickup, delivery and scheduling windows/);
   assert.equal((markup.match(/aria-label="Color style [1-6]"/g) ?? []).length, 6);
 });
+test("the order mode screen can be styled and previewed independently", () => {
+  const markup = render(<OrderPageEditor restaurantId={24}
+    page={{type:"order", slug:"order", title:"Order", sort_order:0, nav_visible:true, is_homepage:false, is_default:true, seo:{}, settings:{menu_ids:[1]},
+      appearance_overrides:{website_order:{choose_before_menu:true, entry_color_style:"style-3", fulfillment_color_style:"style-4"}}}}
+    region="order-fulfillment" previewMode="entry" onPreviewMode={() => undefined}
+    onChange={() => undefined} onPreviewItem={() => undefined} />);
+  assert.match(markup, /How customers choose/);
+  assert.equal((markup.match(/type="radio"/g) ?? []).length, 2);
+  assert.match(markup, /Screen to edit/);
+  assert.match(markup, /<option value="entry" selected="">Order method screen/);
+  assert.match(markup, /<option value="delivery">Delivery/);
+  assert.match(markup, /<option value="pickup">Pickup/);
+  assert.match(markup, /aria-label="Color style 3" aria-pressed="true"/);
+  assert.match(markup, /aria-label="Color style 4" aria-pressed="true"/);
+  assert.match(markup, /Screen title/);
+  assert.match(markup, /Service card labels/);
+});
 test("item details edit shared roles in a collapsed global panel", () => {
   const markup = render(
     <SiteColorsEditor palette={{}} target={{styleId: "style-4", itemDetail: true}}
@@ -456,5 +475,37 @@ test("information layout choices stay visible with either ordering permission st
     assert.match(markup, /Classic/);
     assert.match(markup, /Opening and pre-order status/);
     assert.doesNotMatch(markup, /automatically shows/);
+  }
+});
+
+
+test("site colors follow the previewed category style and retain independent menu and category text fields", () => {
+  const cases = [
+    [{ card_style: "filled" }, "Selected category text", "Selected pill background"],
+    [{ choose_before_menu: true, card_style: "filled" }, "Selected category text and underline", null],
+    [{ category_shape: "underline" }, "Selected category text and underline", null],
+    [{ category_shape: "plain", card_style: "filled" }, "Selected category text", null],
+    [{ category_shape: "rounded" }, "Selected category text", "Selected category background"],
+    [{ category_shape: "pill" }, "Selected category text", "Selected pill background"],
+  ] as const;
+  const basePage = {
+    id: 1, type: "order", slug: "order", title: "Order", sort_order: 0,
+    nav_visible: true, is_homepage: true, is_default: true, seo: {},
+    settings: { menu_ids: [1] },
+    appearance_overrides: { website_order: { category_shape: "pill" } },
+  } satisfies DraftPagePayload;
+  for (const [design, activeLabel, backgroundLabel] of cases) {
+    const pages: DraftPagePayload[] = [
+      basePage,
+      { ...basePage, id: 2, is_default: false, is_homepage: false, appearance_overrides: { website_order: design } },
+    ];
+    const markup = render(<SiteColorsEditor palette={{}} pages={pages} previewPageKey="2"
+      target={{ styleId: "style-1", menuGroup: "categories" }} onChange={() => assert.fail("opening colors must not save")} />);
+    assert.match(markup, /aria-label="Menu text"/);
+    assert.match(markup, /aria-label="Category text"/);
+    assert.ok(markup.includes(`aria-label="${activeLabel}"`));
+    assert.equal(markup.includes('data-color-role="menu.pill_background"'), Boolean(backgroundLabel));
+    assert.equal(markup.includes('data-color-role="menu.active_background"'), Boolean(backgroundLabel));
+    if (backgroundLabel) assert.ok(markup.includes(`aria-label="${backgroundLabel}"`));
   }
 });
