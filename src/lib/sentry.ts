@@ -179,7 +179,7 @@ export function initializeSentry(runtime: Runtime): void {
       stackFrameVariables: false,
       frameContextLines: 0,
     },
-    tracesSampleRate: 0,
+    // Omit sampling options so the SDK also ignores inherited sampling.
     tracePropagationTargets: [],
     // Automatic sessions bypass beforeSend on the shared server deployment.
     integrations: defaults => defaults.filter(({ name }) => name !== 'ProcessSession' && name !== 'BrowserSession'),

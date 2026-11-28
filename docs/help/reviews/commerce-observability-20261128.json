@@ -66,9 +66,9 @@
     },
     {
       "path": "src/lib/sentry.ts",
-      "sha256": "e2009d301dbfc075dd8ca3ebdf8e0302095a0b6ce69642424ecefd312b6cf963",
+      "sha256": "22f92ec85529ec75de8de251fe1eb11b7da50fa2c121b3363532dc8b88a6e555",
       "disposition": "no-user-impact",
-      "reason": "Limits monitoring to approved commerce and request logs in the browser and sanitized server errors from production hosts. This is internal telemetry only."
+      "reason": "Limits monitoring to approved browser logs and sanitized server errors from production hosts. Disables performance tracing, including inherited traces."
     }
   ]
 }

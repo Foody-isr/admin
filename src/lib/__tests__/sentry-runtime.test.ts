@@ -8,7 +8,11 @@ test('the shared server build only sends errors from production hosts', async (t
   process.env.NEXT_PUBLIC_FOODY_RELEASE = 'a'.repeat(40);
   initializeSentry('server');
   t.after(() => Sentry.close(1000));
-  const transport = Sentry.getClient()?.getTransport();
+  const client = Sentry.getClient();
+  assert.ok(client);
+  assert.equal(client.getOptions().tracesSampleRate, undefined);
+  assert.equal(client.getOptions().tracesSampler, undefined);
+  const transport = client.getTransport();
   assert.ok(transport);
   const envelopes: string[] = [];
   t.mock.method(transport, 'send', async (envelope: unknown) => {
