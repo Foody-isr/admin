@@ -181,11 +181,13 @@ export function initializeSentry(runtime: Runtime): void {
     },
     tracesSampleRate: 0,
     tracePropagationTargets: [],
+    // Automatic sessions bypass beforeSend on the shared server deployment.
+    integrations: defaults => defaults.filter(({ name }) => name !== 'ProcessSession' && name !== 'BrowserSession'),
     ...(runtime === 'browser' ? { transportOptions: { fetchOptions: { referrerPolicy: 'no-referrer' } } } : {}),
     sendClientReports: false,
     beforeBreadcrumb: () => null,
     beforeSend: event => sanitizeSentryError(event, runtime),
-    beforeSendLog: sanitizeSentryLog,
+    beforeSendLog: runtime === 'browser' ? sanitizeSentryLog : () => null,
   });
 }
 

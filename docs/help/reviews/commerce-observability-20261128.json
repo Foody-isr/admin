@@ -66,9 +66,9 @@
     },
     {
       "path": "src/lib/sentry.ts",
-      "sha256": "6bf4e98220445e5560e53a6f6b98dadf468aab12ace4bd37e5716fc487552f49",
+      "sha256": "e2009d301dbfc075dd8ca3ebdf8e0302095a0b6ce69642424ecefd312b6cf963",
       "disposition": "no-user-impact",
-      "reason": "Adds approved commerce event fields to operations logs while keeping the existing customer and payment data exclusions. Monitoring introduces no new staff action or permission."
+      "reason": "Limits monitoring to approved commerce and request logs in the browser and sanitized server errors from production hosts. This is internal telemetry only."
     }
   ]
 }

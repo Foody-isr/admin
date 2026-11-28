@@ -8,8 +8,7 @@
   "alias": ["admin.foody-pos.co.il"],
   "git": {
     "deploymentEnabled": {
-      "main": false,
-      "feat/customer-error-observability-20261127": false
+      "main": false
     }
   },
   "github": {
