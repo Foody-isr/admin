@@ -2429,6 +2429,31 @@ export function tokenTimeToExpiryMs(): number | null {
   return exp === null ? null : exp * 1000 - Date.now();
 }
 
+/** Identifies a browser session across token refreshes without sharing its credential. */
+export function adminSessionClock(): { id: string; endsAt: number } | null {
+  const token = getToken();
+  const claims = token && parseJwtClaims(token);
+  if (!claims || typeof claims.admin_sid !== 'string' || typeof claims.auth_time !== 'number') return null;
+  return { id: claims.admin_sid, endsAt: (claims.auth_time + 24 * 3600) * 1000 };
+}
+
+/** Reads the remaining session time, or reports the age of a real interaction. */
+export async function adminSessionRemaining(elapsedMs?: number): Promise<number | null> {
+  const token = getToken();
+  if (!token) return null;
+  const response = await portalRequest(API_URL, API_URL + '/api/v1/auth/portal-session/activity', {
+    method: elapsedMs === undefined ? 'GET' : 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: elapsedMs === undefined ? undefined : JSON.stringify({ elapsed_ms: elapsedMs }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error('Session status unavailable');
+  const { remaining_ms: remaining } = await response.json();
+  if (!Number.isFinite(remaining) || remaining < 0) throw new Error('Invalid session deadline');
+  return remaining;
+}
+
 /** Swaps the current (possibly recently-expired) token for a fresh one via the
  *  server's refresh endpoint, keeping the same remember-me store. Returns the
  *  new token, or null when refresh isn't possible (no session, beyond the 7-day
@@ -2947,12 +2972,13 @@ export async function login(
   password: string,
   remember = true,
   mfa?: MFAPrompt,
+  secondFactor?: { enable: boolean; locale: string },
 ): Promise<LoginResponse> {
   const reply = await apiFetch<MFAReply>('/api/v1/auth/login', undefined, {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, enable_mfa: secondFactor?.enable, locale: secondFactor?.locale }),
   });
-
+  if (secondFactor?.enable && !isMFAChallenge(reply)) throw new ApiError('mfa_unavailable', 503);
   const data = await resolveMFASignIn(reply, mfa);
   // Decode JWT to get restaurant_ids from claims
   const claims = parseJwtClaims(data.token);
@@ -11900,26 +11926,40 @@ export type FoodyLicenceUsage={employees:number;pos:number;chef:number;pos_devic
 async function resolveMFASignIn(reply: MFAReply, prompt?: MFAPrompt, baseURL = API_URL): Promise<MFAResponse> {
   if (!isMFAChallenge(reply)) return requireCompleteAuth(reply);
   if (!prompt || !reply.challenge) throw new Error('Second-factor sign-in required');
+  let current = reply;
   return prompt(reply, async (code) => {
     const response = await portalRequest(API_URL, `${baseURL}/api/v1/auth/mfa/verify`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ challenge: reply.challenge, code }),
+      body: JSON.stringify({ challenge: current.challenge, code }),
       credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error('Second-factor verification failed');
-    return requireCompleteAuth(await response.json() as MFAReply);
+    const next = await response.json() as MFAReply;
+    if (isMFAChallenge(next) && next.challenge) { current = next; return next; }
+    return requireCompleteAuth(next);
   });
 }
 
 /** Returns the current activation and MFA state without secrets. */
-export function getAuthSecurityStatus(): Promise<{ enabled: boolean; mfa_verified: boolean }> {
+export function getAuthSecurityStatus(): Promise<{ enabled: boolean; mfa_verified: boolean; email_verified_session?: boolean; app_configured?: boolean; can_add_email?: boolean }> {
   return apiFetch('/api/v1/auth/security');
 }
-/** Confirms a replacement before overwriting the stored session. */
-export async function replaceAuthenticator(password: string, prompt: MFAPrompt): Promise<void> {
+
+/** Rotates the emailed code for this pending sign-in proof. */
+export async function resendEmailMFA(challenge: string, locale: string): Promise<void> {
+  const response = await portalRequest(API_URL, `${API_URL}/api/v1/auth/mfa/email/resend`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challenge, locale }),
+    credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new ApiError('email_resend_failed', response.status);
+}
+/** Confirms the current user's additional or replacement factor before persisting the new session. */
+export async function configureSecondFactor(method: 'email' | 'app', password: string, prompt: MFAPrompt, locale: string): Promise<void> {
   const remember = typeof window !== 'undefined' && localStorage.getItem(SESSION_KEY) !== null;
-  const reply = await apiFetch<MFAReply>('/api/v1/auth/mfa/replace', undefined, { method: 'POST', body: JSON.stringify({ password }) });
+  const route = method === 'email' ? '/api/v1/auth/mfa/email/enroll' : '/api/v1/auth/mfa/replace';
+  const reply = await apiFetch<MFAReply>(route, undefined, { method: 'POST', body: JSON.stringify({ password, locale }) });
   const data = await resolveMFASignIn(reply, prompt);
+  if (method === 'email') return;
   const ids = (parseJwtClaims(data.token)?.restaurant_ids as number[]) ?? [];
   const session = await bindPortalSession(API_URL, data.token, remember);
   persistSession(session, data.user, ids, remember);

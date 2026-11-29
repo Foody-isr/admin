@@ -10,7 +10,6 @@ import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { RestaurantTimezone, RestaurantWeekStart } from '@/lib/restaurant-timezone-context';
 import { PermissionsProvider, usePermissions } from '@/lib/permissions-context';
 import { WsProvider } from '@/lib/ws-context';
-import { useIdleTimeout } from '@/lib/use-idle-timeout';
 import { useI18n } from '@/lib/i18n';
 import { SidebarProvider, useSidebar } from '@/lib/sidebar-context';
 import Sidebar from '@/components/Sidebar';
@@ -19,7 +18,6 @@ import TopBar from '@/components/TopBar';
 import { useDesktopNavigation } from '@/components/common/NavigationFrame';
 import PermissionRouteGuard from '@/components/PermissionRouteGuard';
 import { PushResync } from '@/components/common/PushResync';
-import IdleModal from '@/components/IdleModal';
 import AiDrawer from '@/components/ai/AiDrawer';
 import { AiChatProvider } from '@/lib/ai-context';
 import { SearchShortcutProvider } from '@/lib/search-shortcut';
@@ -64,7 +62,6 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
   const [restaurantError, setRestaurantError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { showModal: idleVisible, countdown, dismiss: dismissIdle } = useIdleTimeout();
 
   const isRtl = direction === 'rtl';
 
@@ -155,7 +152,6 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
               <PermissionRouteGuard>{children}</PermissionRouteGuard>
             </RestaurantWeekStart.Provider>
           </div>
-          {idleVisible && <IdleModal countdown={countdown} onDismiss={dismissIdle} />}
         </WsProvider>
       </PermissionsProvider>
     );
@@ -181,7 +177,6 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
             </RestaurantWeekStart.Provider>
           </RestaurantTimezone.Provider>
         </RestaurantExperience>
-        {idleVisible && <IdleModal countdown={countdown} onDismiss={dismissIdle} />}
       </WsProvider>
     </PermissionsProvider>
   );

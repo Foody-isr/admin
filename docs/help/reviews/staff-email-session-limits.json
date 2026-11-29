@@ -1,0 +1,56 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/layout.tsx",
+      "baseSha256": "3eece0484411cbc478f5f1fdeaf48e34d00b8c2efabc69acf1dcbde116c0ca68",
+      "sha256": "e199cb3a012ce3beee4259b9c960c939e43566a2701ce716f8c0e1b789593dd1",
+      "features": [
+        "delivery-dispatch"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The idle warning moved to the signed-in application layout to cover restaurant switching as well. Dispatch board filters, stops and assignment actions were not changed."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
+      "sha256": "02970cb9f269951cc1c6cb0699750760fcaff87227e66e824fbfd978fdcd37ea",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only authentication requests, security settings, sign-out and browser session timing changed. The existing API methods for the listed business operations use the same payloads and responses."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "e54a76899048ac0d737c8ab967fbe7358bedd9388fef2564cb1c7a1e89b4573f",
+      "sha256": "793104e175a0e281a37f08d86a82f79a9e7dfaa1d3b300f7fb6dead3c00dbc08",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "google-account-setup",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections",
+        "whatsapp"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The added or revised entries are text for account verification and the inactivity warning. The translation keys used for the listed operational workflows retain their wording."
+    }
+  ]
+}
