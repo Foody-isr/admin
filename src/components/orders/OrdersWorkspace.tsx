@@ -753,14 +753,14 @@ export default function OrdersWorkspace() {
   const [editingOrder,setEditingOrder]=useState<Order|null>(null);
   useEffect(()=>{setEditingOrder(null);setEditOpen(false);},[rid]);
 
-  const handleTakePayment = (method: PaymentMethod, reference?: string, amount?: number, tenderRequestId?: string) => {
-    if (!detailOrder) return Promise.resolve();
+  const handleTakePayment = (method: PaymentMethod, reference?: string, amount?: number) => {
+    if (!detailOrder) return Promise.reject(new Error('Order payment unavailable'));
     const orderId = detailOrder.id;
     const due = manualCollectionAmount(detailOrder, currencyCode);
-    if (due === undefined || due <= 0 || !lifecycleCollectionAllowed(detailOrder)) return Promise.resolve();
+    if (due === undefined || due <= 0 || !lifecycleCollectionAllowed(detailOrder)) return Promise.reject(new Error('Order payment unavailable'));
     setActionLoading(orderId);
     addProcessingGuard(orderId);
-    return updateOrderPaymentStatus(rid, orderId, 'paid', method, reference, amount, tenderRequestId)
+    return updateOrderPaymentStatus(rid, orderId, 'paid', method, reference, amount)
       .then((updated) => {
         setOrders((prev) => prev.map((o) =>
           o.id === orderId ? { ...o, ...updated } : o,

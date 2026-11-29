@@ -5520,18 +5520,36 @@ export async function updateOrderPaymentStatus(
   /** Portion applied now. When omitted, preserves the legacy full-settlement
    * behavior; new collection UIs always send the explicit amount. */
   amount?: number,
-  tenderRequestId?: string,
 ): Promise<Order> {
   const body: Record<string, string | number> = { payment_status: paymentStatus };
   if (paymentMethod) body.payment_method = paymentMethod;
   if (reference) body.reference = reference;
   if (amount != null) body.amount = amount;
-  if (tenderRequestId) body.tender_request_id = tenderRequestId;
+  // Keep a lost confirmation tied to its tender across balance refreshes and page reloads.
+  // Storage retains the random request ID and a digest instead of the entered bank reference.
+  let pendingKey: string | undefined;
+  if (paymentMethod && amount != null && (paymentStatus === 'paid' || paymentStatus === 'partially_paid')) {
+    const actorId = getStoredUser()?.id;
+    if (!actorId) throw new Error('Order payment unavailable');
+    const tender = JSON.stringify([restaurantId, orderId, actorId, paymentMethod, amount, reference ?? '']);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tender)));
+    pendingKey = 'foody.manual-tender.' + Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+    if (getStoredUser()?.id !== actorId) throw new Error('Order payment context changed');
+    const requestId = sessionStorage.getItem(pendingKey) ?? crypto.randomUUID();
+    sessionStorage.setItem(pendingKey, requestId);
+    body.tender_request_id = requestId;
+  }
   const data = await apiFetch<{ order: Order }>(
     `/api/v1/orders/${orderId}/payment-status?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'PUT', body: JSON.stringify(body) },
   );
+  if (pendingKey) {
+    if (data.order?.id !== orderId || data.order.restaurant_id !== restaurantId) {
+      throw new Error('Order payment confirmation unavailable');
+    }
+    if (sessionStorage.getItem(pendingKey) === body.tender_request_id) sessionStorage.removeItem(pendingKey);
+  }
   return data.order;
 }
 
