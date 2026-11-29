@@ -4,6 +4,7 @@ import '@/styles/selections.css';
 import { ThemeProvider } from '@/lib/theme-context';
 import { LocaleProvider } from '@/lib/i18n';
 import { ServiceWorkerRegister } from '@/components/common/ServiceWorkerRegister';
+import { AdminSessionTimeout } from '@/components/IdleModal';
 
 export const metadata: Metadata = {
   title: 'Foody Admin',
@@ -57,7 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <ServiceWorkerRegister />
         <ThemeProvider>
-          <LocaleProvider>{children}</LocaleProvider>
+          <LocaleProvider><AdminSessionTimeout />{children}</LocaleProvider>
         </ThemeProvider>
       </body>
     </html>

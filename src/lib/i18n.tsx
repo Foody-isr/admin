@@ -695,6 +695,20 @@ const translations: Record<Locale, Record<string, string>> = {
     sumitOpenNewTab: "Open the same payment in a new tab",
 
     mfaTitle: "Verify your identity",
+    mfaEmailOptIn: "Enable two-step verification for my account",
+    mfaUseEmail: "Use a code by email",
+    mfaAddEmail: "Add email verification",
+    mfaAddApp: "Add an authenticator app",
+    mfaMethod: "Verification method",
+    mfaAddEmailHint: "Sign in with your authenticator app, then enter your password within five minutes. A code will be sent to the address on your account.",
+    mfaAddAppHint: "Enter your password within five minutes of signing in by email to add an authenticator app.",
+    mfaEmailAdded: "Email verification is ready for your next sign-in.",
+    mfaEmailHint: "Check your account’s inbox and enter the latest code. This sign-in request expires after five minutes.",
+    mfaEmailCode: "6-digit code received by email",
+    mfaEmailResend: "Resend the code",
+    mfaEmailWait: "A code was requested recently. Wait a minute before requesting another.",
+    mfaEmailSent: "A new code was sent. Use the latest email.",
+    mfaEmailFailed: "The code could not be resent. Start a new sign-in if this request has expired.",
     mfaEnroll: "Add FoodyPOS in your authenticator app using this setup key, then enter its six-digit code.",
     mfaSetupTitle: "Set up your authenticator app",
     mfaScanHint: "On your phone, open an authenticator app such as Google Authenticator or Microsoft Authenticator. Choose to add an account and scan this QR code.",
@@ -7293,7 +7307,7 @@ const translations: Record<Locale, Record<string, string>> = {
 
     // ── Idle Modal ──
     idleTitle: 'Are you still there?',
-    idleDescription: 'Your session will pause in {countdown}s to save resources.',
+    idleDescription: 'You will be signed out in {countdown} seconds. You can stay signed in until your 24-hour session ends.',
     idleDismiss: "I'm here!",
 
     // ── Sub-navigation ──
@@ -10870,6 +10884,20 @@ const translations: Record<Locale, Record<string, string>> = {
     sumitOpenNewTab: "פתיחת אותו תשלום בלשונית חדשה",
 
     mfaTitle: "אימות זהות",
+    mfaEmailOptIn: "הפעלת אימות דו־שלבי לחשבון שלי",
+    mfaUseEmail: "קבלת קוד בדוא״ל",
+    mfaAddEmail: "הוספת אימות בדוא״ל",
+    mfaAddApp: "הוספת אפליקציית אימות",
+    mfaMethod: "אמצעי אימות",
+    mfaAddEmailHint: "התחברו עם אפליקציית האימות והזינו את הסיסמה בתוך חמש דקות. קוד יישלח לכתובת הדוא״ל שבחשבון.",
+    mfaAddAppHint: "כדי להוסיף אפליקציית אימות, הזינו את הסיסמה בתוך חמש דקות מההתחברות בדוא״ל.",
+    mfaEmailAdded: "אימות בדוא״ל זמין לכניסה הבאה.",
+    mfaEmailHint: "בדקו את תיבת הדוא״ל של החשבון והזינו את הקוד האחרון שקיבלתם. בקשת הכניסה תקפה לחמש דקות.",
+    mfaEmailCode: "הקוד בן 6 הספרות שהתקבל בדוא״ל",
+    mfaEmailResend: "שליחת קוד נוסף",
+    mfaEmailWait: "כבר ביקשתם קוד. המתינו דקה לפני בקשת קוד נוסף.",
+    mfaEmailSent: "נשלח קוד חדש. השתמשו בהודעה האחרונה.",
+    mfaEmailFailed: "לא ניתן לשלוח קוד נוסף. אם תוקף הבקשה פג, התחילו כניסה חדשה.",
     mfaEnroll: "הוסיפו את FoodyPOS לאפליקציית האימות בעזרת מפתח ההגדרה, ולאחר מכן הזינו את הקוד בן שש הספרות.",
     mfaSetupTitle: "הגדרת אפליקציית האימות",
     mfaScanHint: "פתחו בטלפון אפליקציית אימות כמו Google Authenticator או Microsoft Authenticator. בחרו באפשרות להוספת חשבון וסרקו את קוד ה־QR.",
@@ -17461,7 +17489,7 @@ const translations: Record<Locale, Record<string, string>> = {
 
     // ── Idle Modal ──
     idleTitle: 'עדיין כאן?',
-    idleDescription: 'ההפעלה תושהה בעוד {countdown} שניות לחיסכון במשאבים.',
+    idleDescription: 'החשבון יתנתק בעוד {countdown} שניות. אפשר להישאר מחוברים עד תום 24 השעות ממועד ההתחברות.',
     idleDismiss: 'אני כאן!',
 
     // ── Foody AI ──
@@ -21036,6 +21064,20 @@ const translations: Record<Locale, Record<string, string>> = {
     sumitOpenNewTab: "Ouvrir le même paiement dans un nouvel onglet",
 
     mfaTitle: "Vérifier votre identité",
+    mfaEmailOptIn: "Activer la double authentification pour mon compte",
+    mfaUseEmail: "Recevoir un code par e-mail",
+    mfaAddEmail: "Ajouter la vérification par e-mail",
+    mfaAddApp: "Ajouter une application d’authentification",
+    mfaMethod: "Méthode de vérification",
+    mfaAddEmailHint: "Connectez-vous avec votre application, puis saisissez votre mot de passe dans les cinq minutes. Vous recevrez un code à l’adresse de votre compte.",
+    mfaAddAppHint: "Saisissez votre mot de passe dans les cinq minutes suivant la connexion par e-mail pour ajouter une application d’authentification.",
+    mfaEmailAdded: "La vérification par e-mail est disponible pour votre prochaine connexion.",
+    mfaEmailHint: "Ouvrez la boîte mail de votre compte et saisissez le dernier code reçu. La demande de connexion expire au bout de cinq minutes.",
+    mfaEmailCode: "Code à 6 chiffres reçu par e-mail",
+    mfaEmailResend: "Renvoyer le code",
+    mfaEmailWait: "Un code vient d’être demandé. Attendez une minute avant d’en demander un autre.",
+    mfaEmailSent: "Un nouveau code a été envoyé. Utilisez le dernier e-mail reçu.",
+    mfaEmailFailed: "Le code n’a pas pu être renvoyé. Si la demande a expiré, recommencez la connexion.",
     mfaEnroll: "Ajoutez FoodyPOS dans votre application d’authentification avec cette clé de configuration, puis saisissez son code à six chiffres.",
     mfaSetupTitle: "Configurer votre application d’authentification",
     mfaScanHint: "Sur votre téléphone, ouvrez une application comme Google Authenticator ou Microsoft Authenticator. Choisissez d’ajouter un compte, puis scannez ce QR code.",
@@ -27632,7 +27674,7 @@ const translations: Record<Locale, Record<string, string>> = {
 
     // ── Idle Modal ──
     idleTitle: 'Êtes-vous toujours là ?',
-    idleDescription: 'Votre session sera mise en pause dans {countdown}s pour économiser les ressources.',
+    idleDescription: 'Vous serez déconnecté dans {countdown} secondes. Vous pouvez rester connecté jusqu’à la fin de votre session de 24 heures.',
     idleDismiss: 'Je suis là !',
 
     // ── Foody AI ──
