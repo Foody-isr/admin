@@ -15,7 +15,7 @@ const action = 'min-h-11 rounded-r-md bg-[var(--brand-ink)] px-4 font-semibold t
 const secondary = 'min-h-11 text-start font-medium underline underline-offset-4 disabled:opacity-50';
 
 /** The scoped workspace used when a Foody operator enters the restaurant portal. */
-export default function PlatformSupport() {
+export default function PlatformSupport({ detailsFor }: { detailsFor?: number }) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const [restaurants, setRestaurants] = useState<SupportRestaurant[]>([]);
@@ -39,9 +39,18 @@ export default function PlatformSupport() {
   }, []);
 
   const reload = useCallback(() => perform(async current => {
-    const [choices, active] = await Promise.all([listSupportRestaurants(), currentSupportVisit()]);
-    if (current()) { setRestaurants(choices); setVisit(active); setEdit(null); }
-  }), [perform]);
+    const active = await currentSupportVisit();
+    if (!current()) return;
+    if (detailsFor) {
+      if (active?.session.restaurant_id !== detailsFor) { router.replace('/select-restaurant'); return; }
+      setVisit(active); setEdit(null);
+    } else if (active && !new URLSearchParams(window.location.search).has('switch')) {
+      router.replace(`/${active.restaurant.id}/dashboard`);
+    } else {
+      const choices = await listSupportRestaurants();
+      if (current()) { setRestaurants(choices); setVisit(null); }
+    }
+  }), [detailsFor, perform, router]);
 
   useEffect(() => { void reload(); return () => { ++seq.current; }; }, [reload]);
   useEffect(() => {
@@ -68,7 +77,7 @@ export default function PlatformSupport() {
     if (!selected || !choices.some(r => String(r.id) === selected)) return;
     void perform(async current => {
       const active = await startSupportVisit(Number(selected), ticket.trim());
-      if (current()) { setVisit(active); setTicket(''); }
+      if (current()) router.replace(`/${active.restaurant.id}/dashboard`);
     });
   }
   function close(signOut: boolean) {
@@ -81,7 +90,7 @@ export default function PlatformSupport() {
       }
       if (current()) {
         setVisit(null); setEdit(null); setSelected('');
-        if (!signOut) setNotice('supportEnded');
+        if (!signOut) router.replace('/select-restaurant');
       }
     });
   }
@@ -102,7 +111,7 @@ export default function PlatformSupport() {
     {error && <div role="alert"><p>{t('supportLoadError')}</p><button className={secondary} onClick={() => void reload()}>{t('retry')}</button></div>}
     {notice && <p role="status">{t(notice)}</p>}
     {busy && <p role="status" className="text-fg-secondary">{t('loading')}</p>}
-    {!error && !visit && <form className="space-y-4" onSubmit={open}>
+    {!error && !detailsFor && !visit && <form className="space-y-4" onSubmit={open}>
       <label className="block"><span className="mb-1 flex items-center gap-2 font-medium"><Search className="size-4" aria-hidden />{t('supportSearch')}</span>
         <input className={field} type="search" value={search} onChange={e => { setSearch(e.target.value); setSelected(''); }} /></label>
       <label className="block"><span className="mb-1 block font-medium">{t('supportChoose')}</span>
@@ -146,6 +155,6 @@ export default function PlatformSupport() {
       <div className="flex flex-wrap items-center gap-4"><button className={action} disabled={busy} onClick={() => close(false)}>{t('supportEnd')}</button>
         <button className={secondary} disabled={busy} onClick={() => void reload()}>{t('refresh')}</button></div>
     </>}
-    <button className={secondary} disabled={busy} onClick={() => close(true)}>{t('signOut')}</button>
+    {!detailsFor && <button className={secondary} disabled={busy} onClick={() => close(true)}>{t('signOut')}</button>}
   </section>;
 }
