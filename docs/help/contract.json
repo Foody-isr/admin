@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "54b7e0dffc543694ac367c3eda13bb840c7e3717",
+  "documentationRef": "2987ef74f94c6f581b5e6938e8266e1618956399",
   "documentationRevision": "bb6775f917343bee126a1d7662cbb5e3bf68b6ef37022f168610f979622f24be",
   "articles": {
     "getting-started/first-login": {
