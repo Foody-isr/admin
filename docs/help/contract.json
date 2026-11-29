@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "25bdb5503bc2c67f8510bbd416fe92de47b9bb76",
-  "documentationRevision": "8368a890f838b811b19640e828a9f5e91b89796a4fe11564c295b4ddbaed2b35",
+  "documentationRef": "e33a4a17d54410fdda73118ca2caa01ad8abb0e9",
+  "documentationRevision": "04a9c133c6edd7bc48091a1009a2ec2b339e8b62707e3cdbadae7426e5d1393d",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -12,15 +12,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/first-login.mdx",
-          "sha256": "b0d504044d3df48c1717a9781490984958678af9eaf9eb1844f414f9f67dafb1"
+          "sha256": "f794b90d43df9fa37a97d558604ce8639af039a6b1ced8e7df2c62db9e2f7525"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/first-login.mdx",
-          "sha256": "a360b9f2f31a3c0c352a0dd6463bb21d6d7d25a5fd176024456269bad5729cf7"
+          "sha256": "7f4ddd956dd8fded3b00c93771b1f664f112c51f1a55411469708af2ce81b013"
         },
         "he": {
           "path": "src/content/help/he/getting-started/first-login.mdx",
-          "sha256": "45d44e1511dc101821d26c481039eb4ed84c4f3a6ef812e837a016fbbd7f21a2"
+          "sha256": "ba2354633d6a918d3bbe692a5c826afb4c0bf45bf7c4e118f6222938fed40338"
         }
       }
     },
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/access-and-dashboard.md",
-          "sha256": "b40c9e9045784c49e1946961952ad1bf73f6a971fd2db1a7c65c44d17de3c30f"
+          "sha256": "8a91948bb7caa5f9429884edec732db9769696d51432f14c1e2fcee5d9a1b36c"
         },
         "fr": {
           "path": "docs/help/internal/fr/access-and-dashboard.md",
-          "sha256": "e7310a05004813f97bb1f999cd9ecf96ef6296aa9eabed132897ed163775261c"
+          "sha256": "de2cb59df6f1a27036ed7ad48733a48c5e7075902375fbd430b0903d7532f67d"
         },
         "he": {
           "path": "docs/help/internal/he/access-and-dashboard.md",
-          "sha256": "b41b536b2c86652eb251636ba3a11b1c21e3953fd33f763aec724f9cf3da6a23"
+          "sha256": "2a63926d5dec51536d49e23f1a03820278a5ecfa2069ac1f05833ecfc9f64c62"
         }
       }
     },
@@ -1779,15 +1779,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/restaurant-onboarding.md",
-          "sha256": "e9ad64f5a6585c536cbcb3b3bcb26bb5cefab3c28659b136849f434ce6479b66"
+          "sha256": "86b966229640c27d0767c062611dc579566b8743698877b59327bbefbccd9fad"
         },
         "fr": {
           "path": "docs/help/internal/fr/restaurant-onboarding.md",
-          "sha256": "305fe19cb0b7eba03f54cf5ecdb52133e7c3d6fd29e5b8a1bae700adb7b0930a"
+          "sha256": "4560fd22561ebe6154b841863cc91aab411d7ecedb1eeb3ecead268ec9a9daa0"
         },
         "he": {
           "path": "docs/help/internal/he/restaurant-onboarding.md",
-          "sha256": "c7cfe1e3865d9d55887de5922809e33549100bb0e6060642d73b0f4c878b235d"
+          "sha256": "5172b3febcaa837c35b826ddc8a1f748e068a5ae0a94efa61be8531bea14eee8"
         }
       }
     },
@@ -3832,7 +3832,7 @@
       ]
     },
     "src/app/reset-password/page.tsx": {
-      "sha256": "d7b1f859876ab3d7fa6c76f7e3e38bed13c21a1288e3e8c6df58e4b5986bf0ba",
+      "sha256": "2a069f32b0abe4080e4b772f935b47bc45d00e9cbc1000ad11efe69b2270c66e",
       "features": [
         "account-access"
       ]
@@ -6877,7 +6877,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "02970cb9f269951cc1c6cb0699750760fcaff87227e66e824fbfd978fdcd37ea",
+      "sha256": "0a9c8be9efaa3f5b1501c20909872b32b2a7fab2ddd6e92f59a9d7b423a81e84",
       "features": [
         "customers-profiles",
         "menu-subgroups",

@@ -13,7 +13,7 @@
     {
       "path": "src/lib/api.ts",
       "baseSha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
-      "sha256": "02970cb9f269951cc1c6cb0699750760fcaff87227e66e824fbfd978fdcd37ea",
+      "sha256": "0a9c8be9efaa3f5b1501c20909872b32b2a7fab2ddd6e92f59a9d7b423a81e84",
       "features": [
         "customers-loyalty-program",
         "customers-profiles",

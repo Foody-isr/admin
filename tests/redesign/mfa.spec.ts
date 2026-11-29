@@ -4,7 +4,7 @@ import { createFixture } from './fixtures.mjs';
 const challenge = { mfa_required: true, enrollment_required: true, challenge: 'synthetic-one-use-proof', secret: 'JBSWY3DPEHPK3PXP' };
 const setupUri = 'otpauth://totp/FoodyPOS:demo%40foody.test?algorithm=SHA1&digits=6&issuer=FoodyPOS&period=30&secret=' + challenge.secret;
 const recovery = ['synthetic-recovery-code-one', 'synthetic-recovery-code-two'];
-async function install(page: Page, { enrolled = false, includeUri = true, emailFactor = false } = {}) {
+async function install(page: Page, { enrolled = false, includeUri = true, emailFactor = false, passwordReset = false } = {}) {
   const fixture = createFixture();
   await page.addInitScript(() => localStorage.setItem('foody-admin-locale', 'en'));
   await page.route('**/*', async route => {
@@ -12,7 +12,7 @@ async function install(page: Page, { enrolled = false, includeUri = true, emailF
     if (!['localhost','127.0.0.1'].includes(url.hostname)) return route.abort();
     if (!url.pathname.startsWith('/api/v1/')) return route.continue();
     const body = route.request().postDataJSON() ?? {};
-    if (url.pathname === '/api/v1/auth/login') {
+    if (url.pathname === (passwordReset ? '/api/v1/auth/reset-password' : '/api/v1/auth/login')) {
       if (emailFactor) {
         expect(body.enable_mfa).toBe(true);
         return route.fulfill({ status: 202, json: { ...challenge, otpauth_uri: setupUri, email_available: true } });
@@ -32,18 +32,33 @@ async function install(page: Page, { enrolled = false, includeUri = true, emailF
     const result=fixture.response(route.request().url(),route.request().method(),body);
     return route.fulfill({status:result.status??200,json:result.json??{}});
   });
-  await page.goto('/login');
-  await page.getByLabel('Email',{exact:true}).fill('demo@foody.test');
-  await page.getByRole('button',{name:'Continue',exact:true}).click();
-  await page.getByLabel('Password',{exact:true}).fill('synthetic-password');
-  if (emailFactor) await page.getByLabel('Enable two-step verification for my account').check();
-  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  if (passwordReset) {
+    await page.goto('/reset-password?token=synthetic-reset-link');
+    await page.getByLabel('New Password', { exact: true }).fill('synthetic-new-password');
+    await page.getByLabel('Confirm Password', { exact: true }).fill('synthetic-new-password');
+    await page.getByRole('button', { name: 'Reset Password', exact: true }).click();
+  } else {
+    await page.goto('/login');
+    await page.getByLabel('Email',{exact:true}).fill('demo@foody.test');
+    await page.getByRole('button',{name:'Continue',exact:true}).click();
+    await page.getByLabel('Password',{exact:true}).fill('synthetic-password');
+    if (emailFactor) await page.getByLabel('Enable two-step verification for my account').check();
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  }
   await expect(page.getByRole('dialog')).toBeVisible();
   if (emailFactor) await page.getByRole('button', { name: 'Use a code by email' }).click();
 }
 async function storage(page:Page) {
   return page.evaluate(()=>JSON.stringify({local:{...localStorage},session:{...sessionStorage}}));
 }
+test('password reset waits for the existing second factor before opening the dashboard', async ({ page }) => {
+  await install(page, { enrolled: true, passwordReset: true });
+  const dialog = page.getByRole('dialog');
+  expect(await storage(page)).not.toContain('foody_restaurant_portal_session');
+  await dialog.getByLabel('Authenticator code or recovery code').fill('123456');
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page).toHaveURL(/select-restaurant/);
+});
 test('staff can activate email MFA, resend, and bind a browser session after verification', async ({ page }) => {
   await install(page, {emailFactor:true});
   const dialog = page.getByRole('dialog');

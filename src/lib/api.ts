@@ -3048,16 +3048,17 @@ export async function validateResetToken(token: string): Promise<ValidateInviteR
   return apiFetch<ValidateInviteResponse>(`/api/v1/auth/validate-reset-token?token=${encodeURIComponent(token)}`);
 }
 
-/** Reset password using a reset token. Returns JWT so user is auto-logged in. */
+/** Reset the password and finish the account’s required verification before opening a session. */
 export async function resetPassword(input: {
   token: string;
   password: string;
-}): Promise<LoginResponse> {
-  const data = await apiFetch<{ token: string; user: User }>('/api/v1/auth/reset-password', undefined, {
+}, mfa?: MFAPrompt): Promise<LoginResponse> {
+  const reply = await apiFetch<MFAReply>('/api/v1/auth/reset-password', undefined, {
     method: 'POST',
     body: JSON.stringify(input),
   });
 
+  const data = await resolveMFASignIn(reply, mfa);
   const claims = parseJwtClaims(data.token);
   const restaurantIds: number[] = (claims?.restaurant_ids as number[]) ?? [];
 
