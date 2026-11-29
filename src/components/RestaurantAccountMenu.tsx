@@ -56,7 +56,7 @@ export default function RestaurantAccountMenu({ restaurantId, restaurantName, co
               {SUPPORTED_LOCALES.map(value => <option key={value} value={value} lang={value}>{LOCALE_LABELS[value]}</option>)}
             </select>
           </label>
-          {(user?.role === 'superadmin' || restaurantIds.length > 1) && <Link href="/select-restaurant" onClick={closeForNavigation}>{t('switchRestaurant')}</Link>}
+          {(user?.role === 'superadmin' || restaurantIds.length > 1) && <Link href={user?.role === 'superadmin' ? '/select-restaurant?switch=1' : '/select-restaurant'} onClick={closeForNavigation}>{t('switchRestaurant')}</Link>}
           <button type="button" onClick={() => { closeForNavigation(); logout(); }}>{t('signOut')}</button>
         </nav>
       </Dialog.Content>
