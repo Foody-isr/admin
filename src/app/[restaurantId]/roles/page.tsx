@@ -15,6 +15,8 @@ import {
   permissionDescription,
   roleDisplayName,
   roleDisplayDescription,
+  roleMfaLabel,
+  roleMfaMinimum,
 } from '@/lib/permission-i18n';
 import { usePermissions } from '@/lib/permissions-context';
 import { Button, ConfirmDialog } from '@/components/ds';
@@ -49,6 +51,7 @@ export default function RolesPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [selectedPerms, setSelectedPerms] = useState<Set<string>>(new Set());
+  const [requireMfa, setRequireMfa] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -88,6 +91,7 @@ export default function RolesPage() {
     if (saving) return;
     const originalPermissions = editingRole?.permissions.map(permission => permission.permission) ?? [];
     const dirty = name !== (editingRole?.name ?? '') || description !== (editingRole?.description ?? '')
+      || requireMfa !== Boolean(editingRole?.require_mfa)
       || selectedPerms.size !== originalPermissions.length || originalPermissions.some(permission => !selectedPerms.has(permission));
     if (canManage && dirty) setDiscardOpen(true);
     else setShowEditor(false);
@@ -98,6 +102,7 @@ export default function RolesPage() {
     setName('');
     setDescription('');
     setSelectedPerms(new Set());
+    setRequireMfa(false);
     setError('');
     setShowEditor(true);
   }
@@ -107,6 +112,7 @@ export default function RolesPage() {
     setName(role.name);
     setDescription(role.description);
     setSelectedPerms(new Set(role.permissions.map((p) => p.permission)));
+    setRequireMfa(Boolean(role.require_mfa));
     setError('');
     setShowEditor(true);
   }
@@ -135,10 +141,11 @@ export default function RolesPage() {
           name: editingRole.is_system_default ? undefined : name,
           description: editingRole.is_system_default ? undefined : description,
           permissions: perms,
+          require_mfa: requireMfa,
         });
         setRoles((prev) => prev.map((r) => (r.id === updated.id ? { ...updated, user_count: r.user_count } : r)));
       } else {
-        const created = await createRole(rid, { name, description, permissions: perms });
+        const created = await createRole(rid, { name, description, permissions: perms, require_mfa: requireMfa });
         setRoles((prev) => [...prev, { ...created, user_count: 0 }]);
       }
       setShowEditor(false);
@@ -192,6 +199,8 @@ export default function RolesPage() {
   }
 
   const isDefault = !!editingRole?.is_system_default;
+  const systemRoleName = isDefault ? editingRole!.name : '';
+  const minimumMfa = roleMfaMinimum(systemRoleName, selectedPerms);
   const fieldsLocked = !canManage || isDefault;
 
   // Selected-vs-available counts (only counts permissions that still exist).
@@ -216,10 +225,11 @@ export default function RolesPage() {
       <section className="team-toolbar" aria-label={t('listTools')}><TeamSearch label={t('teamFilterPermissions')} value={search} onChange={setSearch} /></section>
       {loadError && <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--danger-50)] p-4 text-[var(--danger-500)]"><span>{loadError}</span><Button variant="secondary" onClick={() => void reload()}>{t('retry')}</Button></div>}
       {!loadError && <DataTable className="team-table team-roles-table">
-        <DataTableHead><DataTableHeadCell>{t('name')}</DataTableHeadCell><DataTableHeadCell>{t('teamAccess')}</DataTableHeadCell><DataTableHeadCell align="right">{t('teamMembers')}</DataTableHeadCell></DataTableHead>
+        <DataTableHead><DataTableHeadCell>{t('name')}</DataTableHeadCell><DataTableHeadCell>{t('teamAccess')}</DataTableHeadCell><DataTableHeadCell>{t('roleMfaTitle')}</DataTableHeadCell><DataTableHeadCell align="right">{t('teamMembers')}</DataTableHeadCell></DataTableHead>
         <DataTableBody>{filteredRoles.map((role, index) => <DataTableRow key={role.id} index={index}>
           <DataTableCell mobilePrimary><button type="button" className="team-role-name" aria-haspopup="dialog" onClick={() => openEdit(role)}>{roleDisplayName(t, role.name, role.is_system_default)}</button></DataTableCell>
           <DataTableCell mobileLabel={t('teamAccess')}><span className="team-role-access" title={accessLabel(role)}>{accessLabel(role)}</span></DataTableCell>
+          <DataTableCell mobileLabel={t('roleMfaTitle')}>{roleMfaLabel(t, role.is_system_default ? role.name : '', role.permissions.map(p => p.permission), role.require_mfa)}</DataTableCell>
           <DataTableCell mobileLabel={t('teamMembers')} align="right" className="tabular-nums">{role.user_count}</DataTableCell>
         </DataTableRow>)}</DataTableBody>
       </DataTable>}
@@ -235,6 +245,16 @@ export default function RolesPage() {
           <label className="team-field"><span>{t('teamPermissionsName')}</span><input id="role-name" aria-label={t('name')} value={isDefault ? roleDisplayName(t, editingRole!.name, true) : name} onChange={event => setName(event.target.value)} disabled={fieldsLocked || saving} placeholder={t('teamPermissionsName')} /></label>
           {isDefault && <p className="text-xs text-[var(--fg-muted)]">{t('systemDefaultNoRename')}</p>}
           <label className="team-field"><span>{t('description')}</span><input id="role-description" aria-label={t('description')} value={isDefault ? roleDisplayDescription(t, editingRole!.name, editingRole!.description, true) : description} onChange={event => setDescription(event.target.value)} disabled={fieldsLocked || saving} /></label>
+          <section className="space-y-2">
+            <h2 className="font-semibold">{t('roleMfaTitle')}</h2>
+            <p aria-live="polite">{roleMfaLabel(t, systemRoleName, selectedPerms, requireMfa)}</p>
+            {minimumMfa === 'optional' && canManage && <label className="team-permission-row">
+              <span>{t('roleMfaEnforce')}</span>
+              <input type="checkbox" checked={requireMfa} onChange={event => setRequireMfa(event.target.checked)} disabled={saving} />
+            </label>}
+            {minimumMfa !== 'optional' && <p className="text-sm text-fg-secondary">{t('roleMfaMinimumNote')}</p>}
+            <p className="text-sm text-fg-secondary">{t('roleMfaAccountNote')}</p>
+          </section>
           <div className="mt-6 flex items-center justify-between gap-4"><h2 className="text-lg font-bold">{t('teamPermissions')}</h2><span className="text-sm text-[var(--fg-muted)]">{selectedCount}/{availableKeys.length}</span></div>
           {canManage && <label className="team-permission-row"><span><strong>{t('selectAll')}</strong></span><input type="checkbox" checked={allOn} disabled={saving} onChange={() => setSelectedPerms(allOn ? new Set() : new Set(availableKeys))} /></label>}
           <div className="team-permission-groups">

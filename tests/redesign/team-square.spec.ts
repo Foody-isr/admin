@@ -77,6 +77,13 @@ test('employee invitation retains failed input and reports the actual email resu
   await page.goto('/1/staff');
   await page.getByRole('button', { name: 'Ajouter un employé', exact: true }).click();
   const editor = page.getByRole('dialog');
+  await expect(editor.getByRole('link', { name: 'Consulter les rôles et les autorisations' })).toHaveAttribute('href', '/1/roles');
+  await editor.getByLabel('Rôle', { exact: true }).selectOption('2');
+  await expect(editor.getByText('Facultative pour ce rôle', {exact: false})).toBeVisible();
+  await editor.locator('summary').click();
+  await expect(editor.locator('details li')).toHaveCount(1);
+  await editor.getByLabel('Rôle', { exact: true }).selectOption('1');
+  await expect(editor.locator('details li')).toHaveCount(2);
   await editor.getByLabel('Nom complet', { exact: true }).fill('Employé de démonstration');
   await editor.getByLabel('Email', { exact: true }).fill('new@foody.test');
   let fail = true;
@@ -100,7 +107,7 @@ test('permissions use the Square banner and searchable table; PIN manager only r
   const fixture = await install(page);
   await page.goto('/1/roles');
   await expect(page.getByRole('heading', { name: 'Autorisations', exact: true })).toBeVisible();
-  await expect(page.locator('table thead th')).toHaveText(['Nom', 'Accès', 'Membres de l’équipe']);
+  await expect(page.locator('table thead th')).toHaveText(['Nom', 'Accès', 'Double authentification', 'Membres de l’équipe']);
   expect(await page.locator('.team-passcodes').boundingBox()).toMatchObject({ x: 312, y: 98, height: 104 });
   expect(await page.locator('.team-search input').boundingBox()).toMatchObject({ x: 312, y: 226, width: 280, height: 48 });
   expect((await page.locator('.team-roles-table').boundingBox())?.y).toBe(292);
@@ -130,6 +137,25 @@ test('permission changes save exactly the chosen keys and preserve system role i
   await expect(editor).toHaveCount(0);
   expect(fixture.roles[0].name).toBe('Manager');
   expect(fixture.roles[0].permissions.map(value => value.permission)).toContain('staff.manage');
+});
+
+test('restaurant role MFA persists and protected roles keep their mandatory rule', async ({ page }) => {
+  await install(page);
+  await page.goto('/1/roles');
+  await page.getByRole('button', { name: 'Gérant', exact: true }).click();
+  const editor = page.getByRole('dialog');
+  const option = editor.getByRole('checkbox', { name: 'Exiger la double authentification pour ce rôle' });
+  await expect(editor.getByText('Obligatoire', { exact: true })).toBeVisible();
+  await expect(option).toHaveCount(0);
+  await editor.getByRole('button', { name: 'Fermer', exact: true }).click();
+  await page.getByRole('button', { name: /Équipe événementielle/ }).click();
+  await option.check();
+  await editor.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Équipe événementielle' })).toContainText('Imposée par le restaurant');
+  await page.goto('/1/staff');
+  await page.getByRole('button', { name: 'Ajouter un employé', exact: true }).click();
+  await editor.getByLabel('Rôle', { exact: true }).selectOption('2');
+  await expect(editor.getByText(/Imposée par le restaurant/)).toBeVisible();
 });
 
 test('closing a changed permission set requires discarding', async ({ page }) => {

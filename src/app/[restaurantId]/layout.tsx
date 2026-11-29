@@ -47,7 +47,7 @@ const PAGE_SLUGS = [
 ] as const;
 
 function RestaurantGuard({ children }: { children: React.ReactNode }) {
-  const { isLoggedIn, loading, restaurantIds } = useAuth();
+  const { isLoggedIn, loading, restaurantIds, user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams();
@@ -86,7 +86,7 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
       router.push('/login');
       return;
     }
-    if (restaurantIds.length > 0 && !restaurantIds.includes(restaurantId)) {
+    if (!Number.isSafeInteger(restaurantId) || restaurantId <= 0 || (user?.role !== 'superadmin' && !restaurantIds.includes(restaurantId))) {
       router.push('/select-restaurant');
       return;
     }
@@ -99,7 +99,7 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
       .finally(() => { if (active) setRestaurantLoading(false); });
     return () => { active = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, isLoggedIn, restaurantId, restaurantIds, retryCount]);
+  }, [loading, isLoggedIn, restaurantId, restaurantIds, user?.role, retryCount]);
 
   if (loading || restaurantLoading) {
     return (

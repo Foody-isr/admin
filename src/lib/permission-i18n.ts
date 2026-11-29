@@ -15,6 +15,22 @@ function tr(t: T, key: string, fallback: string): string {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
+/** The minimum sign-in requirement for this role's responsibilities. */
+export function roleMfaMinimum(name: string, permissions: Iterable<string>): 'app' | 'required' | 'optional' {
+  const keys = new Set(permissions);
+  if (keys.has('fiscal.manage')) return 'app';
+  if (name === 'Manager' || keys.has('staff.manage') || keys.has('settings.edit') || keys.has('roles.manage')) return 'required';
+  return 'optional';
+}
+
+/** Sign-in requirement contributed by a role, including the restaurant's own choice. */
+export function roleMfaLabel(t: T, name: string, permissions: Iterable<string>, requireMfa = false): string {
+  const minimum = roleMfaMinimum(name, permissions);
+  if (minimum === 'app') return t('roleMfaApp');
+  if (minimum === 'required') return t('roleMfaRequired');
+  return t(requireMfa ? 'roleMfaRestaurant' : 'roleMfaOptional');
+}
+
 /** Permission domain header, e.g. "Menu" → translated. */
 export function permissionDomainLabel(t: T, domain: string): string {
   return tr(t, `permDomain_${slug(domain)}`, domain);

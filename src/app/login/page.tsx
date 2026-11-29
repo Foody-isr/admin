@@ -59,6 +59,8 @@ export default function LoginPage() {
     const billingPath = invitedBillingPath(restaurantIds);
     if (billingPath) {
       router.replace(billingPath);
+    } else if (user?.role === 'superadmin') {
+      router.replace('/select-restaurant');
     } else if (restaurantIds.length === 1) {
       router.replace(restaurantHomePath(restaurantIds[0], user?.role ?? ''));
     } else if (restaurantIds.length > 1) {
@@ -73,7 +75,8 @@ export default function LoginPage() {
   }, []);
 
   const routeAfterLogin = (restaurantIds: number[], role: string) => {
-    if (restaurantIds.length === 0) setError(t('noRestaurantAssigned'));
+    if (role === 'superadmin') router.push(invitedBillingPath(restaurantIds) ?? '/select-restaurant');
+    else if (restaurantIds.length === 0) setError(t('noRestaurantAssigned'));
     else router.push(invitedBillingPath(restaurantIds) ?? (restaurantIds.length === 1 ? restaurantHomePath(restaurantIds[0], role) : '/select-restaurant'));
   };
 
