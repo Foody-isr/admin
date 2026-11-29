@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "08d4049fc872ec506a1d232f367a5b7903608fa2",
-  "documentationRevision": "592c1f17331099a737ee0f15d83d4da96158514ae4f4f25c41b630a15e992ed2",
+  "documentationRef": "54b7e0dffc543694ac367c3eda13bb840c7e3717",
+  "documentationRevision": "bb6775f917343bee126a1d7662cbb5e3bf68b6ef37022f168610f979622f24be",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -1209,15 +1209,34 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "c3cb56017e19e451f70b8bfbcefb15873e54b0b04ad37cf62137dc4e39df3135"
+          "sha256": "cbd6bf5bb951d50a766b810bb47227005f39566d55e0e55777a36354d7e0cb2c"
         },
         "fr": {
           "path": "src/content/help/fr/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "5b2ce53bb6d00de2b346b771a1b27a245f529e4ffb3c4a9b26d8a38a019db773"
+          "sha256": "90807814a97225a856a27b06bb388b8843f260d2f5765400475375a2eb3ddc51"
         },
         "he": {
           "path": "src/content/help/he/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "4dd3c05b2acf229ccf2242dff8533ca58e1e1386984348b1ccda7e7f506624b4"
+          "sha256": "77e81299dc1c6a5f7677c8c89317bb8cb67a0e7e53ed744c18360db8a9c8d4cd"
+        }
+      }
+    },
+    "internal/web-devices-pilot": {
+      "feature": "web-devices-pilot",
+      "audience": "internal",
+      "status": "local-release-unverified",
+      "translations": {
+        "en": {
+          "path": "docs/help/internal/en/web-devices-pilot.md",
+          "sha256": "9585bec199c635692dc9afe1927c6248d01c61bb8a8cbba374e07a9b0e6a2589"
+        },
+        "fr": {
+          "path": "docs/help/internal/fr/web-devices-pilot.md",
+          "sha256": "bf35551e97ecf302c4fa86f05c86bf8124f33e9cc39b76aa8caababe773d7b07"
+        },
+        "he": {
+          "path": "docs/help/internal/he/web-devices-pilot.md",
+          "sha256": "f2cdad26b438f0c4a41f12bb1b0fe6b536b40928129817c26d466cc672a74a09"
         }
       }
     },
@@ -3413,9 +3432,10 @@
       ]
     },
     "src/app/[restaurantId]/settings/kitchen-displays/page.tsx": {
-      "sha256": "25269d8eeac36eaea2ec485300d299ff1e8c362c8d82f7b521f786f2513c9fba",
+      "sha256": "f994fc63e004f3389c0bcea575a287d83a6c03f5efcc8c05c0b9cfb50392892b",
       "features": [
-        "device-kds"
+        "device-kds",
+        "web-devices-pilot"
       ]
     },
     "src/app/[restaurantId]/settings/language/page.tsx": {
@@ -5938,9 +5958,10 @@
       ]
     },
     "src/components/settings/KitchenStationSettings.tsx": {
-      "sha256": "c190ee8cb3246238f81b8310c805b6c59c1ed497728c58677d6f6f817e69d443",
+      "sha256": "f560e5b5a0ad9efa684e0ea425711dbbbeb176fea47ff1422538761d4decc4e2",
       "features": [
-        "device-kds"
+        "device-kds",
+        "web-devices-pilot"
       ]
     },
     "src/components/settings/KitchenTablets.tsx": {
@@ -6005,6 +6026,12 @@
       "sha256": "2b5a795af8856205175113eb010e36b5879a28c9d3940fbf54a0bf2c0a6d36b2",
       "features": [
         "shared-runtime"
+      ]
+    },
+    "src/components/settings/WebDevicePilot.tsx": {
+      "sha256": "1e6a0c3d0f45a7f5e075f6afdab4aaac3b388f8f29259ab163fc99b37a05db85",
+      "features": [
+        "web-devices-pilot"
       ]
     },
     "src/components/settings/WhatsAppAttachmentPicker.tsx": {
@@ -6876,7 +6903,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
+      "sha256": "a25d6cdc285eb4f25742122ef2babc3c1fbf282cd74f903651ac1f7227032d80",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7104,7 +7131,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "e54a76899048ac0d737c8ab967fbe7358bedd9388fef2564cb1c7a1e89b4573f",
+      "sha256": "993398f243797e1c3b86b60d6361457a527c39ec5e2fe86162ba02cc3ef7e6bc",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -13634,7 +13661,8 @@
       "source": "src/app/[restaurantId]/settings/kitchen-displays/page.tsx",
       "line": 1,
       "features": [
-        "device-kds"
+        "device-kds",
+        "web-devices-pilot"
       ],
       "route": "/[restaurantId]/settings/kitchen-displays"
     },
@@ -13644,7 +13672,8 @@
       "source": "src/app/[restaurantId]/settings/kitchen-displays/page.tsx",
       "line": 1,
       "features": [
-        "device-kds"
+        "device-kds",
+        "web-devices-pilot"
       ],
       "labels": [
         "cancel",
@@ -21886,7 +21915,8 @@
       "source": "src/components/settings/KitchenStationSettings.tsx",
       "line": 1,
       "features": [
-        "device-kds"
+        "device-kds",
+        "web-devices-pilot"
       ],
       "labels": [
         "cancel",
@@ -21913,6 +21943,7 @@
         "kdsSoundVolume",
         "kdsStations",
         "loading",
+        "orderSource",
         "retry",
         "selectAll",
         "tableSettingsLoadFailed",
@@ -27801,6 +27832,33 @@
         "saved",
         "submitted"
       ]
+    },
+    {
+      "id": "foodyadmin:src/components/settings/WebDevicePilot.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/settings/WebDevicePilot.tsx",
+      "line": 1,
+      "features": [
+        "web-devices-pilot"
+      ],
+      "labels": [
+        "cancel",
+        "never",
+        "refresh",
+        "webDeviceAdd",
+        "webDeviceCanAct",
+        "webDeviceChoose",
+        "webDeviceEnter",
+        "webDeviceError",
+        "webDeviceExpires",
+        "webDeviceIssue",
+        "webDeviceKds",
+        "webDeviceLastSeen",
+        "webDeviceName",
+        "webDeviceProfile",
+        "webDeviceRevoke"
+      ],
+      "actions": []
     }
   ]
 }
