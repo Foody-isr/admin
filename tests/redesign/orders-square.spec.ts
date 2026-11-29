@@ -386,7 +386,9 @@ for (const width of [1440, 375]) test(`selection requires edit mode and actions 
   await edit.click();
   await expect(first).not.toBeChecked();
   await first.check();
-  await page.getByRole('tab', { name: 'Tous', exact: true }).click();
+  const activeOrders = page.getByRole('tab', { name: 'Actives', exact: true });
+  await activeOrders.click();
+  await expect(activeOrders).toHaveAttribute('aria-selected', 'true');
   await expect(edit).toBeVisible();
   await expect(page.getByRole('checkbox')).toHaveCount(0);
   expect(fixture.writes).toEqual([]);

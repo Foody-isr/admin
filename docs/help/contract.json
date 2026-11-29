@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "171cdee051b1629de9fd12ac3c840b09aa29369c",
-  "documentationRevision": "e6d785c9ff00d02ccbe708ddf08f3b3e454ebfae4c1d70a2acdd112b8cfa0e41",
+  "documentationRef": "08d4049fc872ec506a1d232f367a5b7903608fa2",
+  "documentationRevision": "592c1f17331099a737ee0f15d83d4da96158514ae4f4f25c41b630a15e992ed2",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -468,15 +468,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/managing-orders.mdx",
-          "sha256": "ed14d188fe6ade8e1704f45c5acd276f654b048876f082ee9a1e56a1c00143ee"
+          "sha256": "6037d407e26a61fcfd2815913eb26eb1de6e294b6df01c5d51ff63d82dd692fb"
         },
         "fr": {
           "path": "src/content/help/fr/orders/managing-orders.mdx",
-          "sha256": "3ae915c4564207f04175083fbbbc7d7b21de322e22c5e8d76699d4ce54828470"
+          "sha256": "fec1fbbe276f04f335ad8314c3e381f4c7c40668b3fa60606951cba4b2a637a8"
         },
         "he": {
           "path": "src/content/help/he/orders/managing-orders.mdx",
-          "sha256": "12dd6a6e2a5f4dbc780994bab40b3f850e37af3443f7d84556e1e926dc137a17"
+          "sha256": "0b0eb731cb6117dab0495cb19ab6c7105f88cff2b5d470f7a957458972cdabc2"
         }
       }
     },
@@ -696,15 +696,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/order-details.mdx",
-          "sha256": "378993a499001658da2c4725494d32350be7b8fc7335f87c9d4328e9fa75b384"
+          "sha256": "dc851effbdc0ef42bb8d6ca5748de29295cbf40de00e733a8a29704aaca5edd1"
         },
         "fr": {
           "path": "src/content/help/fr/orders/order-details.mdx",
-          "sha256": "6d709c37c2d7bad1ff9d4cc2dc15cdf6964292538168d0e80e42f11bdd06201c"
+          "sha256": "d5f386e4d3240e036b29033ddaf7cade7d90d1df0e3a6c17792b5b10928feddd"
         },
         "he": {
           "path": "src/content/help/he/orders/order-details.mdx",
-          "sha256": "f5a7723b7c52cc7fee3897fc60530dd0c9ca74a56e4ba82ae9168f97d86ab24b"
+          "sha256": "9208cf8693dc55333b97258b33b4d27c9b279a0b717f72b679373c9513152833"
         }
       }
     },
@@ -1209,15 +1209,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "8efc5ac351fbf0af5f38871d41bbfe2ab10e3f2343e1f217c25283028e6d9e02"
+          "sha256": "c3cb56017e19e451f70b8bfbcefb15873e54b0b04ad37cf62137dc4e39df3135"
         },
         "fr": {
           "path": "src/content/help/fr/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "36db358918133da95f061760cdf542ad564c654e30f38d09faba23866f864f22"
+          "sha256": "5b2ce53bb6d00de2b346b771a1b27a245f529e4ffb3c4a9b26d8a38a019db773"
         },
         "he": {
           "path": "src/content/help/he/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "9cac0407c78baeb6327a0dd8149c4a56b1c8494264975bdd9e2eab6cf25000e8"
+          "sha256": "4dd3c05b2acf229ccf2242dff8533ca58e1e1386984348b1ccda7e7f506624b4"
         }
       }
     },
@@ -1608,15 +1608,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/communications/whatsapp.mdx",
-          "sha256": "a4b65290509b24c69c2370f5b8e97a33070c0737338f476092a8494f75ba11d1"
+          "sha256": "4271701372e783a8f94f9af7dfe50c31c7308f836aa6888fd1f1fa7d64affc4c"
         },
         "fr": {
           "path": "src/content/help/fr/communications/whatsapp.mdx",
-          "sha256": "cf5f8f8bb0c92c4bfd0c873420500c3fd3f46cab115a57eb9c87116390c4b836"
+          "sha256": "0e0685b6c8af8aecc7041ff7721c524eb56e3130373d7c4501471c71493ee114"
         },
         "he": {
           "path": "src/content/help/he/communications/whatsapp.mdx",
-          "sha256": "1845e3b6d79e128879b1a2988ed67d87de91bc64e5eedf477745885f8e7a3733"
+          "sha256": "300b57fe08717d409795757404080b1784d2f2ed5b449939762e9c705096376d"
         }
       }
     },
@@ -5414,6 +5414,13 @@
         "menu-menus-and-groups"
       ]
     },
+    "src/components/orders/BulkOrderStatusDialog.tsx": {
+      "sha256": "33a41f0e23dd4abb7e8e08930819dfdd7ad54dbaa101927b8aac932aded19bb7",
+      "features": [
+        "orders-managing-orders",
+        "order-detail"
+      ]
+    },
     "src/components/orders/CancelOrderDialog.tsx": {
       "sha256": "bbe7533390192dbbe0877f94dd44c14ac86505587f8f61dce98b88eb536ad564",
       "features": [
@@ -5569,7 +5576,7 @@
       ]
     },
     "src/components/orders/OrdersWorkspace.tsx": {
-      "sha256": "7b03d8ad89a07e0e08e3114f84c618c3898b3397c8ee59d587827964e6416507",
+      "sha256": "375a67f5e023daca35df8808cba508f60a558895391796a520f70c3c9c0b6945",
       "features": [
         "orders-managing-orders",
         "order-detail"
@@ -5583,7 +5590,7 @@
       ]
     },
     "src/components/orders/OverrideStatusDialog.tsx": {
-      "sha256": "ff5665a62a72a0e95aa238ccbd6a26652a388cc9865bf3d2ad6e34532e826cc0",
+      "sha256": "5eb673c372c2913a011c6fc6c3dc7f8468e4a83776457e9880874348ce83b69a",
       "features": [
         "orders-managing-orders",
         "order-detail"
@@ -5844,7 +5851,7 @@
       ]
     },
     "src/components/orders/orders.module.css": {
-      "sha256": "7e3385eebb6aa8779bc0aa01f5270f4fd97ed1369a3f211a8c4a86a454d6369d",
+      "sha256": "48732b9dbadc18e5493484caadf6f63a750f8e21229adfec9ffbe078ff0b0c4a",
       "features": [
         "orders-managing-orders",
         "order-detail"
@@ -6869,7 +6876,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "18d6e51444af023adb8b50898735010627156bceab05f61dc4e11a9538847740",
+      "sha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7097,7 +7104,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "36bf9d7a8bafd2ff1d41f7c53c4f43bb8f536bb09ea9619b2bd1b99cfd8052a9",
+      "sha256": "e54a76899048ac0d737c8ab967fbe7358bedd9388fef2564cb1c7a1e89b4573f",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -7437,7 +7444,7 @@
       ]
     },
     "src/lib/orders/order-actions.ts": {
-      "sha256": "ace55a12fd547e39793719852177c0d3a299261ae00e42c7c4c57196a7630d9f",
+      "sha256": "14df0c8fb86d75439fb7bef3182600361ec0ddcff78264911d9ce09307f834c6",
       "features": [
         "order-detail",
         "shared-runtime",
@@ -7485,6 +7492,13 @@
     },
     "src/lib/orders/routes.ts": {
       "sha256": "44a465a9f13ef9b0fed70daab5a962e679ca24b41e24de31c782ab014a3333e0",
+      "features": [
+        "order-detail",
+        "shared-runtime"
+      ]
+    },
+    "src/lib/orders/status-correction.ts": {
+      "sha256": "b227b27933c95f4214dc34d3d177c6523b45aff1bc42d6e470a1d045372a9a94",
       "features": [
         "order-detail",
         "shared-runtime"
@@ -20746,6 +20760,7 @@
         "all",
         "allOrders",
         "backToOrders",
+        "bulkMarkAs",
         "cancel",
         "clearAll",
         "confirmOrderDelivery",
@@ -20775,7 +20790,6 @@
         "ordersNoActiveDesc",
         "ordersNoActiveTitle",
         "ordersNoResultsDesc",
-        "ordersOpenOrder",
         "ordersPausedBadge",
         "ordersPausedBannerDesc",
         "ordersPaymentsToProcess",
@@ -20796,10 +20810,8 @@
         "total",
         "type",
         "unpaid",
-        "wcClearSelection",
         "wcSelectOrder",
         "wcSelectPage",
-        "wcSelected",
         "wcSendMessage"
       ],
       "actions": [
@@ -20817,7 +20829,6 @@
         "handleMarkReady",
         "handleMarkServed",
         "handleOutForDelivery",
-        "handleOverride",
         "handleOverrideConfirm",
         "handleReactivate",
         "handleReject",
@@ -20867,7 +20878,8 @@
         "correctStatus",
         "correctStatusNote",
         "correctStatusPrompt",
-        "current"
+        "current",
+        "lifecycleReadAgain"
       ],
       "actions": [
         "close",
@@ -27764,6 +27776,30 @@
       "labels": [],
       "actions": [
         "onRouterTransitionStart"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/components/orders/BulkOrderStatusDialog.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/orders/BulkOrderStatusDialog.tsx",
+      "line": 1,
+      "features": [
+        "orders-managing-orders",
+        "order-detail"
+      ],
+      "labels": [
+        "bulkChooseStatus",
+        "bulkMarkAs",
+        "bulkResult",
+        "orderNumber",
+        "saving",
+        "status"
+      ],
+      "actions": [
+        "close",
+        "confirmed",
+        "saved",
+        "submitted"
       ]
     }
   ]
