@@ -1,0 +1,26 @@
+{
+  "files": [
+    {
+      "path": "src/components/orders/detail/OrderDetailModal.tsx",
+      "baseSha256": "8bff819f61a51a24f5a67af52e4ee683a5e394d0cabb8c7e4ebe6d19766ad2f5",
+      "sha256": "1cd16ea13c516a276a56cfe205b7fbf7f69124fa08c6b6d6df17089119f78249",
+      "features": [
+        "orders-events"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The component key resets payment-link state when the selected restaurant or order changes. Event deposits, holds, finalization and their dedicated controls still use EventOrderSummary."
+    },
+    {
+      "path": "src/components/orders/detail/context/MoneyPanel.tsx",
+      "baseSha256": "8451d578c90888582a68dd3b1f752ca41c1964814b8af4d55a79948e40689a35",
+      "sha256": "bacf62756577b4c4b03283f2ceb0afd204cad2462ba543d394bfd795353df9a7",
+      "features": [
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new balance link reads recorded order amounts and uses the existing collection endpoint. CashGuaranteePanel still renders and clears the Stancer guarantee through its own unchanged controls."
+    }
+  ],
+  "reviewedAt": "2026-11-29",
+  "documentationRef": "350b816ecf928a9481179bf92c4c8ba10afa9ad3"
+}

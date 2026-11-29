@@ -301,6 +301,7 @@ export function OrderDetailModal({
         }
         payment={
             <MoneyPanel
+              key={`${order.restaurant_id}:${order.id}`}
               order={order}
               isCancelled={caps.isCancelled}
               subtotal={subtotal}
