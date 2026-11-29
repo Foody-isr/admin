@@ -4,14 +4,16 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams } from 'next/navigation';
 import { Button, ConfirmDialog } from '@/components/ds';
 import { ChoiceRow } from '@/components/ds/Selection';
+import { StaffJobsFields } from '@/components/team/StaffJobsFields';
 import { TeamEditor } from '@/components/team/TeamWorkspace';
 import { RouteAddressField } from '@/components/delivery/RouteAddressField';
-import { ApiError, isCourier, updateStaffProfile, type StaffMember, type StaffContactProfile } from '@/lib/api';
+import { ApiError, isCourier, updateStaffProfile, type StaffMember, type StaffContactProfile, type StaffJob } from '@/lib/api';
 import { usePermissions } from '@/lib/permissions-context';
 import { useI18n } from '@/lib/i18n';
 
 /** Explicitly edits scoped staff contacts and the courier's default final destination. */
-export function StaffProfileEditor({ restaurantId, member, onClose, onSaved }: {
+export function StaffProfileEditor({ restaurantId, member, jobs, onJobSaved, onClose, onSaved }: {
+  jobs: StaffJob[]; onJobSaved: (job: StaffJob) => void;
   restaurantId: number; member: StaffMember; onClose: () => void; onSaved: (profile: StaffContactProfile) => void;
 }) {
   const { t, locale } = useI18n();
@@ -19,7 +21,7 @@ export function StaffProfileEditor({ restaurantId, member, onClose, onSaved }: {
   const { hasPermission } = usePermissions();
   const allowed = Number(params.restaurantId) === restaurantId && hasPermission('staff.manage');
   const currentRestaurant = useRef(Number(params.restaurantId)); currentRestaurant.current = Number(params.restaurantId);
-  const initial = useRef({ full_name: member.full_name, phone: member.phone ?? '', address: member.address ?? '', courier_final_address: member.courier_final_address ?? '', courier_final_same_as_address: member.courier_final_same_as_address ?? false });
+  const initial = useRef({ employee_reference: member.employee_reference ?? '', job_ids: member.job_ids ?? [], full_name: member.full_name, phone: member.phone ?? '', address: member.address ?? '', courier_final_address: member.courier_final_address ?? '', courier_final_same_as_address: member.courier_final_same_as_address ?? false });
   const [form, setForm] = useState(initial.current);
   const [busy, setBusy] = useState(false);
   const [resolvingHome, setResolvingHome] = useState(false);
@@ -30,7 +32,7 @@ export function StaffProfileEditor({ restaurantId, member, onClose, onSaved }: {
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const courier = isCourier(member);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial.current);
-  const valid = Boolean(form.full_name.trim()) && (!courier || !form.courier_final_same_as_address || Boolean(form.address.trim()));
+  const valid = (form.job_ids.length < 2 || form.job_ids.every(Boolean)) && Boolean(form.full_name.trim()) && (!courier || !form.courier_final_same_as_address || Boolean(form.address.trim()));
   const close = () => { if (!lock.current) { if (dirty) setDiscard(true); else onClose(); } };
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -38,6 +40,7 @@ export function StaffProfileEditor({ restaurantId, member, onClose, onSaved }: {
     lock.current = true; setBusy(true); setError('');
     try {
       const profile = await updateStaffProfile(restaurantId, member.id, {
+        employee_reference: form.employee_reference.trim(), job_ids: form.job_ids.filter(Boolean),
         full_name: form.full_name.trim(), phone: form.phone.trim(), address: form.address.trim(),
         ...(courier ? { courier_final_address: form.courier_final_address.trim(), courier_final_same_as_address: form.courier_final_same_as_address } : {}),
       });
@@ -54,7 +57,9 @@ export function StaffProfileEditor({ restaurantId, member, onClose, onSaved }: {
     <TeamEditor title={t('staffProfileEdit')} description={t('staffProfileDescription')} onClose={close} busy={busy}
       actions={<Button type="submit" form="edit-staff-profile" disabled={busy || !dirty || !valid || resolvingHome || resolvingEnd}>{t(busy ? 'saving' : 'save')}</Button>}>
       <form id="edit-staff-profile" onSubmit={event => void save(event)} className="team-form">
+        <StaffJobsFields rid={restaurantId} jobs={jobs} ids={form.job_ids} disabled={busy} onChange={job_ids => setForm(previous => ({ ...previous, job_ids }))} onJobSaved={onJobSaved} />
         <div className="team-form-fields">
+          <label className="team-field"><span>{t('teamEmployeeReference')}</span><input maxLength={64} value={form.employee_reference} disabled={busy} onChange={e => setForm(previous => ({ ...previous, employee_reference: e.target.value }))} /></label>
           <label className="team-field"><span>{t('fullName')}</span><input aria-label={t('fullName')} required maxLength={120} autoComplete="name" value={form.full_name} disabled={busy} onChange={event => setForm(old => ({ ...old, full_name: event.target.value }))} /></label>
           <label className="team-field"><span>{t('staffProfileLoginEmail')}</span><input aria-label={t('staffProfileLoginEmail')} value={member.email} readOnly dir="ltr" type="email" /></label>
           <p className="text-fs-xs text-[var(--fg-muted)]">{t('staffProfileLoginHint')}</p>

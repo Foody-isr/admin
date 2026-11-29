@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 const staffPage = readFileSync(
-  join(process.cwd(), 'src', 'app', '[restaurantId]', 'staff', 'page.tsx'),
+  join(process.cwd(), 'src', 'components', 'team', 'EmployeeInvitation.tsx'),
   'utf8',
 );
 

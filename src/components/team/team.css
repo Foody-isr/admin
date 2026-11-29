@@ -104,3 +104,45 @@ html[lang='he'] .team-surface :is(input, select, button, table, th, .team-status
 }
 
 .team-permission-row > .team-avatar { flex: 0 0 40px; }
+
+.team-progress { margin: 0; display: flex; gap: 8px; list-style: none; padding: 24px 36px 12px; }
+.team-progress li { flex: 1; height: 4px; overflow: hidden; border-radius: 4px; background: var(--line); }
+.team-progress li::before { content: ''; display: block; height: 100%; width: 0; border-radius: inherit; background: var(--fg); }
+.team-progress li[data-state='done']::before { width: 100%; }
+.team-progress li[data-state='current']::before { width: 50%; }
+.team-progress ~ .team-editor-scroll .team-editor-content { padding-top: clamp(28px, 5vh, 60px); }
+.team-editor[data-wide] .team-editor-content { max-width: 864px; }
+.team-span { grid-column: 1 / -1; }
+.team-jobs, .team-set-selection, .team-levels, .team-domain-editor { display: grid; gap: 16px; min-width: 0; }
+.team-levels legend, .team-set-selection h2 { margin-bottom: 12px; font-size: 18px; font-weight: 700; }
+.team-job { border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+.team-job .team-field { border: none; min-width: 0; padding: 0; }
+.team-job select { width: 100%; }
+.team-job-actions { display: flex; gap: 20px; }
+.team-job-actions button, .team-text-action { font-weight: 600; text-align: start; text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
+.team-level, .team-set-trigger { display: flex; gap: 14px; align-items: center; padding: 16px; border: 1px solid var(--line-strong); border-radius: 12px; text-align: start; }
+.team-level { cursor: pointer; }.team-level[data-selected='true'] { outline: 2px solid var(--fg); outline-offset: -2px; }
+.team-level input, .team-permission-row input { accent-color: var(--fg); }
+.team-level strong, .team-level small, .team-set-menu strong, .team-set-menu small, .team-review-line small { display: block; }
+.team-level small, .team-review-line small, .team-set-menu small, .team-access-summary small { color: var(--fg-muted); font-size: 14px; line-height: 1.5; margin-top: 4px; }
+.team-set-trigger { min-height: 60px; justify-content: space-between; width: 100%; }
+.team-set-menu { display: grid; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 20px rgb(0 0 0 / 9%); padding: 12px; max-height: min(400px, 55vh); overflow: auto; }
+.team-set-menu > button { text-align: start; min-height: 48px; padding: 12px; border-top: 1px solid var(--line); }
+.team-set-menu > button:hover, .team-set-menu > button[aria-pressed='true'], .team-domains nav button[aria-pressed='true'] { background: var(--sidebar-hover); }
+.team-set-menu .team-search, .team-domain-editor > .team-search { width: 100%; margin-bottom: 8px; }
+.team-access-summary { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 18px; }
+.team-access-summary > strong:not(:first-child) { margin-top: 16px; }
+.team-access-summary summary { cursor: pointer; padding-block: 10px; font-weight: 600; }
+.team-access-summary ul { list-style: disc; padding-inline-start: 24px; }
+.team-review-line { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; text-align: start; border-block-end: 1px solid var(--line); padding: 20px 0; }
+.team-review-line span { min-width: 0; overflow-wrap: anywhere; }.team-review-line svg { flex-shrink: 0; width: 18px; }
+.team-domains { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); align-items: start; gap: 16px; }
+.team-domains nav { display: grid; gap: 4px; }.team-domains nav button { display: flex; justify-content: space-between; align-items: center; text-align: start; padding: 10px; gap: 8px; min-height: 42px; border-radius: 6px; }
+.team-domains nav small { color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.team-error { padding: 12px 16px; border-radius: 8px; background: var(--danger-50); color: var(--danger-500); }
+@media (max-width: 640px) {
+  .team-progress { padding: 16px 16px 4px; }
+  .team-domains { grid-template-columns: 1fr; }
+  .team-domains nav { display: flex; overflow-x: auto; }
+  .team-domains nav button { flex: 0 0 auto; }
+}
