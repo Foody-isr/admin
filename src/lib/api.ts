@@ -8044,6 +8044,7 @@ export interface RestaurantRole {
   name: string;
   description: string;
   is_system_default: boolean;
+  require_mfa?: boolean;
   permissions: RolePermission[];
   user_count: number;
   created_at: string;
@@ -8070,12 +8071,12 @@ export async function listRoles(restaurantId: number): Promise<RestaurantRole[]>
   const data = await apiFetch<{ roles: RestaurantRole[] }>(
     `/api/v1/restaurants/${restaurantId}/roles`, restaurantId
   );
-  return data.roles ?? [];
+  return (data.roles ?? []).map(role => ({ ...role, permissions: role.permissions ?? [] }));
 }
 
 export async function createRole(
   restaurantId: number,
-  input: { name: string; description: string; permissions: string[] }
+  input: { name: string; description: string; permissions: string[]; require_mfa?: boolean }
 ): Promise<RestaurantRole> {
   const data = await apiFetch<{ role: RestaurantRole }>(
     `/api/v1/restaurants/${restaurantId}/roles`, restaurantId,
@@ -8087,7 +8088,7 @@ export async function createRole(
 export async function updateRole(
   restaurantId: number,
   roleId: number,
-  input: { name?: string; description?: string; permissions?: string[] }
+  input: { name?: string; description?: string; permissions?: string[]; require_mfa?: boolean }
 ): Promise<RestaurantRole> {
   const data = await apiFetch<{ role: RestaurantRole }>(
     `/api/v1/restaurants/${restaurantId}/roles/${roleId}`, restaurantId,

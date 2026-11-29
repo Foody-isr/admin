@@ -330,7 +330,7 @@ export default function StaffPage() {
           {inviteRole && <section className="space-y-3 rounded-lg border border-[var(--line)] p-4" aria-live="polite">
             <h3 className="font-semibold">{roleDisplayName(t, inviteRole.name, inviteRole.is_system_default)}</h3>
             {inviteRole.description && <p>{roleDisplayDescription(t, inviteRole.name, inviteRole.description, inviteRole.is_system_default)}</p>}
-            <p><strong>{t('roleMfaTitle')}</strong> · {roleMfaLabel(t, inviteRole.is_system_default ? inviteRole.name : '', inviteRole.permissions.map(p => p.permission))}</p>
+            <p><strong>{t('roleMfaTitle')}</strong> · {roleMfaLabel(t, inviteRole.is_system_default ? inviteRole.name : '', inviteRole.permissions.map(p => p.permission), inviteRole.require_mfa)}</p>
             <p className="text-sm text-fg-secondary">{t('roleMfaAccountNote')}</p>
             <details><summary className="cursor-pointer font-medium">{t('teamPermissions')} ({inviteRole.permissions.length})</summary>
               <ul className="mt-2 list-inside list-disc text-sm">{inviteRole.permissions.map(p => <li key={p.permission}>{permissionLabel(t, p.permission, p.permission)}</li>)}</ul>
