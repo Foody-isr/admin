@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "3649540f19e8cd3fb5c0475ac4278087f5d2e9dd",
-  "documentationRevision": "77276688a3f2c30f5f6b5c203da470ea2ff9ab88f3f3b0af84ad423bc125d647",
+  "documentationRef": "b92dc9b876dd17468deee56dbec1a2d0820ae752",
+  "documentationRevision": "bf7c3d456940ed445b536250b59deaca1dfd615de08b05a686a0e5e61dff6f0f",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -12,15 +12,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/first-login.mdx",
-          "sha256": "b8db6e3ec9ddfafe2ab82a92434ad87865f25e6a5d2808c997f8bb636ac9d13d"
+          "sha256": "1a1eed4fc8780e0ee5dce6ac17bd3d63455771633f8f888d08e6cc1179c215b5"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/first-login.mdx",
-          "sha256": "cc41ad8f653779fea971286c6bf4e1d833a19691e11dec6fb23c3917e63542a4"
+          "sha256": "9f1925cb5bccac24bd81606dd226db9ad057ba044abfa40002c96188cd5bdae2"
         },
         "he": {
           "path": "src/content/help/he/getting-started/first-login.mdx",
-          "sha256": "5f86ecfe97f778bc7702f53ecdfef69e031e24c4270b588562a974b3e5f8dafa"
+          "sha256": "170a6c3aae2899402062e656f1b06b862b9e3d7c346cd4e7ce40c475a190ebf6"
         }
       }
     },
@@ -31,15 +31,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/security.mdx",
-          "sha256": "3ebc41c4e830796c19b70a0cf7ad22debae9c07484d494c1ffe886376076f538"
+          "sha256": "c9700923561e03e19bc195c58bf12439c85926f95e84c74a3cec5ad7b4d0c516"
         },
         "fr": {
           "path": "src/content/help/fr/account/security.mdx",
-          "sha256": "0ba43399a1ad02a589a53adc5f01d873cb5b2a42065f7dcad99b6bb2012959b7"
+          "sha256": "c8b8e99eb180670014c666f69d230cd45297e749c04ffb1a29154b6c1570efc2"
         },
         "he": {
           "path": "src/content/help/he/account/security.mdx",
-          "sha256": "eeaed976d9755f999de18abd209292127ca8ce8ba28099a6ad70b577a22f8bf6"
+          "sha256": "99e59b868875458fd10a07ce3af8e07a14b3005bc73c699a4ca4ca76a4603aad"
         }
       }
     },
@@ -88,15 +88,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/devices-and-shifts.mdx",
-          "sha256": "b5ad05c90c83afc29cbbe6e1fb7b15b4cfd69e6f6206ccdf3acb6d6f146d48ca"
+          "sha256": "623c1c11301db60f60089888f815605744433d76e704f81322e67ccd5aa5cd48"
         },
         "fr": {
           "path": "src/content/help/fr/staff/devices-and-shifts.mdx",
-          "sha256": "034e510df74b60f7f71f84a1b1046efecfb8961ffdfad55b01ad0d35faa5057f"
+          "sha256": "e3edc6003ac4f1c735e9ad8b85168911d29a93955f97f1cbf6c4fd71e9c04f4e"
         },
         "he": {
           "path": "src/content/help/he/staff/devices-and-shifts.mdx",
-          "sha256": "64a0409e638a82fe6f6b4bdf4e234fe5c9baf911b2f737ad43e82c6c1fd0aec2"
+          "sha256": "6e46a64ba9a9f2f71dd0aeb8cad79df209bd7076446207b099d752333f3f4ed4"
         }
       }
     },
@@ -240,15 +240,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/using-support.mdx",
-          "sha256": "cf59faf12f256649ec546137be36ad60c4b1d8495b3158a52ea883311c0c9976"
+          "sha256": "47ef2ed5522e845c0f3da6a5d339d74588af6be06265b453fba1f8cb4bc87d18"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/using-support.mdx",
-          "sha256": "35ebce36d9ec9394388564a96e1e3de6d69e5c85bebb498f35ae959d685b2316"
+          "sha256": "aceb9e2c750bd93975e5c14a91a0755580bb7cf3167ef12c677d76c599d8409b"
         },
         "he": {
           "path": "src/content/help/he/getting-started/using-support.mdx",
-          "sha256": "9a1586f62dbb3421547b4f83e1fc6bc2ada47e9f12be3f098ec9e8cc1e10071a"
+          "sha256": "ddbcfcf6848dcf29d83567f614eb64eb39bf29d70723105da532dbe41d4b3c0d"
         }
       }
     },
@@ -2902,8 +2902,9 @@
       ]
     },
     "src/app/[restaurantId]/layout.tsx": {
-      "sha256": "fcbaf94c3f0c2f5824312f30908cb71bac470e4812edceef044ccdd198bcac93",
+      "sha256": "21aae9720af33fa352eb039de6a658845ae576fd21c69fe6b1884a4de09a4003",
       "features": [
+        "account-security",
         "delivery-dispatch",
         "payments-transactions"
       ]
@@ -3820,7 +3821,7 @@
       ]
     },
     "src/app/login/page.tsx": {
-      "sha256": "bf32d40c1b45b1bb111438fc68d105513edab5ac4c6752fd06d4f8df240fe4c2",
+      "sha256": "2c12bc5367122edf7b5e5bf6d373e0ffde712d5f04cae6b80035d8a43d949acd",
       "features": [
         "account-access"
       ]
@@ -3838,7 +3839,7 @@
       ]
     },
     "src/app/select-restaurant/page.tsx": {
-      "sha256": "f9976f5dc7e8d48d6e4cb7f18ba0c786a50a4fe98206c3bfe448ce57ee8d2470",
+      "sha256": "57d7045bbd2cd94d14f27fbd8bc21cfe25ac14740a36e30744c9914b9e36a778",
       "features": [
         "account-access"
       ]
@@ -3938,6 +3939,12 @@
         "shared-runtime"
       ]
     },
+    "src/components/PlatformSupport.tsx": {
+      "sha256": "73e31d14dd1a596128b470b510d1957b4f4b257f300d789b08e914606e793626",
+      "features": [
+        "account-security"
+      ]
+    },
     "src/components/RestaurantAccountMenu.tsx": {
       "sha256": "77811455a4b1ff703c41aa731f3cd6cc84282be1e9337eb0f07bb23db33e07f0",
       "features": [
@@ -3982,6 +3989,12 @@
       "sha256": "75729c67aa7c62bc78e8061f04925b75dbd661b132fabbf23cab2d5fc7a01b6f",
       "features": [
         "shared-runtime"
+      ]
+    },
+    "src/components/SupportPresence.tsx": {
+      "sha256": "c546d3707e95ad94b14e68746f3ea5b28a6efd65f581bbeb21179136994849fe",
+      "features": [
+        "account-security"
       ]
     },
     "src/components/TopBar.tsx": {
@@ -6896,7 +6909,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "d84b733c5098e74561dfb41bcfad1c6d30fa14f8f17c8f507191de10b5705c11",
+      "sha256": "991856918e0e941cc1eec54aa2d143246f76a4be9671286c138fe879d5f3916d",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7124,7 +7137,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "60036529f416a4a65395cc0d0f49b6deb4413b66750f70f4249908a29b513516",
+      "sha256": "7c7d8bc9923cd0a99462ca96992d7cd0eaf5b414d7398779087db6bff42c6b63",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -11283,6 +11296,7 @@
       "source": "src/app/[restaurantId]/layout.tsx",
       "line": 1,
       "features": [
+        "account-security",
         "delivery-dispatch",
         "payments-transactions"
       ],
@@ -27944,6 +27958,62 @@
         "save",
         "saved"
       ]
+    },
+    {
+      "id": "foodyadmin:src/components/PlatformSupport.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/PlatformSupport.tsx",
+      "line": 1,
+      "features": [
+        "account-security"
+      ],
+      "labels": [
+        "cancel",
+        "loading",
+        "refresh",
+        "retry",
+        "save",
+        "signOut",
+        "supportChoose",
+        "supportDeviceName",
+        "supportDevices",
+        "supportEmpty",
+        "supportEnd",
+        "supportLastContact",
+        "supportLastUse",
+        "supportLoadError",
+        "supportNever",
+        "supportRename",
+        "supportRoleEmpty",
+        "supportRoles",
+        "supportSearch",
+        "supportStart",
+        "supportTerminals",
+        "supportTicket",
+        "supportTicketHint",
+        "supportUntil",
+        "supportVisitInfo",
+        "supportWorkspace"
+      ],
+      "actions": [
+        "close",
+        "onVisibility",
+        "open",
+        "save"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/components/SupportPresence.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/SupportPresence.tsx",
+      "line": 1,
+      "features": [
+        "account-security"
+      ],
+      "labels": [
+        "supportMerchantActive"
+      ],
+      "actions": []
     }
   ]
 }
