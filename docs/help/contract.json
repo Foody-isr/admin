@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "350b816ecf928a9481179bf92c4c8ba10afa9ad3",
-  "documentationRevision": "47ba32394c6ac8f4b37abc3949be8ef15f72865b6f2ec05286b8077d1dc70ba0",
+  "documentationRef": "171cdee051b1629de9fd12ac3c840b09aa29369c",
+  "documentationRevision": "e6d785c9ff00d02ccbe708ddf08f3b3e454ebfae4c1d70a2acdd112b8cfa0e41",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -563,15 +563,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/customize-your-site.mdx",
-          "sha256": "47e34e7ff13bbdb5238f2496c7639c1a0d99c2b263402ebb5f6d09c6d3636d2d"
+          "sha256": "5cc4bfc5a9177d6b06223ac1390e8b61d360ec4096b6c4476ab122c97091151d"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/customize-your-site.mdx",
-          "sha256": "c72cc45be399dc9c8c9c45b176093567486aa3872923bdaf6faeea8931b9ac24"
+          "sha256": "f936cbd5c54dd7ab9ca7f658693d75fe2253a3c5c32912a6125daf23c9ce4fd9"
         },
         "he": {
           "path": "src/content/help/he/website-qr/customize-your-site.mdx",
-          "sha256": "255a47d43421011852b9ed66a0be8c38fc38cba5018307e91e794d0c452cc630"
+          "sha256": "fd5356b2a0237a7300d159ad337956e15cda224a3e0abf1f9198d10fc919bffe"
         }
       }
     },
@@ -1038,15 +1038,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/navigation-and-footer.mdx",
-          "sha256": "24f705d05ae49bf65e3956baedb7fc8091b20f77e02a60c132890f8251cba519"
+          "sha256": "db8b8a8983fa5adfc56aed2d255ebf969b17c3797f66d08c87822548a0fdcab5"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/navigation-and-footer.mdx",
-          "sha256": "3d1c76a0ba1ba115680d6b83d81eb7f9f3c956751b950b57e00affad3e750776"
+          "sha256": "68568945f3c81df9e2f48e8c1512a54574fac36446f3b85e5ba47030f9314f91"
         },
         "he": {
           "path": "src/content/help/he/website-qr/navigation-and-footer.mdx",
-          "sha256": "dbe72f4eda76f168183a6662396e08c8b8a4a589df4a5d929cac50398bef3346"
+          "sha256": "ff10deab3213b57ac4290ee3a35e50f37cbbc54b229afeb74a5c180e9410069c"
         }
       }
     },
@@ -6527,7 +6527,7 @@
       ]
     },
     "src/components/website-v3/HeaderInspector.tsx": {
-      "sha256": "6a2b29d370a1ec23f4bd50c320350679d1ccd742b9a9553ffffbe6ebc57d76d1",
+      "sha256": "2ac3795e420d26d089f192974e503fdcaa25362240500228afee950fa61425e2",
       "features": [
         "website-qr-customize-your-site",
         "website-navigation"
@@ -6798,7 +6798,7 @@
       ]
     },
     "src/components/website-v3/editor.css": {
-      "sha256": "c35e0d8a570c667d1f9cfd91ea5ad8d45f17d8d5452139ea4912223924e2d4a4",
+      "sha256": "070a358bc4644a9511b4659d5b9608b9519e94dec8478d7058b3f397dc8b5b12",
       "features": [
         "website-qr-customize-your-site",
         "website-journey"
@@ -6811,7 +6811,7 @@
       ]
     },
     "src/components/website-v3/header-copy.ts": {
-      "sha256": "e284ad55eb72ddff46839835d500777c3824636ec639357beb12ccf7e0596f6f",
+      "sha256": "4ae4a4cf53a751399aa2966926e7a2b3e6dbe2decee0879d6b25f6a24b232ffd",
       "features": [
         "website-qr-customize-your-site"
       ]

@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ArrowLeft, Link as LinkIcon, Star } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import {
-  HEADER_LAYOUTS,
   draftRestaurantLogo,
   restaurantInfoLayout,
   headerFromLegacy,
@@ -27,6 +26,8 @@ import { HeaderLinksEditor, HeaderTargetDialog } from "./HeaderLinkEditor";
 import { headerCopy } from "./header-copy";
 import { useCampaignCapability } from "./CampaignRuntimeContext";
 import {BoundedNumberInput} from "./BoundedNumberInput";
+
+const layoutFamilies = ["left", "center", "restaurant"] as const;
 
 /** Edits the versioned Header component using the same controls as the public renderer. */
 export function HeaderInspector({
@@ -82,6 +83,25 @@ export function HeaderInspector({
     : onChange(["nav_layout"], { ...nav, header: value });
   const presentationKeys = ["layout", "scroll", "color_style", "background", "restaurant"];
   const restaurantLayout = header.layout === "restaurant";
+  const layoutFamily = header.layout === "right" || header.layout === "compact" ? "left"
+    : header.layout === "stacked" || header.layout === "centered" ? "center" : header.layout;
+  const layoutLabels = { left: c.sideLogo, center: c.centeredLogo, restaurant: c.restaurant };
+  const compactLogo = header.layout === "compact" || header.layout === "centered";
+  const alternateLinkLayout = layoutFamily === "left" ? "right" : "stacked";
+  const chooseLayoutFamily = (layout: (typeof layoutFamilies)[number]) => {
+    if (layout === layoutFamily) return;
+    if (layout === "restaurant") {
+      saveHeader({
+        ...header, layout,
+        background: { ...header.background, mode: "image" },
+        logo: { ...header.logo, type: header.logo.image || logoUrl ? "image" : header.logo.type, size: 140 },
+        icons: { ...header.icons, cart: false, search: false },
+      });
+      return;
+    }
+    const nextLayout = compactLogo ? (layout === "left" ? "compact" : "centered") : layout;
+    saveHeader({ ...header, layout: nextLayout });
+  };
   const infoLayout = restaurantInfoLayout(header.restaurant, orderChoicesAvailable);
   const set = <K extends keyof WebsiteHeader>(
     key: K,
@@ -276,30 +296,54 @@ export function HeaderInspector({
             <>
               <HeaderGroup label={c.layout}>
                 <div className="sqh-layouts">
-                  {HEADER_LAYOUTS.map((layout) => (
+                  {layoutFamilies.map((layout) => (
                     <button
+                      type="button"
                       key={layout}
-                      aria-label={c[layout]}
-                      aria-pressed={header.layout === layout}
-                      onClick={() => layout === "restaurant" ? saveHeader({
-                        ...header, layout,
-                        background: {...header.background, mode: "image"},
-                        logo: {...header.logo, type: header.logo.image || logoUrl ? "image" : header.logo.type, size: 140},
-                        icons: {...header.icons, cart: false, search: false},
-                      }) : set("layout", layout)}
+                      aria-pressed={layoutFamily === layout}
+                      onClick={() => chooseLayoutFamily(layout)}
                     >
                       <span
                         className={`sqh-layout sqh-layout--${layout}`}
                         aria-hidden="true"
                       >
                         <i />
-                        <b />
+                        {(header.navigation.enabled || layout === "restaurant") && <b />}
                         <em />
                       </span>
+                      <span className="sqh-layout-label">{layoutLabels[layout]}</span>
                     </button>
                   ))}
                 </div>
               </HeaderGroup>
+              {!restaurantLayout && (
+                <InspectorField label={c.logoFormat}>
+                  <select
+                    className={controlClass}
+                    aria-label={c.logoFormat}
+                    value={compactLogo ? "compact" : "standard"}
+                    onChange={(event) => set("layout", event.target.value === "compact"
+                      ? (layoutFamily === "left" ? "compact" : "centered")
+                      : layoutFamily)}
+                  >
+                    <option value="standard">{c.standardLogo}</option>
+                    <option value="compact">{c.compactLogo}</option>
+                  </select>
+                </InspectorField>
+              )}
+              {!restaurantLayout && !compactLogo && header.navigation.enabled && (
+                <InspectorField label={c.desktopLinkPosition}>
+                  <select
+                    className={controlClass}
+                    aria-label={c.desktopLinkPosition}
+                    value={header.layout}
+                    onChange={(event) => set("layout", event.target.value === alternateLinkLayout ? alternateLinkLayout : layoutFamily)}
+                  >
+                    <option value={layoutFamily}>{layoutFamily === "left" ? c.linksCentered : c.linksBesideLogo}</option>
+                    <option value={alternateLinkLayout}>{layoutFamily === "left" ? c.linksNearActions : c.linksBelowLogo}</option>
+                  </select>
+                </InspectorField>
+              )}
               <div className="sqh-tip">
                 <Star size={19} />
                 <span>
