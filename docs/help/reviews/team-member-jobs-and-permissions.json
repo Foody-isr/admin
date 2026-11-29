@@ -1,0 +1,52 @@
+{
+  "reason": "The changed shared navigation, API types and translations implement the employee invitation, scoped job titles and permission-set editor. The other documented operations using these source files retain their existing routes, controls and request contracts.",
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "8782a365ed0063f48e573240404c2a27a67c1bcc84110b341d583def1c0a46f5",
+      "sha256": "d84b733c5098e74561dfb41bcfad1c6d30fa14f8f17c8f507191de10b5705c11",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact"
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "ff9a6c882a5199ebb5032f8ef783fc8683d677b6a2e175973bc3adffcbfb9008",
+      "sha256": "60036529f416a4a65395cc0d0f49b6deb4413b66750f70f4249908a29b513516",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact"
+    }
+  ]
+}

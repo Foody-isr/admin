@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "f7c4383a1f031658a857c3091fe9a4d0767ebf8d",
-  "documentationRevision": "f2850f821034a6fa87824d291995bb95cb984c4f2277b50db4706d2322f3dc2f",
+  "documentationRef": "3649540f19e8cd3fb5c0475ac4278087f5d2e9dd",
+  "documentationRevision": "77276688a3f2c30f5f6b5c203da470ea2ff9ab88f3f3b0af84ad423bc125d647",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -50,15 +50,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/invite-staff.mdx",
-          "sha256": "f6e4afc61e8cbf6da3e124b6f6ac1c9ca6639f0dbabd7f7f96841b904c63bb6e"
+          "sha256": "a8e0288e3455f4b9cdf74d708d7f8074baf668406c2dd9fd03606b10c395b338"
         },
         "fr": {
           "path": "src/content/help/fr/staff/invite-staff.mdx",
-          "sha256": "dde7ed0c6d7ee42e0b0fcb18157bb868fe851359afb4631ee9707d6e13ca3fc9"
+          "sha256": "dd19320575896e4a90dc8b001df7136cf2858d2f825fc44cb1a4c932dc21ee19"
         },
         "he": {
           "path": "src/content/help/he/staff/invite-staff.mdx",
-          "sha256": "91b0e00973caaa6ee818e5206475b9dbc63ead732201e8990cd63b8724d601ce"
+          "sha256": "f6ef7d4338ee7718b130c331f9e2468125ec87472f0a99a3f7cc70d658cc0d53"
         }
       }
     },
@@ -69,15 +69,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/roles-and-permissions.mdx",
-          "sha256": "c045783c647513f74aab1afecc722028ece8ab211522f723b4dffe3d476fa76e"
+          "sha256": "08b22ae690276cf50bdd030db6a2521915ffbb5a3cdda3b333d4102006f21ac2"
         },
         "fr": {
           "path": "src/content/help/fr/staff/roles-and-permissions.mdx",
-          "sha256": "6bd714c68c80c8f6ce7582251a9ff492487c7c5dc6ad71d4fd314a605256a4fb"
+          "sha256": "c0fe33717c1435975a1df13a12cbe19dbd850f27f137620dc38c93f0b83d04f9"
         },
         "he": {
           "path": "src/content/help/he/staff/roles-and-permissions.mdx",
-          "sha256": "c16aaaf2b93a9eae87a05a274a0e629037d9e50d1da0969e4aa61b189e404bb8"
+          "sha256": "185824e91e96597fd51375a299a8ea1ddc9aea55a1f0ac4e272916ebb27c342f"
         }
       }
     },
@@ -3341,7 +3341,7 @@
       ]
     },
     "src/app/[restaurantId]/roles/page.tsx": {
-      "sha256": "1fa3b3c6c467b25043bdf8f1eea70feab424491153506589910b566b0e7c2082",
+      "sha256": "8e96b3c600b360525e2d8dd7b8cc9789f5303fcda49c4f41f8ecd3ec6e58bfad",
       "features": [
         "staff-roles"
       ]
@@ -3710,7 +3710,7 @@
       ]
     },
     "src/app/[restaurantId]/staff/page.tsx": {
-      "sha256": "414f17b475b4c4cd655b3653b410a591776e329d824d92d7387835e1ab8089b6",
+      "sha256": "367d98c5251e3ac98acc0129bf55f4d0cea976eefb22d83c64cce1127c022411",
       "features": [
         "staff-invitations"
       ]
@@ -6040,7 +6040,7 @@
       ]
     },
     "src/components/staff/StaffProfileEditor.tsx": {
-      "sha256": "56e4dd97a6adb71106e93ec71199a00e24aad4b530b0942f82704851fc172249",
+      "sha256": "080f358d656e383657dccc5897d51cdbc24c8442c613f5002396f5367f52e321",
       "features": [
         "staff-invitations"
       ]
@@ -6117,6 +6117,25 @@
         "floor-plans"
       ]
     },
+    "src/components/team/EmployeeInvitation.tsx": {
+      "sha256": "3d19ea62fd5a01f211632d07d65db5934c37b5e6284f52959af6d0663b70f8f2",
+      "features": [
+        "staff-invitations"
+      ]
+    },
+    "src/components/team/PermissionSetEditor.tsx": {
+      "sha256": "08769b74d7aaee53f2eb19b40b39d8ae1c4ad39909850246d2a7aa99ef51247f",
+      "features": [
+        "staff-invitations",
+        "staff-roles"
+      ]
+    },
+    "src/components/team/StaffJobsFields.tsx": {
+      "sha256": "8b908236350ad5e3ebc854dc4fad59fbc303ecae9393f0d9c2c290d5a6ef2fac",
+      "features": [
+        "staff-invitations"
+      ]
+    },
     "src/components/team/TeamPasscodesDrawer.tsx": {
       "sha256": "26265568ec24370b010b2c8838235ed61a43fb90ad1abfbdb86354932b87ba26",
       "features": [
@@ -6124,13 +6143,13 @@
       ]
     },
     "src/components/team/TeamWorkspace.tsx": {
-      "sha256": "a73eab4527530ad9fe9c384ff380180f3a7a661c1f2cd8419e11231eb7d344ec",
+      "sha256": "ea04bc3091080b70db9dda27b952cde493cad3ed2568ef21bfd48c066009fc2b",
       "features": [
         "staff-invitations"
       ]
     },
     "src/components/team/team.css": {
-      "sha256": "d5be2b81c1d432c4c9c059ca8ff226e1b43762bd79d40c78c991f78e7f26b0b2",
+      "sha256": "66f19a8a2bdfbfba2f5519ae43c790405e2dc3171aaeba4b7f5d33654dc4b2b7",
       "features": [
         "staff-invitations"
       ]
@@ -6877,7 +6896,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "8782a365ed0063f48e573240404c2a27a67c1bcc84110b341d583def1c0a46f5",
+      "sha256": "d84b733c5098e74561dfb41bcfad1c6d30fa14f8f17c8f507191de10b5705c11",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7105,7 +7124,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "ff9a6c882a5199ebb5032f8ef783fc8683d677b6a2e175973bc3adffcbfb9008",
+      "sha256": "60036529f416a4a65395cc0d0f49b6deb4413b66750f70f4249908a29b513516",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -13137,28 +13156,12 @@
         "staff-roles"
       ],
       "labels": [
-        "cancel",
-        "cannotDeleteWithUsers",
         "couldNotLoad",
-        "deleteRole",
-        "deleteRoleConfirm",
-        "description",
-        "discardChanges",
-        "discardUnsavedChanges",
-        "failedToDeleteRole",
-        "failedToSaveRole",
         "listTools",
         "loading",
         "name",
-        "nameIsRequired",
         "retry",
-        "roleMfaAccountNote",
-        "roleMfaEnforce",
-        "roleMfaMinimumNote",
         "roleMfaTitle",
-        "selectAll",
-        "selectAtLeastOnePermission",
-        "systemDefaultNoRename",
         "teamAccess",
         "teamCreatePermissions",
         "teamFilterPermissions",
@@ -13167,15 +13170,11 @@
         "teamPasscodes",
         "teamPasscodesDescription",
         "teamPermissions",
-        "teamPermissionsName"
+        "teamRightCount"
       ],
       "actions": [
-        "created",
-        "handleDelete",
-        "handleSave",
         "openCreate",
-        "openEdit",
-        "updated"
+        "openEdit"
       ]
     },
     {
@@ -14995,9 +14994,7 @@
         "close",
         "email",
         "export",
-        "failedToInvite",
         "floorService",
-        "fullName",
         "listNoMatches",
         "listState",
         "listTools",
@@ -15005,7 +15002,6 @@
         "name",
         "noStaffYet",
         "phone",
-        "phoneOptional",
         "posAccess",
         "posCode",
         "refresh",
@@ -15014,8 +15010,6 @@
         "resendSetupInvite",
         "retry",
         "role",
-        "roleMfaAccountNote",
-        "roleMfaTitle",
         "search",
         "shiftReports",
         "staffActionError",
@@ -15027,17 +15021,16 @@
         "status",
         "teamAddEmployee",
         "teamEmployees",
-        "teamInviteDescription",
         "teamJob",
+        "teamPermissionSet",
         "teamPermissions",
-        "teamProfile",
-        "viewRolePermissions"
+        "teamReference"
       ],
       "actions": [
-        "handleInvite",
         "handleRemove",
         "handleResendInvite",
-        "handleRoleChange"
+        "handleRoleChange",
+        "saveJob"
       ]
     },
     {
@@ -22427,7 +22420,8 @@
         "staffProfileHomeRequired",
         "staffProfileLoginEmail",
         "staffProfileLoginHint",
-        "staffProfileSameAddress"
+        "staffProfileSameAddress",
+        "teamEmployeeReference"
       ],
       "actions": [
         "close",
@@ -22806,7 +22800,7 @@
         "staff-invitations"
       ],
       "labels": [
-        "close"
+        "teamAddEmployee"
       ],
       "actions": []
     },
@@ -26804,6 +26798,7 @@
         "saveProductionColumnOrder",
         "saveProductionPortioning",
         "saveRestaurantCalendarEvent",
+        "saveStaffJob",
         "saveWalletStudio",
         "saveWebsiteDraft",
         "saved",
@@ -27839,6 +27834,116 @@
         "roleMfaRequired"
       ],
       "actions": []
+    },
+    {
+      "id": "foodyadmin:src/components/team/EmployeeInvitation.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/team/EmployeeInvitation.tsx",
+      "line": 1,
+      "features": [
+        "staff-invitations"
+      ],
+      "labels": [
+        "cancel",
+        "couldNotLoad",
+        "discardChanges",
+        "discardUnsavedChanges",
+        "email",
+        "failedToInvite",
+        "listNoMatches",
+        "phoneOptional",
+        "restaurant",
+        "roleMfaAccountNote",
+        "roleMfaTitle",
+        "staffProfileInvalid",
+        "teamAccessPoints",
+        "teamAlreadyMember",
+        "teamAssignSet",
+        "teamChooseSet",
+        "teamCreatePermissions",
+        "teamEmployeeReference",
+        "teamFamilyName",
+        "teamFilterPermissions",
+        "teamIncompleteJob",
+        "teamLocation",
+        "teamNoJob",
+        "teamPermissionSet",
+        "teamPreferredName",
+        "teamRightCount"
+      ],
+      "actions": [
+        "close",
+        "submit",
+        "update"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/components/team/PermissionSetEditor.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/team/PermissionSetEditor.tsx",
+      "line": 1,
+      "features": [
+        "staff-invitations",
+        "staff-roles"
+      ],
+      "labels": [
+        "cancel",
+        "cannotDeleteWithUsers",
+        "deleteRole",
+        "deleteRoleConfirm",
+        "description",
+        "discardUnsavedChanges",
+        "failedToDeleteRole",
+        "failedToSaveRole",
+        "listNoMatches",
+        "name",
+        "nameIsRequired",
+        "next",
+        "roleMfaEnforce",
+        "roleMfaTitle",
+        "selectAtLeastOnePermission",
+        "teamAccessPoints",
+        "teamCustomSelection",
+        "teamCustomize",
+        "teamLevel",
+        "teamLevelFull",
+        "teamLevelFullHint",
+        "teamPermissionLevel",
+        "teamPermissions",
+        "teamPermissionsName",
+        "teamRightCount",
+        "teamSearchRights"
+      ],
+      "actions": [
+        "close",
+        "remove",
+        "save",
+        "saved",
+        "updateKeys"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/components/team/StaffJobsFields.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/team/StaffJobsFields.tsx",
+      "line": 1,
+      "features": [
+        "staff-invitations"
+      ],
+      "labels": [
+        "remove",
+        "teamAddJob",
+        "teamChooseJob",
+        "teamCreateJob",
+        "teamEditJob",
+        "teamJobTitle",
+        "teamSharedJob"
+      ],
+      "actions": [
+        "open",
+        "save",
+        "saved"
+      ]
     }
   ]
 }
