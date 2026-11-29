@@ -34,17 +34,26 @@ test('renders only the selected masked Ashrait copy with exact identifiers and z
     transaction: { uid: reference, transId: 'SYNTHETIC_TRANS' },
     customer: {
       pan: '**** 0000',
+      arc: '00',
+      emvTransactionStatusInformation: 'FF00',
+      totalNumberPayments: '3',
+      gratuityAmount: '2.00',
       currency: '376',
       transactionAmount: '0',
       isSignatureRequired: 'false',
       emvApplicationIdentifier: 'A0000000000001',
     },
-    merchant: { issuerApprovalNumber: '001' },
+    merchant: { issuerApprovalNumber: '001', arc: '00' },
   };
   const receipt = decodeAshraitCardReceipt(raw, reference);
   const values = Object.fromEntries(ashraitReceiptFields(receipt, 'customer', 'fr')
     .map(({ key, value }) => [key, value]));
   assert.equal(values.pan, '**** 0000');
+  assert.equal(values.arc, undefined);
+  assert.equal(values.emvTransactionStatusInformation, undefined);
+  assert.equal(values.totalNumberPayments, '3');
+  assert.equal(values.gratuityAmount, '2.00');
+  assert.equal(receipt.merchant?.arc, '00');
   assert.equal(values.transactionAmount, '0.00 ILS');
   assert.equal(values.isSignatureRequired, 'false');
   assert.equal(values.emvApplicationIdentifier, 'A0000000000001');

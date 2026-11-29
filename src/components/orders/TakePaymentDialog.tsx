@@ -45,12 +45,14 @@ export function TakePaymentDialog({
   const [finalChange, setFinalChange] = useState(0);
   const [finalApplied, setFinalApplied] = useState(0);
   const [reference, setReference] = useState('');
+  const [failed, setFailed] = useState(false);
   const [electronicAmount, setElectronicAmount] = useState('');
 
   // Reset state when dialog opens
   useEffect(() => {
     if (open) {
       setStage('method');
+      setFailed(false);
       setInput('');
       setSubmitting(false);
       setFinalReceived(0);
@@ -119,8 +121,11 @@ export function TakePaymentDialog({
     if (!Number.isFinite(amount) || amount <= 0 || amount > totalAmount + 0.001) return;
     setSubmitting(true);
     try {
+      setFailed(false);
       await onConfirm(method, reference.trim() || undefined, amount);
       onOpenChange(false);
+    } catch {
+      setFailed(true);
     } finally {
       setSubmitting(false);
     }
@@ -131,11 +136,14 @@ export function TakePaymentDialog({
     setSubmitting(true);
     try {
       const applied = Math.min(received, totalAmount);
+      setFailed(false);
       await onConfirm('cash', undefined, applied);
       setFinalReceived(received);
       setFinalChange(change);
       setFinalApplied(applied);
       setStage('cash_change');
+    } catch {
+      setFailed(true);
     } finally {
       setSubmitting(false);
     }
@@ -153,6 +161,7 @@ export function TakePaymentDialog({
           onOpenAutoFocus={(e) => e.preventDefault()}
           className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[min(440px,calc(100vw-32px))] bg-[var(--bg)] text-[var(--fg)] border border-[var(--line)] rounded-r-lg shadow-3 focus:outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
         >
+          {failed && <p role="alert">{t('manualTenderUnconfirmed')}</p>}
           {stage === 'method' && (
             <MethodStage
               total={totalAmount}

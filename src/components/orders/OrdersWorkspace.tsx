@@ -754,22 +754,12 @@ export default function OrdersWorkspace() {
   useEffect(()=>{setEditingOrder(null);setEditOpen(false);},[rid]);
 
   const handleTakePayment = (method: PaymentMethod, reference?: string, amount?: number) => {
-    if (!detailOrder) return Promise.resolve();
+    if (!detailOrder) return Promise.reject(new Error('Order payment unavailable'));
     const orderId = detailOrder.id;
     const due = manualCollectionAmount(detailOrder, currencyCode);
-    if (due === undefined || due <= 0 || !lifecycleCollectionAllowed(detailOrder)) return Promise.resolve();
-    const nextPaymentStatus: PaymentStatus = amount != null && amount < due - 0.01
-      ? 'partially_paid'
-      : 'paid';
+    if (due === undefined || due <= 0 || !lifecycleCollectionAllowed(detailOrder)) return Promise.reject(new Error('Order payment unavailable'));
     setActionLoading(orderId);
     addProcessingGuard(orderId);
-    // Optimistic
-    setOrders((prev) => prev.map((o) =>
-      o.id === orderId ? { ...o, payment_status: nextPaymentStatus } : o,
-    ));
-    setDirectOrder((prev) => prev?.id === orderId
-      ? { ...prev, payment_status: nextPaymentStatus }
-      : prev);
     return updateOrderPaymentStatus(rid, orderId, 'paid', method, reference, amount)
       .then((updated) => {
         setOrders((prev) => prev.map((o) =>
@@ -777,7 +767,6 @@ export default function OrdersWorkspace() {
         ));
         setDirectOrder((prev) => prev?.id === orderId ? { ...prev, ...updated } : prev);
       })
-      .catch(async () => { await fetchOrders(); })
       .finally(async () => {
         removeProcessingGuard(orderId);
         await fetchOrders(false);

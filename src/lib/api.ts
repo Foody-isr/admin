@@ -389,6 +389,7 @@ export interface RestaurantSettings {
   table_assistance_rate_limit_window_minutes?: number;
   pickup_prep_time_minutes?: number;
   vat_rate: number;
+  israeli_vat_regime?: "" | "registered" | "exempt";
   /**
    * Refuse every payment that does not go through a payment provider — no
    * cash, no cheque, no staff-recorded settlement.
@@ -5524,11 +5525,31 @@ export async function updateOrderPaymentStatus(
   if (paymentMethod) body.payment_method = paymentMethod;
   if (reference) body.reference = reference;
   if (amount != null) body.amount = amount;
+  // Keep a lost confirmation tied to its tender across balance refreshes and page reloads.
+  // Storage retains the random request ID and a digest instead of the entered bank reference.
+  let pendingKey: string | undefined;
+  if (paymentMethod && amount != null && (paymentStatus === 'paid' || paymentStatus === 'partially_paid')) {
+    const actorId = getStoredUser()?.id;
+    if (!actorId) throw new Error('Order payment unavailable');
+    const tender = JSON.stringify([restaurantId, orderId, actorId, paymentMethod, amount, reference ?? '']);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tender)));
+    pendingKey = 'foody.manual-tender.' + Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+    if (getStoredUser()?.id !== actorId) throw new Error('Order payment context changed');
+    const requestId = sessionStorage.getItem(pendingKey) ?? crypto.randomUUID();
+    sessionStorage.setItem(pendingKey, requestId);
+    body.tender_request_id = requestId;
+  }
   const data = await apiFetch<{ order: Order }>(
     `/api/v1/orders/${orderId}/payment-status?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'PUT', body: JSON.stringify(body) },
   );
+  if (pendingKey) {
+    if (data.order?.id !== orderId || data.order.restaurant_id !== restaurantId) {
+      throw new Error('Order payment confirmation unavailable');
+    }
+    if (sessionStorage.getItem(pendingKey) === body.tender_request_id) sessionStorage.removeItem(pendingKey);
+  }
   return data.order;
 }
 

@@ -7,6 +7,12 @@ const labels = {
   transactionDateTime: {"en":"Date and time","fr":"Date et heure","he":"תאריך ושעה"},
   transactionType: {"en":"Transaction type","fr":"Type de transaction","he":"סוג עסקה"},
   creditTerms: {"en":"Credit terms","fr":"Conditions de crédit","he":"סוג אשראי"},
+  totalNumberPayments: {"en":"Installment count","fr":"Nombre d’échéances","he":"מספר תשלומים"},
+  firstPaymentAmount: {"en":"First installment amount","fr":"Montant de la première échéance","he":"סכום התשלום הראשון"},
+  gratuityAmount: {"en":"Tip","fr":"Pourboire","he":"תשר"},
+  acquirerName: {"en":"Acquirer","fr":"Acquéreur","he":"סולק"},
+  acquirerResponseMessage: {"en":"Acquirer message","fr":"Message de l’acquéreur","he":"הודעת הסולק"},
+  arc: {"en":"EMV response code (ARC)","fr":"Code de réponse EMV (ARC)","he":"קוד תגובת EMV (ARC)"},
   cardName: {"en":"Card brand","fr":"Marque de la carte","he":"מותג הכרטיס"},
   pan: {"en":"Card number","fr":"Numéro de carte","he":"מספר כרטיס"},
   panEntryMode: {"en":"Card entry mode","fr":"Mode de lecture de la carte","he":"אופן קריאת הכרטיס"},
@@ -43,6 +49,7 @@ export type AshraitCopy = 'customer' | 'merchant';
 
 const envelopeFields = new Set(['uid', 'authorizationNumber', 'transId']);
 const unsafe = /[\x00-\x1f\x7f<>|\u202a-\u202e\u2066-\u2069]/;
+const receiptMessage = new RegExp('^[\\p{L}\\p{M} .,!?-]{1,120}$', 'u');
 const panLike = /(?:[0-9][ -]?){12}[0-9]/;
 const secret = /(^|[^a-z])(cvv|cvc|pin[ _-]?(block|code)|track[ _-]?[12]|access[ _-]?token|refresh[ _-]?token|password)($|[^a-z])/i;
 const safeReference = (value: string) =>
@@ -53,7 +60,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 function decodeFields(raw: unknown, reference: string, envelope: boolean) {
   if (!isObject(raw)) throw new Error('ashraitReceiptLoadError');
   const entries = Object.entries(raw);
-  if (entries.length === 0 || entries.length > (envelope ? 3 : 24)) {
+  if (entries.length === 0 || entries.length > (envelope ? 3 : Object.keys(labels).length - 2)) {
     throw new Error('ashraitReceiptLoadError');
   }
   const result: Partial<Record<Field, string>> = {};
@@ -66,6 +73,9 @@ function decodeFields(raw: unknown, reference: string, envelope: boolean) {
     const valid = key === 'uid' ? value === reference
       : key === 'transId' ? safeReference(value)
       : key === 'pan' ? /^\*{4} [0-9]{4}$/.test(value)
+      : key === 'totalNumberPayments' ? /^[1-9][0-9]{0,2}$/.test(value)
+      : key === 'acquirerResponseMessage' ? receiptMessage.test(value) && !secret.test(value)
+      : key === 'arc' ? /^[0-9A-Za-z]{2}$/.test(value)
       : key === 'emvApplicationIdentifier' ? /^[A-Fa-f][0-9A-Fa-f]{9,31}$/.test(value) && value.length % 2 === 0
       : !panLike.test(value) && !secret.test(value);
     if (!valid) throw new Error('ashraitReceiptLoadError');
@@ -82,6 +92,12 @@ export function decodeAshraitCardReceipt(raw: unknown, reference: string): Ashra
   }
   const transaction = decodeFields(raw.transaction, reference, true);
   const customer = raw.customer === undefined ? undefined : decodeFields(raw.customer, reference, false);
+  if (customer) {
+    delete customer.arc;
+    delete customer.issuerResponseCode;
+    delete customer.emvTransactionStatusInformation;
+    delete customer.emvTerminalVerificationResult;
+  }
   const merchant = raw.merchant === undefined ? undefined : decodeFields(raw.merchant, reference, false);
   if (transaction.uid !== reference || (!customer && !merchant)) throw new Error('ashraitReceiptLoadError');
   return { transaction, customer, merchant };

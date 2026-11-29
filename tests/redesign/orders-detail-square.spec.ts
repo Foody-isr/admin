@@ -246,3 +246,46 @@ for (const state of ['reader', 'cancelled', 'fully-paid']) test(`supplement coll
   await expect(page.getByRole('button', { name: 'Générer un lien de paiement', exact: true })).toHaveCount(0);
   expect(fixture.writes).toEqual([]);
 });
+
+test('a lost partial collection keeps one tender after a balance refresh and reload', async ({ page }) => {
+  const fixture = await install(page);
+  const order = Object.assign(fixture.orders[0], { restaurant_id: 1, status: 'accepted', payment_status: 'unpaid', total_amount: 236, total: 236, subtotal_amount: 236, balance_due: 236 });
+  const requests: string[] = [];
+  const accepted = new Set<string>();
+  let received = 0;
+  await page.route('**/api/v1/orders/1048/payment-status?**', async route => {
+    const body = route.request().postDataJSON();
+    expect(route.request().method()).toBe('PUT');
+    expect(route.request().headers()['x-restaurant-id']).toBe('1');
+    expect(body).toMatchObject({ payment_method: 'bank_transfer', amount: 100, reference: 'DEMO-TRANSFER' });
+    expect(body.tender_request_id).toMatch(/^[0-9a-f-]{36}$/);
+    requests.push(body.tender_request_id);
+    if (!accepted.has(body.tender_request_id)) {
+      accepted.add(body.tender_request_id);
+      received += body.amount;
+      Object.assign(order, { payment_status: 'partially_paid', balance_due: 236 - received, external_metadata: { paid_amount: received, payment_method: 'bank_transfer' } });
+    }
+    if (requests.length === 1) return route.fulfill({ status: 503, json: { error: 'synthetic lost confirmation' } });
+    return route.fulfill({ json: { order } });
+  });
+  async function enterTender() {
+    await page.getByRole('button', { name: 'Actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Encaisser', exact: true }).click();
+    await page.getByRole('button', { name: 'Virement bancaire', exact: true }).click();
+    await page.locator('#payment-amount').fill('100');
+    await page.locator('#payment-reference').fill('DEMO-TRANSFER');
+    await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
+  }
+  await page.goto('/1/orders/1048');
+  await enterTender();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(order.balance_due).toBe(136);
+  await page.reload();
+  await enterTender();
+  await expect.poll(() => requests.length).toBe(2);
+  await expect(page.getByRole('dialog', { includeHidden: true })).toHaveCount(1);
+  expect(requests[1]).toBe(requests[0]);
+  expect(accepted.size).toBe(1);
+  expect(received).toBe(100);
+  expect(order.balance_due).toBe(136);
+});

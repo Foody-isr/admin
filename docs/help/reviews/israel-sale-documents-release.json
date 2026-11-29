@@ -1,0 +1,89 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/settings/payments/page.tsx",
+      "baseSha256": "46912298839790982ed56732624a499163312895c7afbcca404aa0f76a1920db",
+      "sha256": "901e45b804209228b80ff113a94294ad1c3519bc68a058a7b998f4b88715abc4",
+      "features": [
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The Israeli merchant VAT field is in payment settings. The cash-guarantee provider retains its own configuration and authorization flow."
+    },
+    {
+      "path": "src/components/orders/OrdersWorkspace.tsx",
+      "baseSha256": "375a67f5e023daca35df8808cba508f60a558895391796a520f70c3c9c0b6945",
+      "sha256": "46bc94d25205680e98fc0f52a39a6001958c8f516b4ef408bb702bc33465b8ce",
+      "features": [
+        "orders-managing-orders"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Manual collection now waits for server confirmation. Search, status filters and fulfillment management keep their existing commands."
+    },
+    {
+      "path": "src/components/orders/TakePaymentDialog.tsx",
+      "baseSha256": "69097da5d1e183eb8b8b6280bbb23d38c59040fe9d6a419d8d9eec79ee81cafd",
+      "sha256": "781d93a4664798ca7e3799ee049019c073a292376f4a8575ff5c84fb79e94e30",
+      "features": [
+        "orders-managing-orders"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Retains a tender identity while retrying a manual payment. Order filtering, changes of lifecycle state and fulfillment actions do not use that field."
+    },
+    {
+      "path": "src/components/production/ProductionOrderDetail.tsx",
+      "baseSha256": "8fd10f6d7f73d75b0b512f473cbd6aa30b54435e4b20cc5cad57fcdd13c4b1e3",
+      "sha256": "049c067e00935f510c3fb443e694c89a3743f48fece794a50853459452f1149d",
+      "features": [
+        "production"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Propagates a retryable payment error in the shared collection form. Production batch assignment, scheduling and preparation steps use separate controls."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
+      "sha256": "d1e993f14b334cd8f24372d50a1bd7da7c3b1452fe2011c8d6069a94f73003ed",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Adds optional document or tender fields to the payment contract. The other features importing this shared client keep the same requests and responses. The only API changes expose Israeli VAT registration and retain the scoped request identifier for manual payments, including after a balance refresh. Other clients issue the same requests for the listed features."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "e54a76899048ac0d737c8ab967fbe7358bedd9388fef2564cb1c7a1e89b4573f",
+      "sha256": "25f6dff06db1e224e866f282f031e06b5789cea4ab0508afe287a5251cd839b5",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "google-account-setup",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections",
+        "whatsapp"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Adds or adjusts Israeli document and tax translations. The existing keys of the other features sharing this language dictionary keep their values. All three locales add a manual tender confirmation message and four Israeli VAT labels. Kitchen display strings have identical keys and values."
+    }
+  ]
+}
