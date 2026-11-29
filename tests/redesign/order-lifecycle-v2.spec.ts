@@ -45,7 +45,7 @@ async function install(page:Page, options:{parent?:boolean;uncertain?:boolean;lo
   const result=fixture.response(request.url(),request.method(),body,Number(request.headers()['x-restaurant-id'])||1);
   return route.fulfill({status:result.status??200,json:result.json??{}});
  });
- return {posts,verifications};
+ return {posts,verifications,order:fixture.orders[0]};
 }
 
 test('partial handoff selects one original unit and retains money and held work',async({page},info)=>{
@@ -110,4 +110,102 @@ for (const allowed of [true, false]) test(`partial balance uses the recorded amo
   const generate = panel.getByRole('button', { name: 'Générer un lien de paiement', exact: true });
   if (allowed) await expect(generate).toBeEnabled();
   else await expect(generate).toHaveCount(0);
+});
+
+function deliveryFacts(stage: 'pending' | 'with_courier' | 'delivered') {
+  const view = facts();
+  const handoffAction = stage === 'pending' ? 'hand_to_courier' : 'deliver';
+  return {
+    ...view,
+    preparation: { ...view.preparation, state: 'ready', quantities: { ...view.preparation.quantities, held: 0, ready: 2 } },
+    handoff: {
+      ...view.handoff, state: { pending: 'pending', with_courier: 'in_transit', delivered: 'complete' }[stage],
+      quantities: { ...view.handoff.quantities, pending: 0, [stage]: 2 },
+    },
+    actions: [{ key: handoffAction, allowed: stage !== 'delivered', reason: '' }],
+    units: view.units.map(unit => ({
+      ...unit, preparation_state: 'ready', handoff_state: stage, available_actions: stage === 'delivered' ? [] : [handoffAction],
+    })),
+  };
+}
+
+async function openCorrection(page: Page) {
+  await page.getByRole('dialog').getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Corriger le statut', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Corriger le statut' });
+}
+
+test('a delivery outside the list can be handed to the courier and then marked delivered', async ({ page }) => {
+  const { order } = await install(page);
+  Object.assign(order, { order_type: 'delivery', status: 'ready_for_delivery', lifecycle_v2: deliveryFacts('pending') });
+  await page.route(/\/api\/v1\/orders\?/, route => route.fulfill({ json: { orders: [], total: 0 } }));
+  const targets: string[] = [];
+  await page.route('**/orders/1048/status/override?*', route => {
+    const request = route.request();
+    expect(request.method()).toBe('PUT');
+    expect(request.headers()['x-restaurant-id']).toBe('1');
+    expect(new URL(request.url()).searchParams.get('restaurant_id')).toBe('1');
+    const { status } = request.postDataJSON();
+    targets.push(status);
+    Object.assign(order, { status, lifecycle_v2: deliveryFacts(status === 'out_for_delivery' ? 'with_courier' : 'delivered') });
+    return route.fulfill({ json: { order } });
+  });
+  await page.goto('/1/orders/1048');
+  let dialog = await openCorrection(page);
+  await expect(dialog.getByRole('button', { name: 'Livrée', exact: true })).toBeDisabled();
+  await expect(dialog.getByText(/utilisez « Remettre au livreur »/)).toBeVisible();
+  expect(targets).toEqual([]);
+  await dialog.getByRole('button', { name: 'En livraison', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Corriger le statut' }).click();
+  await expect(dialog).toHaveCount(0);
+  dialog = await openCorrection(page);
+  await dialog.getByRole('button', { name: 'Livrée', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Corriger le statut' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(targets).toEqual(['out_for_delivery', 'delivered']);
+});
+
+test('a concurrent handoff conflict keeps the correction open, preserves the note and refreshes the delivery', async ({ page }) => {
+  const { order } = await install(page);
+  Object.assign(order, { order_type: 'delivery', status: 'out_for_delivery', lifecycle_v2: deliveryFacts('with_courier') });
+  const requests: unknown[] = [];
+  await page.route('**/orders/1048/status/override?*', route => {
+    requests.push(route.request().postDataJSON());
+    Object.assign(order, { status: 'ready_for_delivery', lifecycle_v2: deliveryFacts('pending') });
+    return route.fulfill({ status: 409, json: { error: 'lifecycle action unavailable', details: { code: 'lifecycle_handoff_required' } } });
+  });
+  await page.goto('/1/orders/1048');
+  const dialog = await openCorrection(page);
+  await dialog.getByRole('button', { name: 'Livrée', exact: true }).click();
+  await dialog.getByRole('textbox').fill('Note de vérification');
+  await dialog.getByRole('button', { name: 'Corriger le statut' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('actions de remise disponibles');
+  await expect(dialog.getByRole('textbox')).toHaveValue('Note de vérification');
+  await expect(dialog.getByText(/utilisez « Remettre au livreur »/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Livrée', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Corriger le statut' })).toBeDisabled();
+  expect(requests).toEqual([{ status: 'delivered', note: 'Note de vérification' }]);
+});
+
+test('a bulk delivery review explains the required courier handoff before sending any correction', async ({ page }) => {
+  const { order } = await install(page);
+  Object.assign(order, { order_type: 'delivery', status: 'ready_for_delivery', lifecycle_v2: deliveryFacts('pending') });
+  const targets: string[] = [];
+  await page.route('**/orders/*/status/override?*', route => {
+    targets.push(route.request().postDataJSON().status);
+    return route.fulfill({ status: 409, json: {} });
+  });
+  await page.goto('/1/orders/all');
+  await page.getByRole('button', { name: 'Modifier les commandes' }).click();
+  await page.getByRole('checkbox', { name: 'Sélectionner la commande n°1048', exact: true }).check();
+  await page.getByRole('button', { name: 'Marquer comme…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Marquer comme…' });
+  await dialog.getByRole('combobox').selectOption({ label: 'Livrée' });
+  await expect(dialog.getByText(/utilisez « Remettre au livreur »/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Appliquer à 0 commandes' })).toBeDisabled();
+  await dialog.getByRole('combobox').selectOption({ label: 'En livraison' });
+  await expect(dialog.getByRole('button', { name: 'Appliquer à 1 commande' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(targets).toEqual([]);
 });

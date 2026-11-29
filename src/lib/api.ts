@@ -2463,6 +2463,7 @@ export class ApiError extends Error {
   status: number;
   details?: string;
   requestId?: string;
+  detailCode?: string;
   licence?: { resource: string; used: number; limit: number; required: number };
   feature?: string;
   constructor(message: string, status: number, details?: string) {
@@ -2759,6 +2760,7 @@ async function apiResponse(
     const detail = typeof body.details === 'string' ? body.details : undefined;
     const failure = new ApiError(body.error || body.message || `API error ${res.status}`, res.status, detail);
     failure.requestId = telemetryRequestId(res.headers.get('X-Request-ID'));
+    if (typeof body.details?.code === 'string') failure.detailCode = body.details.code;
     if (body.error === 'foody_licence_required' && body.licence && typeof body.licence.resource === 'string') failure.licence = body.licence;
     if (body.error === 'foody_feature_required' && typeof body.feature === 'string') failure.feature = body.feature;
     if (typeof window !== 'undefined' && restaurantId && failure.feature && !['GET', 'HEAD'].includes((options?.method ?? 'GET').toUpperCase())) {
@@ -5243,9 +5245,10 @@ export async function listOrders(restaurantId: number, params?: ListOrdersParams
   return { orders: data.orders ?? [], total: data.total ?? 0 };
 }
 
-export async function getOrder(restaurantId: number, orderId: number): Promise<Order> {
+/** Read one order from the restaurant, optionally cancelling an obsolete preview. */
+export async function getOrder(restaurantId: number, orderId: number, signal?: AbortSignal): Promise<Order> {
   const data = await apiFetch<{ order: Order; customer_contact?: { whatsapp_phone: string } }>(
-    `/api/v1/orders/${orderId}?restaurant_id=${restaurantId}`, restaurantId
+    `/api/v1/orders/${orderId}?restaurant_id=${restaurantId}`, restaurantId, { signal }
   );
   return data.customer_contact ? { ...data.order, customer_whatsapp_phone: data.customer_contact.whatsapp_phone } : data.order;
 }
@@ -5302,20 +5305,17 @@ export async function updateOrderStatus(restaurantId: number, orderId: number, s
   return data.order;
 }
 
-// Manually corrects an order's status to any progression value, bypassing the
-// forward-only transition rule. Owner/manager only (enforced server-side). The
-// correction is silent for the customer (no WhatsApp) but refreshes POS/admin
-// screens and is audit-logged. For undoing a mistake such as an order marked
-// "delivered" too soon. Cancelling still goes through rejectOrder.
+/** Corrects the scoped order status, subject to its recorded handoff requirements. */
 export async function overrideOrderStatus(
   restaurantId: number,
   orderId: number,
   status: OrderStatus,
   note = '',
+  review?: { status: OrderStatus; updated_at?: string; lifecycle_revision?: string },
 ): Promise<Order> {
   const data = await updateOrderRequest<{ order: Order }>(`/api/v1/orders/${orderId}/status/override?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'PUT',
-    body: JSON.stringify({ status, note }),
+    body: JSON.stringify({ status, note, review }),
   });
   return data.order;
 }

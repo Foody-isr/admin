@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { formatLifecycleV2Money, readOrderLifecycleV2 } from '../lifecycle-v2';
+import { statusCorrectionBlock } from '../order-actions';
 
 test('an absent v2 preserves the separate v1 or legacy compatibility path', () => {
   assert.equal(readOrderLifecycleV2(undefined, 7).kind, 'legacy');
@@ -38,6 +39,48 @@ test('v2 retains actual captured, refunded, net and due amounts without rewritin
   assert.equal(result.value.payment.amounts.balance_due_minor, 0);
   assert.equal(result.value.preparation.state, 'ready');
   assert.equal(result.value.handoff.state, 'complete');
+});
+
+test('a whole-order correction requires every remaining unit to allow the requested handoff', () => {
+  const value = facts();
+  const unit = (key: string, handoff_state: string, available_actions: string[]) => ({
+    key, order_id: 7, order_item_id: 11, name: 'Synthetic item', details: [], quantity: 1,
+    preparation_state: 'ready', handoff_state, available_actions,
+  });
+  const pending = unit('first', 'pending', ['hand_to_courier']);
+  const courier = unit('second', 'with_courier', ['deliver']);
+  const delivered = unit('first', 'delivered', []);
+  const read = (units: ReturnType<typeof unit>[], canDeliver = true) => readOrderLifecycleV2({
+    ...value, units,
+    actions: [{ key: 'hand_to_courier', allowed: true, reason: '' }, { key: 'deliver', allowed: canDeliver, reason: '' }],
+  }, 7);
+  assert.equal(statusCorrectionBlock(read([pending, courier]), 'deliver'), 'correctStatusCourierFirst');
+  assert.equal(statusCorrectionBlock(read([pending, courier]), 'hand_to_courier'), undefined);
+  assert.equal(statusCorrectionBlock(read([delivered, courier]), 'deliver'), undefined);
+  assert.equal(statusCorrectionBlock(read([delivered, courier], false), 'deliver'), 'correctStatusReviewHandoff');
+  assert.equal(statusCorrectionBlock(read([delivered, courier]), 'hand_to_courier'), 'correctStatusReviewHandoff');
+  assert.equal(statusCorrectionBlock(read([delivered, { ...delivered, key: 'second' }]), 'deliver'), 'correctStatusReviewHandoff');
+  for (const action of ['serve', 'pickup'] as const) {
+    const units = [unit('first', 'pending', [action]), unit('second', 'pending', [action])];
+    const projection = { ...value, units, actions: [{ key: action, allowed: true, reason: '' }] };
+    assert.equal(statusCorrectionBlock(readOrderLifecycleV2(projection, 7), action), undefined);
+    units[1].available_actions = [];
+    assert.equal(statusCorrectionBlock(readOrderLifecycleV2(projection, 7), action), 'correctStatusReviewHandoff');
+  }
+});
+
+test('status corrections preserve historical and untracked orders and reject incomplete tracked evidence', () => {
+  const value = facts();
+  const historical = { ...value, tracking: { state: 'unknown', handoff: 'unknown', preparation: 'unknown', captured_at: null } };
+  const untracked = { ...value, tracking: { ...value.tracking, handoff: 'not_tracked' } };
+  for (const source of [undefined, historical, untracked]) {
+    assert.equal(statusCorrectionBlock(readOrderLifecycleV2(source, 7), 'deliver'), undefined);
+  }
+  for (const source of [null, value, { ...value, scope: { kind: 'order', id: '8' } }]) {
+    const read = readOrderLifecycleV2(source, 7);
+    assert.equal(statusCorrectionBlock(read, 'deliver'), 'correctStatusReviewHandoff');
+    assert.equal(statusCorrectionBlock(read), undefined);
+  }
 });
 
 test('partially known money preserves null as unknown, including currency and exponent', () => {

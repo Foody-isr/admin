@@ -36,7 +36,7 @@ import DateRangePicker, { DateRange } from '@/components/DateRangePicker';
 import { rangeForSeries, useOrderSeries } from '@/lib/series';
 import {
   PauseIcon, PlayIcon,
-  ClipboardListIcon, SearchIcon, MessageCircleIcon,
+  ClipboardListIcon, SearchIcon,
 } from 'lucide-react';
 import { Button, ConfirmDialog } from '@/components/ds';
 import ActionsDropdown from '@/components/common/ActionsDropdown';
@@ -45,6 +45,7 @@ import { ListChoiceFilter } from '@/components/data-table/ListFilters';
 import { TakePaymentDialog, PaymentMethod } from '@/components/orders/TakePaymentDialog';
 import { ConfirmWeightsModal } from '@/components/orders/ConfirmWeightsModal';
 import { CancelOrderDialog } from '@/components/orders/CancelOrderDialog';
+import { BulkOrderStatusDialog } from '@/components/orders/BulkOrderStatusDialog';
 import { OverrideStatusDialog } from '@/components/orders/OverrideStatusDialog';
 import { OverridePaymentDialog } from '@/components/orders/OverridePaymentDialog';
 import { CorrectPaymentMethodDialog } from '@/components/orders/CorrectPaymentMethodDialog';
@@ -188,12 +189,30 @@ export default function OrdersWorkspace() {
   const { series: serieList, status: seriesStatus, reload: reloadSeries } = useOrderSeries(rid);
   const [page, setPage] = useState(0);
 
+  const editButton = useRef<HTMLButtonElement>(null);
+  const markButton = useRef<HTMLButtonElement>(null);
+  const [editingScope, setEditingScope] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [whatsappOrders, setWhatsappOrders] = useState<Order[] | null>(null);
-  const selectionScope = JSON.stringify([rid, activeTab, searchSubmitted, typeFilter, paymentFilter, dateRange, dateField, page]);
-  useEffect(() => { setSelectedIds(new Set()); setWhatsappOrders(null); }, [selectionScope]);
+  const [statusOrders, setStatusOrders] = useState<Order[] | null>(null);
+  const selectionScope = JSON.stringify([rid, activeTab, searchSubmitted, typeFilter, paymentFilter, dateRange, dateField, page, canManage]);
+  const editing = canManage && editingScope === selectionScope;
+  const resetSelection = useCallback(() => {
+    setEditingScope(null);
+    setSelectedIds(new Set());
+    setWhatsappOrders(null);
+    setStatusOrders(null);
+  }, []);
+  useEffect(resetSelection, [selectionScope, resetSelection]);
   const orders = rawOrders;
-  const selectedOrders = orders.filter(order => selectedIds.has(order.id) && order.restaurant_id === rid);
+  const pageOrders = orders.filter(order => order.restaurant_id === rid);
+  const selectedOrders = editing ? pageOrders.filter(order => selectedIds.has(order.id)) : [];
+  const selectedCount = selectedOrders.length;
+  const pageCheckbox = (
+    <Checkbox aria-label={t('wcSelectPage')} className={styles.orderCheckbox}
+      checked={selectedCount === 0 ? false : selectedCount === pageOrders.length ? true : 'indeterminate'}
+      onCheckedChange={checked => setSelectedIds(new Set(checked === true ? pageOrders.map(order => order.id) : []))} />
+  );
   const toggleSelection = (id: number, checked: boolean) => setSelectedIds(old => {
     const next = new Set(old);
     if (checked) next.add(id); else next.delete(id);
@@ -214,6 +233,10 @@ export default function OrdersWorkspace() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailLoadFailed, setDetailLoadFailed] = useState(false);
   const [detailRefreshKey, setDetailRefreshKey] = useState(0);
+  const [correctionRefreshKey, setCorrectionRefreshKey] = useState(0);
+  const [overrideOrderId, setOverrideOrderId] = useState<number | null>(null);
+  const correctionOrder = directOrder?.id === detailId && directOrder.restaurant_id === rid ? directOrder : null;
+  useEffect(() => { setOverrideOrderId(null); }, [rid, detailId]);
   const detailOrder = directOrder?.id === detailId
     ? directOrder
     : orders.find((o) => o.id === detailId) ?? null;
@@ -255,7 +278,7 @@ export default function OrdersWorkspace() {
     return () => { active = false; };
   // List refreshes follow mutations and WS invalidations. Refresh the detail
   // too: mutation/WS payloads do not carry the read-only lifecycle projection.
-  }, [rid, detailId, detailRefreshKey, lastUpdated]);
+  }, [rid, detailId, detailRefreshKey, lastUpdated, correctionRefreshKey]);
 
   // First day of the week + workdays for the date picker. Loaded with the
   // restaurant; both default to "everything on" until then so the picker
@@ -468,7 +491,7 @@ export default function OrdersWorkspace() {
     const guard = ordersRequest.current;
     void fetchOrders();
     return () => guard.invalidate();
-  }, [fetchOrders]);
+  }, [fetchOrders, correctionRefreshKey]);
 
   // ─── WebSocket ────────────────────────────────────────────────────
 
@@ -571,10 +594,14 @@ export default function OrdersWorkspace() {
   };
   // Manual status correction (owner/manager) — target status chosen in
   // OverrideStatusDialog. Silent for the customer; server audit-logs it.
-  const handleOverride = (orderId: number) => setOverrideOrderId(orderId);
-  const handleOverrideConfirm = (status: OrderStatus, note: string) => {
-    if (overrideOrderId == null) return;
-    return runAction(overrideOrderId, () => overrideOrderStatus(rid, overrideOrderId, status, note), status);
+  const handleOverrideConfirm = async (order: Order, status: OrderStatus, note: string) => {
+    addProcessingGuard(order.id);
+    try {
+      await overrideOrderStatus(order.restaurant_id, order.id, status, note);
+    } finally {
+      removeProcessingGuard(order.id);
+      setCorrectionRefreshKey(key => key + 1);
+    }
   };
   // Manual payment correction (owner/manager, cash/manual orders only) — target
   // payment status chosen in OverridePaymentDialog. Silent for the customer;
@@ -719,7 +746,6 @@ export default function OrdersWorkspace() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [weightsOpen, setWeightsOpen] = useState(false);
   const [cancelOrderId, setCancelOrderId] = useState<number | null>(null);
-  const [overrideOrderId, setOverrideOrderId] = useState<number | null>(null);
   const [paymentOverrideId, setPaymentOverrideId] = useState<number | null>(null);
   const [paymentMethodOrderId, setPaymentMethodOrderId] = useState<number | null>(null);
   const [editCustomerId, setEditCustomerId] = useState<number | null>(null);
@@ -881,10 +907,6 @@ export default function OrdersWorkspace() {
             <button type="button" className={styles.clearFilters} onClick={resetFilters}>{t('clearAll')}</button>
           </div>
         </section>
-        <div className={styles.listMeta}>
-          <p aria-live="polite">{lastUpdated && t('ordersUpdatedAt').replace('{time}', lastUpdated.toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }))}</p>
-          <span>{t('total')}: {total}</span>
-        </div>
         {wsStatus !== 'connected' && <p role="status" className="text-sm text-[var(--fg-muted)]">{t(wsStatus === 'connecting' ? 'connecting' : 'offline')}</p>}
         {dateField === 'serie' && (seriesStatus === 'error' || (linkedSeries && dateLinkActive && seriesStatus === 'ready' && !dateRange.seriesKey)) && <p role="alert" className="text-sm text-[var(--danger-600)]">{t('couldNotLoad')}</p>}
         {preferenceSaveFailed && <p role="status" className="text-sm text-[var(--warning-600)]">{t('displayPreferenceSaveFailed')}</p>}
@@ -921,22 +943,35 @@ export default function OrdersWorkspace() {
           </div>
         )}
 
-        {canManage && orders.length > 0 && !loading && !loadFailed && <div className={styles.selectionBar}>
-          <label className="flex min-h-11 items-center gap-3">
-            <Checkbox aria-label={t('wcSelectPage')} checked={selectedOrders.length === orders.length ? true : selectedOrders.length ? 'indeterminate' : false}
-              onCheckedChange={checked => setSelectedIds(checked === true ? new Set(orders.map(order => order.id)) : new Set())} />
-            <span aria-live="polite">{t('wcSelected').replace('{count}', String(selectedOrders.length))}</span>
-          </label>
-          {selectedOrders.length > 0 && <div className="flex flex-wrap gap-2">
-            <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>{t('wcClearSelection')}</Button>
-            <Button variant="secondary" size="sm" onClick={() => setWhatsappOrders(selectedOrders)}><MessageCircleIcon />{t('wcSendMessage')}</Button>
-          </div>}
-        </div>}
+        <div className={styles.listMeta} data-editing={editing || undefined}>
+          <div className={styles.selectionSummary}>
+            {editing ? <>
+              {pageOrders.length > 0 && <span className={styles.mobileSelectPage}>{pageCheckbox}</span>}
+              <span aria-live="polite" aria-atomic="true">
+                {selectedCount > 0
+                  ? t(selectedCount === 1 ? 'bulkSelectedOne' : 'wcOrderCount').replace('{count}', String(selectedCount))
+                  : t(total === 1 ? 'bulkOrderOne' : 'bulkOrderCount').replace('{count}', String(total))}
+              </span>
+              {selectedCount > 0 && !loadFailed && !loading && (
+                <div className={styles.selectionActions}>
+                  {canOverride && <button ref={markButton} type="button" className={styles.toolbarLink} onClick={() => setStatusOrders(selectedOrders)}>{t('bulkMarkAs')}</button>}
+                  <button type="button" className={styles.toolbarLink} onClick={() => setWhatsappOrders(selectedOrders)}>{t('wcSendMessage')}</button>
+                </div>
+              )}
+            </> : <span>{lastUpdated && t('ordersUpdatedAt').replace('{time}', lastUpdated.toLocaleString(locale, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }))}</span>}
+          </div>
+          {canManage && (editing || pageOrders.length > 0 && !loadFailed && !loading) ? (
+            <button ref={editButton} type="button" className={styles.editOrders} aria-pressed={editing} aria-controls="orders-results"
+              onClick={() => { if (editing) resetSelection(); else setEditingScope(selectionScope); }}>
+              {t(editing ? 'bulkFinishEditing' : 'bulkEditOrders')}
+            </button>
+          ) : <span>{t('total')}: {total}</span>}
+        </div>
         <section id="orders-results" role="tabpanel" aria-labelledby={`orders-tab-${['review', 'kitchen', 'ready', 'delivery'].includes(activeTab) ? 'active' : activeTab}`}>
         {/* Table */}
         {loading ? (
           <OrdersTableSkeleton
-            columns={columns.visible.length + (canManage ? 2 : 1)}
+            columns={columns.visible.length + (editing ? 2 : 1)}
             label={t('loading')}
           />
         ) : loadFailed ? (
@@ -972,7 +1007,7 @@ export default function OrdersWorkspace() {
               data-density="compact"
             >
               <DataTableHead className="sticky top-0 z-[2]">
-                {canManage && <DataTableHeadCell className="w-12"><span className="sr-only">{t('wcSelectPage')}</span></DataTableHeadCell>}
+                {editing && <DataTableHeadCell className={styles.selectionCell}>{pageCheckbox}</DataTableHeadCell>}
                 {columns.visible.map((col) => (
                   <DataTableHeadCell
                     key={col.key}
@@ -992,11 +1027,14 @@ export default function OrdersWorkspace() {
                       key={order.id}
                       index={index}
                       striped={false}
-                      tabIndex={0}
-                      aria-label={t('ordersOpenOrder').replace('{id}', String(order.id))}
-                      onClick={() => openOrder(order.id)}
+                      tabIndex={editing ? -1 : 0}
+                      aria-label={t(editing ? 'wcSelectOrder' : 'ordersOpenOrder').replace('{id}', String(order.id))}
+                      onClick={() => {
+                        if (!editing) openOrder(order.id);
+                        else if (order.restaurant_id === rid) toggleSelection(order.id, !selectedIds.has(order.id));
+                      }}
                       onKeyDown={(event) => {
-                        if (event.target !== event.currentTarget) return;
+                        if (editing || event.target !== event.currentTarget) return;
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault();
                           openOrder(order.id);
@@ -1004,8 +1042,8 @@ export default function OrdersWorkspace() {
                       }}
                       className="group cursor-pointer outline-none focus-visible:shadow-[inset_0_0_0_2px_var(--brand-500)]"
                     >
-                      {canManage && <DataTableCell data-mobile-select="" onClick={event => event.stopPropagation()} className={styles.selectionCell}>
-                        <Checkbox aria-label={t('wcSelectOrder').replace('{id}', String(order.id))} checked={selectedIds.has(order.id)} onCheckedChange={checked => toggleSelection(order.id, checked === true)} />
+                      {editing && <DataTableCell data-mobile-select="" onClick={event => event.stopPropagation()} className={styles.selectionCell}>
+                        <Checkbox className={styles.orderCheckbox} disabled={order.restaurant_id !== rid} aria-label={t('wcSelectOrder').replace('{id}', String(order.id))} checked={selectedIds.has(order.id)} onCheckedChange={checked => toggleSelection(order.id, checked === true)} />
                       </DataTableCell>}
                       {columns.visible.map((col) => (
                         <DataTableCell
@@ -1032,7 +1070,14 @@ export default function OrdersWorkspace() {
         )}
         </section>
       </div>
-      {whatsappOrders && <OrderWhatsAppComposer key={rid} open onOpenChange={open => { if (!open) setWhatsappOrders(null); }} restaurantId={rid} orders={whatsappOrders} restaurantName={restaurantName} restaurantDefaultLocale={restaurantLocale} checkoutConfig={checkoutConfig} />}
+      {editing && canOverride && statusOrders && <BulkOrderStatusDialog
+        restaurantId={rid} orders={statusOrders} onClose={() => {
+          setStatusOrders(null);
+          requestAnimationFrame(() => (markButton.current ?? editButton.current)?.focus({ preventScroll: true }));
+        }}
+        onApplied={() => void fetchOrders(false)}
+      />}
+      {editing && whatsappOrders && <OrderWhatsAppComposer key={rid} open onOpenChange={open => { if (!open) setWhatsappOrders(null); }} restaurantId={rid} orders={whatsappOrders} restaurantName={restaurantName} restaurantDefaultLocale={restaurantLocale} checkoutConfig={checkoutConfig} />}
       {/* Clicking a row opens the complete order directly. */}
       {detailId != null && detailLoadFailed && !detailOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[3px]" role="dialog" aria-modal="true">
@@ -1060,7 +1105,7 @@ export default function OrdersWorkspace() {
         }}
         onReject={() => detailOrder && handleReject(detailOrder.id)}
         onDelete={() => detailOrder && setPendingDelete(detailOrder.id)}
-        onOverride={() => detailOrder && handleOverride(detailOrder.id)}
+        onOverride={correctionOrder && !detailLoadFailed ? () => setOverrideOrderId(correctionOrder.id) : undefined}
         onCorrectPayment={() => detailOrder && handleCorrectPayment(detailOrder.id)}
         onCorrectPaymentMethod={() => detailOrder && handleCorrectPaymentMethod(detailOrder.id)}
         onReactivate={() => detailOrder && handleReactivate(detailOrder.id)}
@@ -1166,13 +1211,15 @@ export default function OrdersWorkspace() {
       />
 
       {/* Correct order status — owner/manager, silent for the customer */}
-      <OverrideStatusDialog
-        open={overrideOrderId !== null}
-        orderType={orders.find((o) => o.id === overrideOrderId)?.order_type}
-        currentStatus={orders.find((o) => o.id === overrideOrderId)?.status}
-        onOpenChange={(v) => { if (!v) setOverrideOrderId(null); }}
-        onConfirm={handleOverrideConfirm}
-      />
+      {correctionOrder && overrideOrderId === correctionOrder.id && <OverrideStatusDialog
+        key={`${rid}:${correctionOrder.id}`}
+        order={correctionOrder}
+        refreshing={detailLoading}
+        refreshFailed={detailLoadFailed}
+        onRefresh={() => setDetailRefreshKey(key => key + 1)}
+        onClose={() => setOverrideOrderId(current => current === correctionOrder.id ? null : current)}
+        onConfirm={(status, note) => handleOverrideConfirm(correctionOrder, status, note)}
+      />}
 
       {/* Correct payment status — owner/manager, cash/manual orders, silent */}
       <OverridePaymentDialog
