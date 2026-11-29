@@ -135,11 +135,11 @@ export function ProductionOrderDetail({ restaurantId, orderId, onClose }: Props)
     onClose();
   };
 
-  const handleTakePayment = (method: PaymentMethod, reference?: string, amount?: number) => {
+  const handleTakePayment = (method: PaymentMethod, reference?: string, amount?: number, tenderRequestId?: string) => {
     if (!order) return Promise.resolve();
-    return updateOrderPaymentStatus(restaurantId, order.id, 'paid', method, reference, amount)
+    return updateOrderPaymentStatus(restaurantId, order.id, 'paid', method, reference, amount, tenderRequestId)
       .then((updated) => setOrder((prev) => (prev ? { ...prev, ...updated } : prev)))
-      .catch(() => refetch());
+      .catch(async (error) => { await refetch(); throw error; });
   };
 
   return (

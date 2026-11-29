@@ -10,10 +10,10 @@ import { useI18n } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions-context';
 import { Button, ConfirmDialog, Field, NumberField, PageHead, Section, Select } from '@/components/ds';
 
-type Draft = { cash_payment_policy: RestaurantSettings["cash_payment_policy"]; cash_card_guarantee_required: boolean | undefined; vat_rate: number; tips_enabled: boolean; online_payment_only: boolean | undefined; weight_hold_buffer_percent: number | undefined };
+type Draft = { israeli_vat_regime?: RestaurantSettings["israeli_vat_regime"]; cash_payment_policy: RestaurantSettings["cash_payment_policy"]; cash_card_guarantee_required: boolean | undefined; vat_rate: number; tips_enabled: boolean; online_payment_only: boolean | undefined; weight_hold_buffer_percent: number | undefined };
 function draftFrom(settings: RestaurantSettings): Draft {
   if (!Number.isFinite(settings.vat_rate) || typeof settings.tips_enabled !== 'boolean') throw new Error('Incomplete payment settings');
-  return { cash_payment_policy: settings.cash_payment_policy, cash_card_guarantee_required: settings.cash_card_guarantee_required, vat_rate: settings.vat_rate!, tips_enabled: settings.tips_enabled, online_payment_only: typeof settings.online_payment_only === 'boolean' ? settings.online_payment_only : undefined, weight_hold_buffer_percent: Number.isFinite(settings.weight_hold_buffer_percent) ? settings.weight_hold_buffer_percent : undefined };
+  return { israeli_vat_regime: settings.israeli_vat_regime, cash_payment_policy: settings.cash_payment_policy, cash_card_guarantee_required: settings.cash_card_guarantee_required, vat_rate: settings.vat_rate!, tips_enabled: settings.tips_enabled, online_payment_only: typeof settings.online_payment_only === 'boolean' ? settings.online_payment_only : undefined, weight_hold_buffer_percent: Number.isFinite(settings.weight_hold_buffer_percent) ? settings.weight_hold_buffer_percent : undefined };
 }
 const equal = (first: unknown, second: unknown) => JSON.stringify(first) === JSON.stringify(second);
 
@@ -71,6 +71,7 @@ function PaymentsWorkspace({ rid }: { rid: number }) {
     const input: Partial<RestaurantSettings> = {};
     if (draft.cash_payment_policy !== undefined && draft.cash_payment_policy !== baseline.cash_payment_policy) input.cash_payment_policy = draft.cash_payment_policy;
     if (draft.cash_card_guarantee_required !== undefined && draft.cash_card_guarantee_required !== baseline.cash_card_guarantee_required) input.cash_card_guarantee_required = draft.cash_card_guarantee_required;
+    if (draft.israeli_vat_regime && draft.israeli_vat_regime !== baseline.israeli_vat_regime) input.israeli_vat_regime = draft.israeli_vat_regime;
     if (draft.vat_rate !== baseline.vat_rate) input.vat_rate = draft.vat_rate;
     if (draft.tips_enabled !== baseline.tips_enabled) input.tips_enabled = draft.tips_enabled;
     if (draft.online_payment_only !== undefined && draft.online_payment_only !== baseline.online_payment_only) input.online_payment_only = draft.online_payment_only;
@@ -113,7 +114,18 @@ function PaymentsWorkspace({ rid }: { rid: number }) {
         {!guaranteeSupported && draft.cash_payment_policy === 'trusted_only' && <Link className="mt-3 inline-block text-sm underline" href={`/${rid}/customers`}>{t('cashTrustedCustomersLink')}</Link>}
       </Section>}
       <Section title={t('vatRatesTitle')} desc={t('paymentVatHint')}>
-        <div className="max-w-xs"><Field label={t('paymentDefaultVat')}><NumberField required min={Math.min(0, baseline?.vat_rate ?? 0)} max={Math.max(100, baseline?.vat_rate ?? 100)} value={draft.vat_rate} format={String} readOnly={!canEdit || saving} onChange={vat_rate => patch({ vat_rate })} dir="ltr" /></Field></div>
+        {draft.israeli_vat_regime !== undefined && <Field label={t('israeliVatRegime')}>
+          <Select value={draft.israeli_vat_regime} disabled={!canEdit || saving} onChange={event => {
+            const value = event.target.value;
+            if (value === 'exempt') patch({ israeli_vat_regime: value, vat_rate: 0 });
+            if (value === 'registered') patch({ israeli_vat_regime: value });
+          }}>
+            <option value="" disabled>{t('israeliVatUnknown')}</option>
+            <option value="registered">{t('israeliVatRegistered')}</option>
+            <option value="exempt">{t('israeliVatExempt')}</option>
+          </Select>
+        </Field>}
+        <div className="max-w-xs"><Field label={t('paymentDefaultVat')}><NumberField required min={Math.min(0, baseline?.vat_rate ?? 0)} max={Math.max(100, baseline?.vat_rate ?? 100)} value={draft.vat_rate} format={String} readOnly={!canEdit || saving || draft.israeli_vat_regime === 'exempt'} onChange={vat_rate => patch({ vat_rate })} dir="ltr" /></Field></div>
       </Section>
       <Section title={t('paymentTipsTitle')}>
         <label className="flex items-start gap-4"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{t('enableTips')}</span><span id="payment-tips-hint" className="mt-1 block text-sm leading-6 text-[var(--fg-muted)]">{t('enableTipsDesc')}</span></span><BooleanInput aria-label={t('enableTips')} aria-describedby="payment-tips-hint" checked={draft.tips_enabled} disabled={!canEdit || saving} onChange={event => patch({ tips_enabled: event.target.checked })} /></label>

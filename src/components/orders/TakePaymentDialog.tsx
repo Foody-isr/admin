@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import {
   BanknoteIcon, CreditCardIcon, CheckCircle2Icon, XIcon,
@@ -19,7 +19,7 @@ interface TakePaymentDialogProps {
   totalAmount: number;
   /** reference is the optional trace staff can attach to a card payment taken
    *  outside Foody (slip number, provider invoice number). Empty for cash. */
-  onConfirm: (method: PaymentMethod, reference?: string, amount?: number) => Promise<void> | void;
+  onConfirm: (method: PaymentMethod, reference?: string, amount?: number, tenderRequestId?: string) => Promise<void> | void;
   /** Pre-discount reduction (₪). When provided, a read-only line is shown above
    *  the total so cashiers understand why the amount differs from item prices. */
   discountAmount?: number;
@@ -45,12 +45,24 @@ export function TakePaymentDialog({
   const [finalChange, setFinalChange] = useState(0);
   const [finalApplied, setFinalApplied] = useState(0);
   const [reference, setReference] = useState('');
+  const request = useRef<{ fingerprint: string; id: string } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const confirmTender = async (method: PaymentMethod, amount: number, ref?: string) => {
+    const fingerprint = JSON.stringify([method, amount, ref, totalAmount]);
+    if (request.current?.fingerprint !== fingerprint) {
+      request.current = { fingerprint, id: crypto.randomUUID() };
+    }
+    setFailed(false);
+    await onConfirm(method, ref, amount, request.current.id);
+    request.current = null;
+  };
   const [electronicAmount, setElectronicAmount] = useState('');
 
   // Reset state when dialog opens
   useEffect(() => {
     if (open) {
       setStage('method');
+      setFailed(false);
       setInput('');
       setSubmitting(false);
       setFinalReceived(0);
@@ -119,8 +131,10 @@ export function TakePaymentDialog({
     if (!Number.isFinite(amount) || amount <= 0 || amount > totalAmount + 0.001) return;
     setSubmitting(true);
     try {
-      await onConfirm(method, reference.trim() || undefined, amount);
+      await confirmTender(method, amount, reference.trim() || undefined);
       onOpenChange(false);
+    } catch {
+      setFailed(true);
     } finally {
       setSubmitting(false);
     }
@@ -131,11 +145,13 @@ export function TakePaymentDialog({
     setSubmitting(true);
     try {
       const applied = Math.min(received, totalAmount);
-      await onConfirm('cash', undefined, applied);
+      await confirmTender('cash', applied);
       setFinalReceived(received);
       setFinalChange(change);
       setFinalApplied(applied);
       setStage('cash_change');
+    } catch {
+      setFailed(true);
     } finally {
       setSubmitting(false);
     }
@@ -153,6 +169,7 @@ export function TakePaymentDialog({
           onOpenAutoFocus={(e) => e.preventDefault()}
           className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 w-[min(440px,calc(100vw-32px))] bg-[var(--bg)] text-[var(--fg)] border border-[var(--line)] rounded-r-lg shadow-3 focus:outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95"
         >
+          {failed && <p role="alert">{t('manualTenderUnconfirmed')}</p>}
           {stage === 'method' && (
             <MethodStage
               total={totalAmount}

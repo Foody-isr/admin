@@ -301,3 +301,20 @@ test('a previously active guarantee remains visible when the provider no longer 
   await guarantee.uncheck(); await save(page).click();
   expect(state.writes[0].body).toEqual({ cash_card_guarantee_required: false });
 });
+
+test('Israeli registration changes only the selected restaurant VAT settings and survives reload', async ({ page }) => {
+  const state = await install(page);
+  state.control.settings.israeli_vat_regime = 'registered';
+  await page.goto('/1/settings/payments');
+  const status = page.getByRole('combobox', { name: 'Régime de TVA israélien' });
+  await status.selectOption('exempt');
+  await expect(vat(page)).toHaveValue('0');
+  await expect(vat(page)).not.toBeEditable();
+  await save(page).click();
+  await expect(notice(page)).toContainText('Enregistré');
+  expect(state.writes).toHaveLength(1);
+  expect(state.writes[0].restaurant).toBe('1');
+  expect(state.writes[0].body).toEqual({ israeli_vat_regime: 'exempt', vat_rate: 0 });
+  await page.reload();
+  await expect(status).toHaveValue('exempt');
+});

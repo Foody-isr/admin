@@ -389,6 +389,7 @@ export interface RestaurantSettings {
   table_assistance_rate_limit_window_minutes?: number;
   pickup_prep_time_minutes?: number;
   vat_rate: number;
+  israeli_vat_regime?: "" | "registered" | "exempt";
   /**
    * Refuse every payment that does not go through a payment provider — no
    * cash, no cheque, no staff-recorded settlement.
@@ -5519,11 +5520,13 @@ export async function updateOrderPaymentStatus(
   /** Portion applied now. When omitted, preserves the legacy full-settlement
    * behavior; new collection UIs always send the explicit amount. */
   amount?: number,
+  tenderRequestId?: string,
 ): Promise<Order> {
   const body: Record<string, string | number> = { payment_status: paymentStatus };
   if (paymentMethod) body.payment_method = paymentMethod;
   if (reference) body.reference = reference;
   if (amount != null) body.amount = amount;
+  if (tenderRequestId) body.tender_request_id = tenderRequestId;
   const data = await apiFetch<{ order: Order }>(
     `/api/v1/orders/${orderId}/payment-status?restaurant_id=${restaurantId}`,
     restaurantId,
