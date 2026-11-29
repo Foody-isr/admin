@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "08d4049fc872ec506a1d232f367a5b7903608fa2",
-  "documentationRevision": "592c1f17331099a737ee0f15d83d4da96158514ae4f4f25c41b630a15e992ed2",
+  "documentationRef": "c3d231233c7cfb992c4dafe2fe22e7d9c01d99de",
+  "documentationRevision": "57d6a5f178573ac9e7c4ef7f0518f0900a942627b10e2485557696a87db76fae",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -544,15 +544,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/printers/epson-tm-u220iib.mdx",
-          "sha256": "120a1a4de37d2acf4f83dd9703d2b3faf11b50a8db8fb5679d874536cedaca21"
+          "sha256": "4a8ea43aca0c7c9a52ccd382114dbeb1fc2b437ff488e0a3040a3b45a82c60b3"
         },
         "fr": {
           "path": "src/content/help/fr/printers/epson-tm-u220iib.mdx",
-          "sha256": "286a044ab7e90badebf2f25308be6fb6f50436c16f3ce067e7ecbaa84c92d809"
+          "sha256": "097504b67cb5c5054faf37a4eff7b4d088328478e43e967e97f26cee8f4fbb36"
         },
         "he": {
           "path": "src/content/help/he/printers/epson-tm-u220iib.mdx",
-          "sha256": "ef27d44cf2f14e7a57c403c88d3b099ee3b632ba805d2394b56b83f44879cc36"
+          "sha256": "28a3c7b0b2b2310a56e53c94050451f0779056bbb35475b7f274dd1a454c78f4"
         }
       }
     },
@@ -1437,15 +1437,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/printers/profiles-and-routing.mdx",
-          "sha256": "88f60926910dff88aa2d036ab969e0e2b4d4f2cf9d73e30286b540dfc1ce7c85"
+          "sha256": "8753a2afbd4d750dca44448de592b38eff61a2a31ef5180929c7b91c0dfd1bb0"
         },
         "fr": {
           "path": "src/content/help/fr/printers/profiles-and-routing.mdx",
-          "sha256": "816adb79a9f4bd74712fa275ed61a2b832fa659324fc71a0126a00cb8eb1b551"
+          "sha256": "feb2d07612b19fc6e7e152df7bfaf3bc9f3086304115745356b2b1d6744d4877"
         },
         "he": {
           "path": "src/content/help/he/printers/profiles-and-routing.mdx",
-          "sha256": "c80936f70b62118f8b80c3fcdecac4d7a17818092a3fc7c9c9f1bbd93b81a994"
+          "sha256": "0f2b5284f4369d98b5d263d218de071c6b20e2a7b399dd1c047af71258ae52f2"
         }
       }
     },
@@ -1456,15 +1456,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/printers/status-and-history.mdx",
-          "sha256": "7eb92191d8f6ac9abc063c4b7c84a2ed761f385918cbed740c7a88370d9e05d3"
+          "sha256": "483faf5e98626370ea36b937226410dea425bc3658b13e073ef50c1255525753"
         },
         "fr": {
           "path": "src/content/help/fr/printers/status-and-history.mdx",
-          "sha256": "c57c8f0f857f7dccd1488a860934c429b389dada0edcaaa6b701113dcd5b1904"
+          "sha256": "c4276808ad651c1dd137a086e482bf33750237b39f64374075e7f6425783c331"
         },
         "he": {
           "path": "src/content/help/he/printers/status-and-history.mdx",
-          "sha256": "8a522b33386ff9819ec196eaed116ea865faa6b9a35406d98f4c75fcebad2ff2"
+          "sha256": "10b66fb17b732a6f013142e14bf0afddb9b3bd85a75efa20e026808eef1835e5"
         }
       }
     },
@@ -6876,7 +6876,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
+      "sha256": "f89a082fa5338d9c452717313632f05189ebb20a87fb298216b65729146d1cfb",
       "features": [
         "customers-profiles",
         "menu-subgroups",
