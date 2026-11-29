@@ -405,7 +405,7 @@ test("global menu color details stay collapsed in the ordinary site design view"
 
 test("Restaurant is a layout in the shared header editor with no local color controls", () => {
   const markup = render(React.createElement(HeaderInspector, {restaurantId:1, config:{nav_layout:{header:normalizeWebsiteHeader({layout:"restaurant", background:{mode:"image"}})}}, pages:[], sections:[], onChange:()=>undefined}));
-  assert.match(markup, /Restaurant: cover, framed logo and hamburger/);
+  assert.match(markup, /Restaurant cover/);
   assert.match(markup, /Information and ordering/);
   assert.doesNotMatch(markup, /Dropdown|Mega menu|Header scroll settings/);
   assert.doesNotMatch(markup, /type="color"/);

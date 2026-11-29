@@ -40,7 +40,7 @@ test("custom order header reuses layouts and styles without offering duplicate n
   const html = render("order", true);
   assert.match(html, /value="custom" selected=""/);
   assert.match(html, /Logo and navigation links stay shared/);
-  assert.match(html, /Restaurant: cover, framed logo and hamburger/);
+  assert.match(html, /Restaurant cover/);
   assert.doesNotMatch(html, /Edit links/);
   assert.match(html, /Fulfillment bar scrolling/);
   assert.match(html, /Keep visible while scrolling<\/span><input type="radio" name="fulfillment-scroll" checked=""/);
