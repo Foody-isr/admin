@@ -3239,6 +3239,12 @@ export async function getPosDownloads(): Promise<POSDownloads> {
 
 // ─── Restaurant ───────────────────────────────────────────────────────────────
 
+/** Returns the restaurants this authenticated account may select. */
+export async function listAccessibleRestaurants(): Promise<Restaurant[]> {
+  const { restaurants } = await apiFetch<{ restaurants: Restaurant[] }>('/api/v1/restaurants');
+  return restaurants;
+}
+
 export async function getRestaurant(id: number): Promise<Restaurant> {
   const data = await apiFetch<{ restaurant: Restaurant; module_access?: FoodyModuleAccess }>(
     `/api/v1/restaurants/${id}`, id

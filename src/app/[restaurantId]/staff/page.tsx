@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { LicenceCapacity, LicenceDenied } from '@/components/billing/Entitlements';
 import ActionsDropdown from '@/components/common/ActionsDropdown';
 import { ListFilterButton, ListFiltersDrawer } from '@/components/data-table/ListFilters';
@@ -12,7 +13,7 @@ import {
 } from '@/lib/api';
 import { usePermissions } from '@/lib/permissions-context';
 import { useI18n } from '@/lib/i18n';
-import { roleDisplayName, roleDisplayLabel } from '@/lib/permission-i18n';
+import { permissionLabel, roleDisplayDescription, roleDisplayName, roleDisplayLabel, roleMfaLabel } from '@/lib/permission-i18n';
 import {
   ArrowDown, ArrowUp, UserRound,
 } from 'lucide-react';
@@ -195,6 +196,7 @@ export default function StaffPage() {
   const statusOptions = Array.from(new Set(staff.map(member => member.invite_status ?? 'not_invited'))).map(value => ({ value, label: t(`staffStatus_${value}`) }));
   const filteredStaff = staff.filter(member => `${member.full_name} ${member.email}`.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale)) && (!selectedRoles.size || selectedRoles.has(roleKey(member))) && (!selectedStatuses.size || selectedStatuses.has(member.invite_status ?? 'not_invited'))).sort((a, b) => a.full_name.localeCompare(b.full_name, locale) * (sortAscending ? 1 : -1));
   const selectedMember = staff.find(member => member.id === selectedMemberId);
+  const inviteRole = roles.find(role => role.id === form.role_id);
   const listFilters = [
     { id: 'role', label: t('teamJob'), options: roleOptions, selected: selectedRoles },
     { id: 'status', label: t('listState'), options: statusOptions, selected: selectedStatuses },
@@ -219,6 +221,7 @@ export default function StaffPage() {
   return (
     <div className="team-surface team-members">
       <TeamPageHeader title={t('teamEmployees')}>
+        {(canManage || hasPermission('roles.manage')) && <Button variant="secondary" onClick={() => router.push(`/${rid}/roles`)}>{t('teamPermissions')}</Button>}
         <Button className="team-secondary" variant="secondary" onClick={exportStaff} disabled={!!pageError || !filteredStaff.length}>{t('export')}</Button>
         {canManage && <Button disabled={!!pageError || roles.length === 0} onClick={() => { setFormError(''); setInviteOpen(true); }}>{t('teamAddEmployee')}</Button>}
       </TeamPageHeader>
@@ -324,6 +327,16 @@ export default function StaffPage() {
               {roles.map(role => <option key={role.id} value={role.id}>{roleDisplayName(t, role.name, role.is_system_default)}</option>)}
             </select></label>
           </div>
+          {inviteRole && <section className="space-y-3 rounded-lg border border-[var(--line)] p-4" aria-live="polite">
+            <h3 className="font-semibold">{roleDisplayName(t, inviteRole.name, inviteRole.is_system_default)}</h3>
+            {inviteRole.description && <p>{roleDisplayDescription(t, inviteRole.name, inviteRole.description, inviteRole.is_system_default)}</p>}
+            <p><strong>{t('roleMfaTitle')}</strong> · {roleMfaLabel(t, inviteRole.is_system_default ? inviteRole.name : '', inviteRole.permissions.map(p => p.permission))}</p>
+            <p className="text-sm text-fg-secondary">{t('roleMfaAccountNote')}</p>
+            <details><summary className="cursor-pointer font-medium">{t('teamPermissions')} ({inviteRole.permissions.length})</summary>
+              <ul className="mt-2 list-inside list-disc text-sm">{inviteRole.permissions.map(p => <li key={p.permission}>{permissionLabel(t, p.permission, p.permission)}</li>)}</ul>
+            </details>
+            <Link href={`/${rid}/roles`} target="_blank" rel="noopener noreferrer" className="inline-block font-medium underline underline-offset-4">{t('viewRolePermissions')}</Link>
+          </section>}
           {formError === 'foody_licence_required' ? <LicenceDenied rid={rid} /> : formError && <p role="alert" className="rounded-lg bg-[var(--danger-50)] p-4 text-[var(--danger-500)]">{formError}</p>}
         </form>
       </TeamEditor>}

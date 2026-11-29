@@ -19,6 +19,23 @@ async function install(page: Page, { locale = 'en', passkey = true, theme = 'lig
   return fixture;
 }
 
+for (const membershipIds of [[], [1]]) {
+  test(`support account can select a restaurant outside its ${membershipIds.length} memberships`, async ({ page }) => {
+    await install(page);
+    await page.addInitScript(ids => {
+      localStorage.setItem('foody_restaurant_portal_session', 'fp1p.e30.fixture.00');
+      localStorage.setItem('foody_restaurant_user', JSON.stringify({ id: 92, full_name: 'Foody Support', role: 'superadmin' }));
+      localStorage.setItem('foody_restaurant_ids', JSON.stringify(ids));
+    }, membershipIds);
+    await page.route('**/api/v1/restaurants', route => route.fulfill({json: {restaurants: [{id: 2, name: 'Synthetic support restaurant'}]}}));
+    await page.goto('/login');
+    await expect(page).toHaveURL('/select-restaurant');
+    await page.getByRole('button', {name: 'Synthetic support restaurant'}).click();
+    await expect(page).toHaveURL(/\/2(?:\/dashboard)?\/?$/);
+    await expect(page.locator('main')).toBeVisible();
+  });
+}
+
 test('login reference geometry and empty/filled floating labels', async ({ page }, info) => {
   const fixture = await install(page);
   await page.setViewportSize({ width: 1440, height: 718 });

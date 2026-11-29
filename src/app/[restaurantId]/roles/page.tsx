@@ -15,6 +15,7 @@ import {
   permissionDescription,
   roleDisplayName,
   roleDisplayDescription,
+  roleMfaLabel,
 } from '@/lib/permission-i18n';
 import { usePermissions } from '@/lib/permissions-context';
 import { Button, ConfirmDialog } from '@/components/ds';
@@ -216,10 +217,11 @@ export default function RolesPage() {
       <section className="team-toolbar" aria-label={t('listTools')}><TeamSearch label={t('teamFilterPermissions')} value={search} onChange={setSearch} /></section>
       {loadError && <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--danger-50)] p-4 text-[var(--danger-500)]"><span>{loadError}</span><Button variant="secondary" onClick={() => void reload()}>{t('retry')}</Button></div>}
       {!loadError && <DataTable className="team-table team-roles-table">
-        <DataTableHead><DataTableHeadCell>{t('name')}</DataTableHeadCell><DataTableHeadCell>{t('teamAccess')}</DataTableHeadCell><DataTableHeadCell align="right">{t('teamMembers')}</DataTableHeadCell></DataTableHead>
+        <DataTableHead><DataTableHeadCell>{t('name')}</DataTableHeadCell><DataTableHeadCell>{t('teamAccess')}</DataTableHeadCell><DataTableHeadCell>{t('roleMfaTitle')}</DataTableHeadCell><DataTableHeadCell align="right">{t('teamMembers')}</DataTableHeadCell></DataTableHead>
         <DataTableBody>{filteredRoles.map((role, index) => <DataTableRow key={role.id} index={index}>
           <DataTableCell mobilePrimary><button type="button" className="team-role-name" aria-haspopup="dialog" onClick={() => openEdit(role)}>{roleDisplayName(t, role.name, role.is_system_default)}</button></DataTableCell>
           <DataTableCell mobileLabel={t('teamAccess')}><span className="team-role-access" title={accessLabel(role)}>{accessLabel(role)}</span></DataTableCell>
+          <DataTableCell mobileLabel={t('roleMfaTitle')}>{roleMfaLabel(t, role.is_system_default ? role.name : '', role.permissions.map(p => p.permission))}</DataTableCell>
           <DataTableCell mobileLabel={t('teamMembers')} align="right" className="tabular-nums">{role.user_count}</DataTableCell>
         </DataTableRow>)}</DataTableBody>
       </DataTable>}
@@ -235,6 +237,7 @@ export default function RolesPage() {
           <label className="team-field"><span>{t('teamPermissionsName')}</span><input id="role-name" aria-label={t('name')} value={isDefault ? roleDisplayName(t, editingRole!.name, true) : name} onChange={event => setName(event.target.value)} disabled={fieldsLocked || saving} placeholder={t('teamPermissionsName')} /></label>
           {isDefault && <p className="text-xs text-[var(--fg-muted)]">{t('systemDefaultNoRename')}</p>}
           <label className="team-field"><span>{t('description')}</span><input id="role-description" aria-label={t('description')} value={isDefault ? roleDisplayDescription(t, editingRole!.name, editingRole!.description, true) : description} onChange={event => setDescription(event.target.value)} disabled={fieldsLocked || saving} /></label>
+          <section className="space-y-1" aria-live="polite"><h2 className="font-semibold">{t('roleMfaTitle')}</h2><p>{roleMfaLabel(t, isDefault ? editingRole!.name : '', selectedPerms)}</p><p className="text-sm text-fg-secondary">{t('roleMfaAccountNote')}</p></section>
           <div className="mt-6 flex items-center justify-between gap-4"><h2 className="text-lg font-bold">{t('teamPermissions')}</h2><span className="text-sm text-[var(--fg-muted)]">{selectedCount}/{availableKeys.length}</span></div>
           {canManage && <label className="team-permission-row"><span><strong>{t('selectAll')}</strong></span><input type="checkbox" checked={allOn} disabled={saving} onChange={() => setSelectedPerms(allOn ? new Set() : new Set(availableKeys))} /></label>}
           <div className="team-permission-groups">
