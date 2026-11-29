@@ -3503,6 +3503,49 @@ export async function listDevices(restaurantId: number): Promise<RestaurantDevic
   return data.devices;
 }
 
+export interface WebDeviceBinding {
+  device_id: string;
+  paired_at?: string;
+  code_expiry?: string;
+  revoked_at?: string;
+  last_seen_at?: string;
+  can_act: boolean;
+}
+
+function webDevicePath(restaurantId: number) {
+  return `/api/v1/restaurants/${restaurantId}/web-devices/kds`;
+}
+
+/** Read the development pilot and the device contacts for a restaurant. */
+export async function getWebDevicePilot(restaurantId: number) {
+  const result = await apiFetch<{ enabled: boolean; devices: WebDeviceBinding[] }>(webDevicePath(restaurantId), restaurantId);
+  if (typeof result?.enabled !== 'boolean' || !Array.isArray(result.devices)) throw new Error('Incomplete web device pilot');
+  return result;
+}
+
+/** Enable or suspend the kitchen screen pilot in the selected restaurant. */
+export function setWebDevicePilot(restaurantId: number, enabled: boolean) {
+  return apiFetch<void>(webDevicePath(restaurantId), restaurantId, { method: 'PUT', body: JSON.stringify({ enabled }) });
+}
+
+/** Add one Windows display to the shared physical inventory. */
+export function addWindowsDevice(restaurantId: number, name: string) {
+  return apiFetch<{ device_id: string }>(`${webDevicePath(restaurantId)}/devices`, restaurantId, { method: 'POST', body: JSON.stringify({ name }) });
+}
+
+/** Issue a short-lived code for the named device, replacing any prior enrollment. */
+export function issueWebDeviceCode(restaurantId: number, deviceId: string, canAct: boolean) {
+  return apiFetch<{ code: string; expires_at: string }>(
+    `${webDevicePath(restaurantId)}/devices/${encodeURIComponent(deviceId)}/code`, restaurantId,
+    { method: 'POST', body: JSON.stringify({ can_act: canAct }) },
+  );
+}
+
+/** Revoke a device identity and remove any outstanding pairing code. */
+export function revokeWebDevice(restaurantId: number, deviceId: string) {
+  return apiFetch<void>(`${webDevicePath(restaurantId)}/devices/${encodeURIComponent(deviceId)}/identity`, restaurantId, { method: 'DELETE' });
+}
+
 export async function updateDeviceDisplayName(
   restaurantId: number,
   deviceId: string,

@@ -4,6 +4,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions-context';
 import { ConfirmDialog } from '@/components/ds';
+import { WebDevicePilot } from '@/components/settings/WebDevicePilot';
 import { KitchenStationSettingsEditor } from '@/components/settings/KitchenStationSettings';
 import '@/components/settings/pos-settings.css';
 /** Dedicated kitchen profiles with the same leave protection as other POS settings. */
@@ -13,6 +14,7 @@ export default function Page() {
 }
 function KitchenDisplays({rid}:{rid:number}) {
  const {t}=useI18n(),{hasAnyPermission}=usePermissions(),router=useRouter();
+ const [inventoryRevision,setInventoryRevision]=useState(0);
  const [dirty,setDirty]=useState(false),[busy,setBusy]=useState(false),[leaving,setLeaving]=useState<string|null>(null);
  useEffect(()=>{
   const navigate=(e:MouseEvent)=>{
@@ -23,5 +25,5 @@ function KitchenDisplays({rid}:{rid:number}) {
   };
   document.addEventListener('click',navigate,true);return()=>document.removeEventListener('click',navigate,true);
  },[dirty,busy]);
- return <div className="pos-settings"><header className="pos-settings-header"><h1>{t('kdsSettingsTitle')}</h1></header><KitchenStationSettingsEditor rid={rid} editable={hasAnyPermission('settings.edit')} onDirtyChange={setDirty} onBusyChange={setBusy}/><ConfirmDialog open={leaving!==null} onOpenChange={open=>{if(!open)setLeaving(null);}} title={t('discardUnsavedChanges')} confirmLabel={t('discardChanges')} cancelLabel={t('cancel')} onConfirm={()=>{const path=leaving;setLeaving(null);if(path)router.push(path);}}/></div>;
+ return <div className="pos-settings"><header className="pos-settings-header"><h1>{t('kdsSettingsTitle')}</h1></header><WebDevicePilot rid={rid} onUpdate={()=>setInventoryRevision(n=>n+1)}/><KitchenStationSettingsEditor rid={rid} inventoryRevision={inventoryRevision} editable={hasAnyPermission('settings.edit')} onDirtyChange={setDirty} onBusyChange={setBusy}/><ConfirmDialog open={leaving!==null} onOpenChange={open=>{if(!open)setLeaving(null);}} title={t('discardUnsavedChanges')} confirmLabel={t('discardChanges')} cancelLabel={t('cancel')} onConfirm={()=>{const path=leaving;setLeaving(null);if(path)router.push(path);}}/></div>;
 }

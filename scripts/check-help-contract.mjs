@@ -45,7 +45,10 @@ export function checkContract(root, docsRoot, base) {
  const glob=value=>new RegExp('^'+value.split('**').map(part=>part.split('*').map(x=>x.replace(/[.+?^(){}$|[\]\\]/g,'\\$&')).join('[^/]*')).join('.*')+'$');
  const selected=Array.isArray(catalogue) ? catalogue.flatMap(feature=>feature.selectors?.foodyserver || []).filter(value=>typeof value==='string').map(glob) : [];
  const migration=file=>contract.service==='foodyserver' && /^migrations\/[^/]+\.sql$/.test(file) && selected.some(pattern=>pattern.test(file));
- const files = sourceFiles(root,migration);
+ const deviceSource=file=>contract.service==='foodydevices' &&
+   /^(?:apps|packages)\/[^/]+\/src\//.test(file) &&
+   isSource(file.split('/').slice(2).join('/'));
+ const files = sourceFiles(root,file=>migration(file)||deviceSource(file));
  for (const file of files) {
   const expected = contract.sources[file];
   if (!expected) { errors.push(`${file}: new source is not inventoried.`); continue; }

@@ -166,3 +166,21 @@ test('owned native Objective-C implementation and headers remain in reviewed sou
  assert.equal(isSource('ios/Runner/VerifonePaymentBridge.h'),true);
  assert.equal(isSource('ios/Pods/Vendor/Terminal.m'),false);
 });
+
+test('web device application and shared package source changes require current evidence', t => {
+ const f=fixture(t), app='apps/kds/src/board.tsx', shared='packages/device-ui/src/request.ts';
+ f.contract.service='foodydevices';
+ f.write(app,'export const board = 1;');
+ f.write(shared,'export const request = 1;');
+ f.save();
+ assert.ok(checkContract(f.root,f.root).some(error=>error.includes(app+': new source')));
+ for (const file of [app,shared]) {
+  f.contract.sources[file]={sha256:hash(fs.readFileSync(path.join(f.root,file))),features:['example']};
+ }
+ f.save();
+ assert.deepEqual(checkContract(f.root,f.root),[]);
+ f.write(shared,'export const request = 2;');
+ assert.ok(checkContract(f.root,f.root).some(error=>error.includes(shared+': source changed')));
+ fs.unlinkSync(path.join(f.root,app));
+ assert.ok(checkContract(f.root,f.root).some(error=>error.includes(app+': deleted source')));
+});

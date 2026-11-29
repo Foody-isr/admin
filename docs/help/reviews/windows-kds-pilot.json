@@ -1,0 +1,51 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
+      "sha256": "a25d6cdc285eb4f25742122ef2babc3c1fbf282cd74f903651ac1f7227032d80",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The diff adds the five Windows kitchen pilot API functions and their binding response type. Their calls use the new restaurant-scoped web-devices/kds endpoint. All existing client methods, paths, parameters and return types for these procedures are identical."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "e54a76899048ac0d737c8ab967fbe7358bedd9388fef2564cb1c7a1e89b4573f",
+      "sha256": "993398f243797e1c3b86b60d6361457a527c39ec5e2fe86162ba02cc3ef7e6bc",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "google-account-setup",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections",
+        "whatsapp"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Compared all three locale dictionaries. The only additions are Windows device messages and four kitchen settings tab labels. The labels and procedures for the listed features are identical."
+    }
+  ]
+}
