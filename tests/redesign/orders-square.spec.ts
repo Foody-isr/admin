@@ -333,3 +333,135 @@ test('choosing a calendar period keeps the status and date preference', async ({
   expect(queries.at(-1)?.searchParams.get('is_scheduled')).toBe('true');
   expect(fixture.writes.filter(path => path === '/display-preferences' || path === '/api/v1/display-preferences')).toHaveLength(0);
 });
+
+for (const width of [1440, 375]) test(`selection requires edit mode and actions follow the counter at ${width}px`, async ({ page }, info) => {
+  const { fixture } = await install(page);
+  await page.setViewportSize({ width, height: 960 });
+  await page.goto('/1/orders/all');
+  const edit = page.getByRole('button', { name: 'Modifier les commandes', exact: true });
+  const pageCheck = page.getByRole('checkbox', { name: 'Sélectionner les commandes de cette page' });
+  const first = page.getByRole('checkbox', { name: 'Sélectionner la commande n°1048', exact: true });
+  const mark = page.getByRole('button', { name: 'Marquer comme…', exact: true });
+  const message = page.getByRole('button', { name: 'Envoyer un message WhatsApp', exact: true });
+  await expect(edit).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  if (width === 1440) await page.screenshot({ path: info.outputPath('orders-browse.png'), animations: 'disabled' });
+  await edit.focus();
+  await edit.press('Enter');
+  await expect(pageCheck).toBeVisible();
+  await expect(page.getByText('8 commandes', { exact: true })).toBeVisible();
+  await expect(mark).toHaveCount(0);
+  await expect(message).toHaveCount(0);
+  if (width === 1440) await page.screenshot({ path: info.outputPath('orders-edit.png'), animations: 'disabled' });
+  await first.focus();
+  await first.press('Space');
+  await expect(page.getByText('1 commande sélectionnée', { exact: true })).toBeVisible();
+  await expect(pageCheck).toHaveAttribute('aria-checked', 'mixed');
+  await page.getByRole('row', { name: 'Sélectionner la commande n°1049', exact: true }).click();
+  const count = page.getByText('2 commandes sélectionnées', { exact: true });
+  await expect(count).toBeVisible();
+  await expect(mark).toBeVisible();
+  await expect(message).toBeVisible();
+  await expect(page).toHaveURL(/\/orders\/all$/);
+  if (width > 767) {
+    const box = (await count.boundingBox())!;
+    const action = (await mark.boundingBox())!;
+    expect(action.x - box.x - box.width).toBeLessThan(45);
+    expect(Math.abs((box.y + box.height / 2) - (action.y + action.height / 2))).toBeLessThan(3);
+  } else {
+    await page.getByRole('checkbox', { name: 'Sélectionner la commande n°1052', exact: true }).scrollIntoViewIfNeeded();
+    await expect(mark).toBeInViewport({ ratio: 1 });
+    await expect(message).toBeInViewport({ ratio: 1 });
+    await expect(count).toBeInViewport({ ratio: 1 });
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath('orders-selected.png'), animations: 'disabled' });
+  await pageCheck.click();
+  await expect(page.getByText('8 commandes sélectionnées', { exact: true })).toBeVisible();
+  await pageCheck.uncheck();
+  await expect(mark).toHaveCount(0);
+  await first.check();
+  await page.getByRole('button', { name: 'Modifications terminées' }).click();
+  await expect(first).toHaveCount(0);
+  await edit.click();
+  await expect(first).not.toBeChecked();
+  await first.check();
+  const activeOrders = page.getByRole('tab', { name: 'Actives', exact: true });
+  await activeOrders.click();
+  await expect(activeOrders).toHaveAttribute('aria-selected', 'true');
+  await expect(edit).toBeVisible();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  expect(fixture.writes).toEqual([]);
+});
+
+test('bulk status confirms eligible orders once and reports an intervening change per order', async ({ page }, info) => {
+  const { fixture } = await install(page);
+  Object.assign(fixture.orders[1], { status: 'accepted' });
+  const [first, already, changed] = fixture.orders;
+  const puts: number[] = [];
+  await page.route('**/orders/*/status/override?*', async route => {
+    const req = route.request();
+    const id = Number(new URL(req.url()).pathname.split('/').at(-3));
+    const row = fixture.orders.find(order => order.id === id)!;
+    expect(req.method()).toBe('PUT');
+    expect(req.headers()['x-restaurant-id']).toBe('1');
+    expect(new URL(req.url()).searchParams.get('restaurant_id')).toBe('1');
+    expect(req.postDataJSON()).toMatchObject({ status: 'accepted', review: { status: row.status, updated_at: row.updated_at } });
+    puts.push(id);
+    if (id === changed.id) return route.fulfill({ status: 409, json: { details: { code: 'lifecycle_revision_changed' } } });
+    row.status = 'accepted';
+    return route.fulfill({ json: { order: row } });
+  });
+  await page.goto('/1/orders/all');
+  await page.getByRole('button', { name: 'Modifier les commandes' }).click();
+  for (const row of [first, already, changed]) await page.getByRole('checkbox', { name: `Sélectionner la commande n°${row.id}`, exact: true }).check();
+  const mark = page.getByRole('button', { name: 'Marquer comme…' });
+  await mark.click();
+  const dialog = page.getByRole('dialog', { name: 'Marquer comme…' });
+  await dialog.getByRole('combobox', { name: 'Statut' }).selectOption({ label: 'Acceptée' });
+  await expect(dialog.getByText('Déjà à ce statut')).toBeVisible();
+  expect(puts).toEqual([]);
+  await page.screenshot({ path: info.outputPath('orders-status-review.png'), animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Appliquer à 2 commandes' }).click();
+  await expect(dialog.getByText('Statut modifié', { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/La commande a changé depuis la vérification/)).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Appliquer/ })).toHaveCount(0);
+  expect(puts).toEqual([first.id, changed.id]);
+  await dialog.getByRole('button', { name: 'Fermer', exact: true }).click();
+  await expect(mark).toBeFocused();
+});
+
+test('only roles with correction rights see the status action, and view-only roles cannot enter edit mode', async ({ page }) => {
+  await install(page, 'fr', ['orders.view', 'orders.manage']);
+  await page.goto('/1/orders/all');
+  await page.getByRole('button', { name: 'Modifier les commandes' }).click();
+  await page.getByRole('checkbox', { name: 'Sélectionner la commande n°1048' }).check();
+  await expect(page.getByRole('button', { name: 'Envoyer un message WhatsApp' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Marquer comme…' })).toHaveCount(0);
+  await page.route('**/api/v1/users/me*', route => route.fulfill({ json: { role_name: 'Observer', permissions: ['orders.view'], user: { id: 1, role: 'waiter' } } }));
+  await page.reload();
+  await expect(page.getByRole('row', { name: /1048/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Modifier les commandes' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+});
+
+test('Hebrew mobile selects only the current page and resets when paging', async ({ page }) => {
+  const { fixture } = await install(page, 'he');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const template = fixture.orders[0];
+  fixture.orders.splice(0, fixture.orders.length, ...Array.from({ length: 27 }, (_, index) => ({ ...template, id: 3000 + index })));
+  await page.goto('/1/orders/all');
+  const edit = page.getByRole('button', { name: 'עריכת הזמנות', exact: true });
+  await edit.click();
+  await page.getByRole('checkbox', { name: 'בחירת ההזמנות בעמוד זה' }).check();
+  await expect(page.getByText('25 הזמנות נבחרו', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'סימון בתור…' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'שליחת הודעת WhatsApp' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'הבא', exact: true }).click();
+  await expect(edit).toBeVisible();
+  await edit.click();
+  await expect(page.getByRole('checkbox', { name: 'בחירת הזמנה מס׳ 3025', exact: true })).not.toBeChecked();
+  await expect(page.getByRole('button', { name: 'סימון בתור…' })).toHaveCount(0);
+  expect(fixture.writes).toEqual([]);
+});

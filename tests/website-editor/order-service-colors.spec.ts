@@ -4,6 +4,74 @@ import { record } from "../../src/lib/website-v3/restaurant-themes";
 import { normalizeSiteColors } from "../../src/lib/website-v3/site-colors";
 import type { DraftStatePayload } from "../../src/lib/website-v3/types";
 
+test("header layout choices group existing variants while keeping their saved values", async ({ page, context, request }) => {
+  test.skip(process.env.FOODY_HEADER_CHOICES !== "1", "Requires the isolated website editor fixture.");
+  await page.addInitScript(() => {
+    localStorage.setItem("foody_restaurant_portal_session", "fp1p.e30.fixture.00");
+    localStorage.setItem("foody_restaurant_user", JSON.stringify({ id: 1, full_name: "Demo", role: "manager", email: "demo@example.invalid" }));
+    localStorage.setItem("foody_restaurant_ids", "[1]");
+    localStorage.setItem("foody-admin-locale", "fr");
+  });
+  await context.route("**/*", route => ["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort());
+  const api = `http://127.0.0.1:${process.env.FOODY_WEBSITE_EDITOR_API_PORT ?? 18081}/api/v1/restaurants/1`;
+  const draft = async (): Promise<DraftStatePayload> => (await (await request.get(api + "/website-draft")).json()).state;
+  const seed = await draft();
+  const order = seed.pages.find(item => item.type === "order")!;
+  for (const item of seed.pages) item.is_homepage = item === order;
+  const shared = normalizeWebsiteHeader({ layout: "center", navigation: {
+    enabled: false, links: [{ id: "home", label: "Accueil", target: { kind: "home", value: "" } }],
+  } });
+  seed.config.nav_layout = { header: shared };
+  order.appearance_overrides = {
+    foody_renderer_version: 1,
+    website_order: { show_banner: false, show_fulfillment: false, prompt_on_entry: false, choose_before_menu: false },
+    order_header: orderHeaderPresentation({ ...shared, layout: "right" }),
+  };
+  const saveFixture = async () => {
+    expect((await request.put(api + "/website-draft", { data: seed })).ok()).toBe(true);
+    expect((await request.post(api + "/website-publish")).ok()).toBe(true);
+  };
+  await saveFixture();
+  const openHeader = () => page.getByRole("button", { name: "En-tête", exact: true }).click({ timeout: 60_000 });
+  const header = page.frameLocator("iframe").locator(".website-header");
+  const layouts = page.getByRole("group", { name: "Disposition", exact: true });
+  const side = layouts.getByRole("button", { name: "Logo latéral" });
+  const center = layouts.getByRole("button", { name: "Logo centré" });
+  const format = page.getByRole("combobox", { name: "Format du logo" });
+  const links = page.getByRole("combobox", { name: "Position des liens sur ordinateur" });
+  const orderLayout = async () => (await draft()).pages.find(item => item.type === "order")?.appearance_overrides.order_header?.layout;
+  await page.goto("/1/website-v3");
+  await openHeader();
+  await expect(layouts.getByRole("button")).toHaveText(["Logo latéral", "Logo centré", "Couverture restaurant"]);
+  await expect(side).toHaveAttribute("aria-pressed", "true");
+  await expect(links).toHaveCount(0);
+  await expect(header).toHaveAttribute("data-layout", "right", { timeout: 60_000 });
+  await side.click();
+  await expect.poll(orderLayout).toBe("right");
+
+  const navigationEnabled = { ...shared, navigation: { ...shared.navigation, enabled: true } };
+  seed.config.nav_layout = { header: navigationEnabled };
+  await saveFixture();
+  await page.reload();
+  await openHeader();
+  await expect(links).toHaveValue("right");
+  await links.selectOption("left");
+  await expect(header).toHaveAttribute("data-layout", "left");
+  await expect.poll(orderLayout).toBe("left");
+
+  await format.selectOption("compact");
+  await expect(header).toHaveAttribute("data-layout", "compact");
+  await center.click();
+  await expect(format).toHaveValue("compact");
+  await expect(header).toHaveAttribute("data-layout", "centered");
+  await expect(links).toHaveCount(0);
+  await format.selectOption("standard");
+  await links.selectOption("stacked");
+  await expect(header).toHaveAttribute("data-layout", "stacked");
+  await expect.poll(orderLayout).toBe("stacked");
+  await expect.poll(async () => (await draft()).config.nav_layout).toMatchObject({ header: navigationEnabled });
+});
+
 test("the order header controls its fulfillment bar and leaves space for category headings", async ({ page, context, request }) => {
   test.skip(process.env.FOODY_HEADER_CHOICES !== "1", "Requires the isolated pickup and delivery fixture.");
   test.setTimeout(240_000);

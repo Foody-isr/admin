@@ -326,6 +326,7 @@ test('bulk selection reviews each order and sends only ready recipients after co
   state.control.unavailable.add(1049);
   state.control.notDue.add(1050);
   await page.goto('/1/orders/all');
+  await page.getByRole('button', { name: 'Modifier les commandes', exact: true }).click();
   for (const id of [1048, 1049, 1050]) await page.getByRole('checkbox', { name: `Sélectionner la commande n°${id}`, exact: true }).check();
   await page.getByRole('button', { name: 'Envoyer un message WhatsApp', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Message WhatsApp', exact: true });
@@ -359,6 +360,7 @@ test('bulk image previews reuse the reviewed photo when switching recipients', a
   });
   await page.route('**/whatsapp/meta/templates/*/image', route => { imageReads++; return route.abort(); });
   await page.goto('/1/orders/all');
+  await page.getByRole('button', { name: 'Modifier les commandes', exact: true }).click();
   for (const id of [1048, 1049]) await page.getByRole('checkbox', { name: `Sélectionner la commande n°${id}`, exact: true }).check();
   await page.getByRole('button', { name: 'Envoyer un message WhatsApp', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Message WhatsApp', exact: true });
@@ -373,6 +375,7 @@ test('a failed shared template lookup stays blocked until one explicit batch ref
   const state = await install(page, false, true);
   state.control.batchUnavailable = true;
   await page.goto('/1/orders/all');
+  await page.getByRole('button', { name: 'Modifier les commandes', exact: true }).click();
   for (const id of [1048, 1049]) await page.getByRole('checkbox', { name: `Sélectionner la commande n°${id}`, exact: true }).check();
   await page.getByRole('button', { name: 'Envoyer un message WhatsApp', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Message WhatsApp', exact: true });
@@ -388,6 +391,7 @@ test('changed order stops the remaining bulk queue and requires another review',
   const state = await install(page, false, true);
   state.control.changed.add(1049);
   await page.goto('/1/orders/all');
+  await page.getByRole('button', { name: 'Modifier les commandes', exact: true }).click();
   for (const id of [1048, 1049, 1050]) await page.getByRole('checkbox', { name: `Sélectionner la commande n°${id}`, exact: true }).check();
   await page.getByRole('button', { name: 'Envoyer un message WhatsApp', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Message WhatsApp', exact: true });
@@ -453,6 +457,7 @@ test('app drafts stay with their own recipient in a bulk review', async ({ page 
   const state = await install(page, false, true);
   state.fixture.orders[1].customer_phone = '+972500000003';
   await page.goto('/1/orders/all');
+  await page.getByRole('button', { name: 'Modifier les commandes', exact: true }).click();
   for (const id of [1048, 1049]) await page.getByRole('checkbox', { name: `Sélectionner la commande n°${id}`, exact: true }).check();
   await page.getByRole('button', { name: 'Envoyer un message WhatsApp', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'Message WhatsApp', exact: true });

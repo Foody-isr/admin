@@ -39,6 +39,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [passwordStep, setPasswordStep] = useState(false);
   const [remember, setRemember] = useState(true);
+  const [enableEmailMFA, setEnableEmailMFA] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
@@ -97,7 +98,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (await refreshOutdatedLogin()) return;
-      const { restaurant_ids, user } = await login(submittedEmail.trim(), submittedPassword, remember, mfa.prompt);
+      const { restaurant_ids, user } = await login(submittedEmail.trim(), submittedPassword, remember, mfa.prompt, { enable: enableEmailMFA, locale });
       routeAfterLogin(restaurant_ids, user.role);
     } catch (reason: unknown) {
       reportRequestFailure('login', reason instanceof ApiError ? 'http_error' : reason instanceof TypeError || (reason as Error | null)?.name === 'TimeoutError' ? 'transport_error' : 'client_error', {
@@ -105,7 +106,7 @@ export default function LoginPage() {
         requestId: reason instanceof ApiError ? reason.requestId : undefined,
         formStateMismatch,
       });
-      setError(reason instanceof Error ? reason.message : t('loginFailed'));
+      setError(reason instanceof ApiError && reason.message === 'email_code_recently_sent' ? t('mfaEmailWait') : reason instanceof Error ? reason.message : t('loginFailed'));
     } finally {
       setLoading(false);
     }
@@ -136,6 +137,7 @@ export default function LoginPage() {
   const editEmail = () => {
     setPasswordStep(false);
     setPassword('');
+    setEnableEmailMFA(false);
     setError('');
     document.getElementById('login-email')?.focus();
   };
@@ -162,6 +164,10 @@ export default function LoginPage() {
                 <PasswordField id="login-password" name="password" label={t('password')} autoComplete="current-password"
                   value={password} onChange={event => setPassword(event.target.value)} autoFocus required disabled={busy} />
               </div>
+              <label className={styles.remember}>
+                <input type="checkbox" checked={enableEmailMFA} onChange={event => setEnableEmailMFA(event.target.checked)} disabled={busy} />
+                {t('mfaEmailOptIn')}
+              </label>
               <label className={styles.remember}>
                 <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} disabled={busy} />
                 {t('rememberMe')}

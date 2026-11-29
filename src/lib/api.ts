@@ -2429,6 +2429,31 @@ export function tokenTimeToExpiryMs(): number | null {
   return exp === null ? null : exp * 1000 - Date.now();
 }
 
+/** Identifies a browser session across token refreshes without sharing its credential. */
+export function adminSessionClock(): { id: string; endsAt: number } | null {
+  const token = getToken();
+  const claims = token && parseJwtClaims(token);
+  if (!claims || typeof claims.admin_sid !== 'string' || typeof claims.auth_time !== 'number') return null;
+  return { id: claims.admin_sid, endsAt: (claims.auth_time + 24 * 3600) * 1000 };
+}
+
+/** Reads the remaining session time, or reports the age of a real interaction. */
+export async function adminSessionRemaining(elapsedMs?: number): Promise<number | null> {
+  const token = getToken();
+  if (!token) return null;
+  const response = await portalRequest(API_URL, API_URL + '/api/v1/auth/portal-session/activity', {
+    method: elapsedMs === undefined ? 'GET' : 'POST',
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: elapsedMs === undefined ? undefined : JSON.stringify({ elapsed_ms: elapsedMs }),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error('Session status unavailable');
+  const { remaining_ms: remaining } = await response.json();
+  if (!Number.isFinite(remaining) || remaining < 0) throw new Error('Invalid session deadline');
+  return remaining;
+}
+
 /** Swaps the current (possibly recently-expired) token for a fresh one via the
  *  server's refresh endpoint, keeping the same remember-me store. Returns the
  *  new token, or null when refresh isn't possible (no session, beyond the 7-day
@@ -2463,6 +2488,7 @@ export class ApiError extends Error {
   status: number;
   details?: string;
   requestId?: string;
+  detailCode?: string;
   licence?: { resource: string; used: number; limit: number; required: number };
   feature?: string;
   constructor(message: string, status: number, details?: string) {
@@ -2759,6 +2785,7 @@ async function apiResponse(
     const detail = typeof body.details === 'string' ? body.details : undefined;
     const failure = new ApiError(body.error || body.message || `API error ${res.status}`, res.status, detail);
     failure.requestId = telemetryRequestId(res.headers.get('X-Request-ID'));
+    if (typeof body.details?.code === 'string') failure.detailCode = body.details.code;
     if (body.error === 'foody_licence_required' && body.licence && typeof body.licence.resource === 'string') failure.licence = body.licence;
     if (body.error === 'foody_feature_required' && typeof body.feature === 'string') failure.feature = body.feature;
     if (typeof window !== 'undefined' && restaurantId && failure.feature && !['GET', 'HEAD'].includes((options?.method ?? 'GET').toUpperCase())) {
@@ -2945,12 +2972,13 @@ export async function login(
   password: string,
   remember = true,
   mfa?: MFAPrompt,
+  secondFactor?: { enable: boolean; locale: string },
 ): Promise<LoginResponse> {
   const reply = await apiFetch<MFAReply>('/api/v1/auth/login', undefined, {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, enable_mfa: secondFactor?.enable, locale: secondFactor?.locale }),
   });
-
+  if (secondFactor?.enable && !isMFAChallenge(reply)) throw new ApiError('mfa_unavailable', 503);
   const data = await resolveMFASignIn(reply, mfa);
   // Decode JWT to get restaurant_ids from claims
   const claims = parseJwtClaims(data.token);
@@ -3020,16 +3048,17 @@ export async function validateResetToken(token: string): Promise<ValidateInviteR
   return apiFetch<ValidateInviteResponse>(`/api/v1/auth/validate-reset-token?token=${encodeURIComponent(token)}`);
 }
 
-/** Reset password using a reset token. Returns JWT so user is auto-logged in. */
+/** Reset the password and finish the account’s required verification before opening a session. */
 export async function resetPassword(input: {
   token: string;
   password: string;
-}): Promise<LoginResponse> {
-  const data = await apiFetch<{ token: string; user: User }>('/api/v1/auth/reset-password', undefined, {
+}, mfa?: MFAPrompt): Promise<LoginResponse> {
+  const reply = await apiFetch<MFAReply>('/api/v1/auth/reset-password', undefined, {
     method: 'POST',
     body: JSON.stringify(input),
   });
 
+  const data = await resolveMFASignIn(reply, mfa);
   const claims = parseJwtClaims(data.token);
   const restaurantIds: number[] = (claims?.restaurant_ids as number[]) ?? [];
 
@@ -5243,9 +5272,10 @@ export async function listOrders(restaurantId: number, params?: ListOrdersParams
   return { orders: data.orders ?? [], total: data.total ?? 0 };
 }
 
-export async function getOrder(restaurantId: number, orderId: number): Promise<Order> {
+/** Read one order from the restaurant, optionally cancelling an obsolete preview. */
+export async function getOrder(restaurantId: number, orderId: number, signal?: AbortSignal): Promise<Order> {
   const data = await apiFetch<{ order: Order; customer_contact?: { whatsapp_phone: string } }>(
-    `/api/v1/orders/${orderId}?restaurant_id=${restaurantId}`, restaurantId
+    `/api/v1/orders/${orderId}?restaurant_id=${restaurantId}`, restaurantId, { signal }
   );
   return data.customer_contact ? { ...data.order, customer_whatsapp_phone: data.customer_contact.whatsapp_phone } : data.order;
 }
@@ -5302,20 +5332,17 @@ export async function updateOrderStatus(restaurantId: number, orderId: number, s
   return data.order;
 }
 
-// Manually corrects an order's status to any progression value, bypassing the
-// forward-only transition rule. Owner/manager only (enforced server-side). The
-// correction is silent for the customer (no WhatsApp) but refreshes POS/admin
-// screens and is audit-logged. For undoing a mistake such as an order marked
-// "delivered" too soon. Cancelling still goes through rejectOrder.
+/** Corrects the scoped order status, subject to its recorded handoff requirements. */
 export async function overrideOrderStatus(
   restaurantId: number,
   orderId: number,
   status: OrderStatus,
   note = '',
+  review?: { status: OrderStatus; updated_at?: string; lifecycle_revision?: string },
 ): Promise<Order> {
   const data = await updateOrderRequest<{ order: Order }>(`/api/v1/orders/${orderId}/status/override?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'PUT',
-    body: JSON.stringify({ status, note }),
+    body: JSON.stringify({ status, note, review }),
   });
   return data.order;
 }
@@ -11900,26 +11927,40 @@ export type FoodyLicenceUsage={employees:number;pos:number;chef:number;pos_devic
 async function resolveMFASignIn(reply: MFAReply, prompt?: MFAPrompt, baseURL = API_URL): Promise<MFAResponse> {
   if (!isMFAChallenge(reply)) return requireCompleteAuth(reply);
   if (!prompt || !reply.challenge) throw new Error('Second-factor sign-in required');
+  let current = reply;
   return prompt(reply, async (code) => {
     const response = await portalRequest(API_URL, `${baseURL}/api/v1/auth/mfa/verify`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ challenge: reply.challenge, code }),
+      body: JSON.stringify({ challenge: current.challenge, code }),
       credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error('Second-factor verification failed');
-    return requireCompleteAuth(await response.json() as MFAReply);
+    const next = await response.json() as MFAReply;
+    if (isMFAChallenge(next) && next.challenge) { current = next; return next; }
+    return requireCompleteAuth(next);
   });
 }
 
 /** Returns the current activation and MFA state without secrets. */
-export function getAuthSecurityStatus(): Promise<{ enabled: boolean; mfa_verified: boolean }> {
+export function getAuthSecurityStatus(): Promise<{ enabled: boolean; mfa_verified: boolean; email_verified_session?: boolean; app_configured?: boolean; can_add_email?: boolean }> {
   return apiFetch('/api/v1/auth/security');
 }
-/** Confirms a replacement before overwriting the stored session. */
-export async function replaceAuthenticator(password: string, prompt: MFAPrompt): Promise<void> {
+
+/** Rotates the emailed code for this pending sign-in proof. */
+export async function resendEmailMFA(challenge: string, locale: string): Promise<void> {
+  const response = await portalRequest(API_URL, `${API_URL}/api/v1/auth/mfa/email/resend`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challenge, locale }),
+    credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new ApiError('email_resend_failed', response.status);
+}
+/** Confirms the current user's additional or replacement factor before persisting the new session. */
+export async function configureSecondFactor(method: 'email' | 'app', password: string, prompt: MFAPrompt, locale: string): Promise<void> {
   const remember = typeof window !== 'undefined' && localStorage.getItem(SESSION_KEY) !== null;
-  const reply = await apiFetch<MFAReply>('/api/v1/auth/mfa/replace', undefined, { method: 'POST', body: JSON.stringify({ password }) });
+  const route = method === 'email' ? '/api/v1/auth/mfa/email/enroll' : '/api/v1/auth/mfa/replace';
+  const reply = await apiFetch<MFAReply>(route, undefined, { method: 'POST', body: JSON.stringify({ password, locale }) });
   const data = await resolveMFASignIn(reply, prompt);
+  if (method === 'email') return;
   const ids = (parseJwtClaims(data.token)?.restaurant_ids as number[]) ?? [];
   const session = await bindPortalSession(API_URL, data.token, remember);
   persistSession(session, data.user, ids, remember);

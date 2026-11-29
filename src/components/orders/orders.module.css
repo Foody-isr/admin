@@ -66,6 +66,32 @@
 
 .paymentHeading { display: block; max-width: 100px; margin-inline: auto; text-align: center; white-space: normal; }
 
-.selectionBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 56px; border-block: 1px solid var(--orders-line); margin-top: 16px; padding-block: 8px; font-size: 14px; }
-.selectionCell { width: 48px; }
-@media (max-width: 767px) { .table .selectionCell { display: flex; justify-content: flex-end; padding: 8px 12px; } }
+.selectionSummary, .selectionActions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.selectionActions { border-inline-start: 1px solid var(--orders-border); padding-inline-start: 12px; }
+.toolbarLink, .editOrders { min-height: 44px; padding-block: 6px; color: var(--orders-fg); font-weight: 600; text-align: start; text-decoration: underline; text-underline-offset: 3px; }
+.toolbarLink:hover, .editOrders:hover { text-decoration-thickness: 2px; }
+.toolbarLink:focus-visible, .editOrders:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 3px; }
+.editOrders { flex: none; margin-inline-start: auto; }
+.mobileSelectPage { display: none; }
+.selectionCell { width: 36px; }
+.orderCheckbox { width: 20px; height: 20px; vertical-align: middle; border: 2px solid var(--orders-muted); }
+.orderCheckbox[data-state='checked'], .orderCheckbox[data-state='indeterminate'] { background: var(--orders-fg); border-color: var(--orders-fg); color: var(--bg); }
+@media (max-width: 767px) {
+  .listMeta { flex-wrap: wrap; align-items: center; gap: 0 12px; }
+  .listMeta[data-editing] {
+    position: sticky;
+    top: var(--topbar-total-h);
+    z-index: 3;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 8px;
+    border-bottom: 1px solid var(--orders-line);
+    background: var(--bg);
+  }
+  .listMeta[data-editing] .selectionSummary { display: contents; }
+  .mobileSelectPage { grid-area: 1 / 1; display: inline-flex; align-items: center; min-height: 44px; }
+  .selectionSummary > [aria-live] { grid-area: 1 / 2; }
+  .selectionActions { grid-area: 2 / 1 / 3 / -1; border: 0; padding-inline-start: 0; }
+  .editOrders { grid-area: 1 / 3; }
+  .table .selectionCell { display: flex; align-items: center; justify-content: center; min-height: 44px; width: 44px; }
+}

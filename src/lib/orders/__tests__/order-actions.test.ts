@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { bulkCorrectionChoices, reviewBulkCorrection } from "@/lib/orders/status-correction";
 import { deriveOrderCapabilities, orderHandoffKind, type PrimaryAction } from "@/lib/orders/order-actions";
 import type { Order } from "@/lib/api";
 import type { OrderLifecycleV2 } from "@/lib/orders/lifecycle-v2";
@@ -395,4 +396,31 @@ test("scheduled v2 orders follow advertised acceptance without inferring payment
   const after = deriveOrderCapabilities({ ...order, status: 'accepted', lifecycle_v2: accepted }, OWNER);
   assert.equal(after.primary, 'sendToKitchen');
   assert.equal(after.canCorrectStatus, true);
+});
+
+test("bulk fulfillment targets resolve per order and recognize pickup aliases", () => {
+  const delivery = makeOrder({ order_type: "delivery" });
+  const pickup = makeOrder({ order_type: "pickup" });
+  const dineIn = makeOrder({ order_type: "dine_in" });
+  const mixed = bulkCorrectionChoices([delivery, pickup, dineIn]);
+  assert.equal(mixed.filter(step => step.stage === "complete").length, 1);
+  assert.equal(mixed.find(step => step.stage === "complete")?.labelKey, "bulkCompleted");
+  assert.equal(bulkCorrectionChoices([delivery]).find(step => step.stage === "complete")?.labelKey, "statusDelivered");
+  assert.equal(reviewBulkCorrection(delivery, "complete").step?.status, "delivered");
+  assert.equal(reviewBulkCorrection(pickup, "complete").step?.handoff, "pickup");
+  assert.equal(reviewBulkCorrection(dineIn, "complete").step?.handoff, "serve");
+  assert.equal(reviewBulkCorrection(delivery, "ready").step?.status, "ready_for_delivery");
+  assert.equal(reviewBulkCorrection(pickup, "ready").step?.status, "ready");
+  for (const status of ["received", "picked_up", "served"] as const) {
+    assert.equal(reviewBulkCorrection({ ...pickup, status }, "complete").reason, "bulkAlreadyAtStatus");
+  }
+  assert.equal(reviewBulkCorrection({ ...pickup, status: "ready_for_pickup" }, "ready").reason, "bulkAlreadyAtStatus");
+  assert.equal(reviewBulkCorrection(pickup, "courier").reason, "bulkWrongType");
+});
+
+test("bulk correction excludes scheduled, cancelled and held orders before confirmation", () => {
+  for (const order of [makeOrder({ status: "scheduled" }), makeOrder({ status: "cancelled" }), makeOrder({ settlement_status: "held" })]) {
+    assert.equal(reviewBulkCorrection(order, "kitchen").reason, "bulkIneligible");
+  }
+  assert.equal(reviewBulkCorrection(makeOrder(), "kitchen").reason, undefined);
 });

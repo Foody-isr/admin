@@ -1,4 +1,4 @@
-import { readOrderLifecycleV2, lifecycleV2Allows } from './lifecycle-v2';
+import { readOrderLifecycleV2, lifecycleV2Allows, reviewHandoffSelection, type LifecycleV2HandoffAction, type LifecycleV2Unit, type OrderLifecycleV2Read } from './lifecycle-v2';
 // Which actions an order currently allows.
 //
 // These predicates were a run of ~14 inline `const can…` expressions inside the
@@ -27,6 +27,24 @@ export type PrimaryAction =
 /** Physical handoff confirmed by the existing order endpoint, never a check closure. */
 export function orderHandoffKind(orderType: Order['order_type']): 'service' | 'pickup' | 'delivery' {
   return orderType === 'delivery' ? 'delivery' : orderType === 'pickup' ? 'pickup' : 'service';
+}
+
+const handoffStage: Record<LifecycleV2HandoffAction, LifecycleV2Unit['handoff_state']> = {
+  serve: 'served', pickup: 'picked_up', hand_to_courier: 'with_courier', deliver: 'delivered',
+};
+
+/** Explain a whole-order correction that the recorded handoff cannot support. */
+export function statusCorrectionBlock(read: OrderLifecycleV2Read, action?: LifecycleV2HandoffAction) {
+  if (!action || read.kind === 'legacy') return;
+  if (read.kind === 'unavailable') return 'correctStatusReviewHandoff';
+  const { tracking, units } = read.value;
+  // Historic orders without a captured policy use the API's original correction path.
+  if (tracking.handoff === 'not_tracked' || tracking.state === 'unknown' && tracking.handoff === 'unknown' && tracking.captured_at === null) return;
+  if (tracking.handoff !== 'tracked' || !units?.length) return 'correctStatusReviewHandoff';
+  const remaining = units.filter(unit => unit.handoff_state !== handoffStage[action]);
+  if (reviewHandoffSelection(read, action, remaining.map(unit => unit.key))) return;
+  if (action === 'deliver' && lifecycleV2Allows(read, 'hand_to_courier') && remaining.some(unit => unit.handoff_state === 'pending')) return 'correctStatusCourierFirst';
+  return 'correctStatusReviewHandoff';
 }
 
 /** Statuses from which there is nothing left to advance. */

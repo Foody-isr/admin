@@ -8,6 +8,8 @@ export interface MFAChallenge {
   expires_at?: string;
   secret?: string;
   otpauth_uri?: string;
+  factor?: 'email';
+  email_available?: boolean;
 }
 export interface MFAResponse {
   token: string;
@@ -16,7 +18,7 @@ export interface MFAResponse {
   recovery_used?: boolean;
 }
 export type MFAReply = MFAResponse | MFAChallenge;
-export type MFAPrompt = (challenge: MFAChallenge, verify: (code: string) => Promise<MFAResponse>) => Promise<MFAResponse>;
+export type MFAPrompt = (challenge: MFAChallenge, verify: (code: string) => Promise<MFAReply>) => Promise<MFAResponse>;
 
 /** Reject malformed/incomplete replies before any token is persisted. */
 export function isMFAChallenge(reply: MFAReply): reply is MFAChallenge {
