@@ -1,0 +1,64 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/layout.tsx",
+      "baseSha256": "fcbaf94c3f0c2f5824312f30908cb71bac470e4812edceef044ccdd198bcac93",
+      "sha256": "21aae9720af33fa352eb039de6a658845ae576fd21c69fe6b1884a4de09a4003",
+      "features": [
+        "delivery-dispatch",
+        "payments-transactions"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The restaurant shell displays active support presence. Account routing directs the platform operator to assistance. Dispatch and transaction screens continue to use their existing procedures."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "d84b733c5098e74561dfb41bcfad1c6d30fa14f8f17c8f507191de10b5705c11",
+      "sha256": "991856918e0e941cc1eec54aa2d143246f76a4be9671286c138fe879d5f3916d",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The client adds dedicated diagnostic and presence requests for a support session. The listed merchant operations continue to use their existing API requests."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "60036529f416a4a65395cc0d0f49b6deb4413b66750f70f4249908a29b513516",
+      "sha256": "7c7d8bc9923cd0a99462ca96992d7cd0eaf5b414d7398779087db6bff42c6b63",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new translations label the support workspace and the restaurant’s active support notice. The listed merchant screens still use their existing translation keys."
+    }
+  ]
+}

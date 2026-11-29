@@ -1,0 +1,39 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/layout.tsx",
+      "baseSha256": "21aae9720af33fa352eb039de6a658845ae576fd21c69fe6b1884a4de09a4003",
+      "sha256": "1178b9a143273b447954d5378e870a8b7b0e866af6e07bb804f4c6c38ae7e4bb",
+      "features": [
+        "delivery-dispatch",
+        "payments-transactions"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new wrapper runs for authenticated platform assistance only. Restaurant staff use the existing navigation and permission checks for these screens."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "7c7d8bc9923cd0a99462ca96992d7cd0eaf5b414d7398779087db6bff42c6b63",
+      "sha256": "d4e04e64de84b2b05417bf7f757dbd3ce9b68b4d5d63e86077816222dd102ba0",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The translation changes concern the assistance banner, visit status and device diagnostics. The labels and procedures for the listed merchant features retain their existing meaning."
+    }
+  ]
+}

@@ -1101,6 +1101,8 @@ export interface Order {
 }
 
 export interface StaffMember {
+  job_ids?: number[];
+  employee_reference?: string;
   id: number;
   full_name: string;
   email: string;
@@ -3238,6 +3240,50 @@ export async function getPosDownloads(): Promise<POSDownloads> {
 }
 
 // ─── Restaurant ───────────────────────────────────────────────────────────────
+
+export interface SupportRestaurant { id: number; name: string }
+export interface SupportVisit {
+  session: { id: string; restaurant_id: number; ticket: string; expires_at: string };
+  restaurant: SupportRestaurant;
+  terminals: { name: string; authorized: boolean; last_used_at: string | null }[];
+  devices: { id: string; name: string; last_seen_at: string | null }[];
+  roles: { name: string; permissions: string[] }[];
+}
+
+const supportPath = '/api/v1/platform-support';
+
+/** Returns only the active support deadline for this restaurant's staff. */
+export async function getSupportDeadline(restaurantId: number): Promise<string | null> {
+  const status = await apiFetch<{ expires_at: string | null }>(`/api/v1/restaurants/${restaurantId}/support-status`, restaurantId);
+  return status.expires_at;
+}
+
+/** List names available to the authenticated Foody support operator. */
+export async function listSupportRestaurants(): Promise<SupportRestaurant[]> {
+  return (await apiFetch<{ restaurants: SupportRestaurant[] }>(supportPath + '/restaurants')).restaurants;
+}
+
+/** Restore the visit bound to this sign-in, if it is still active. */
+export async function currentSupportVisit(): Promise<SupportVisit | null> {
+  const data = await apiFetch<SupportVisit | { session: null }>(supportPath + '/session');
+  return data.session ? data as SupportVisit : null;
+}
+
+/** Start a ticketed, restaurant-scoped diagnostic session. */
+export function startSupportVisit(restaurantId: number, ticket: string): Promise<SupportVisit> {
+  return apiFetch(supportPath + '/sessions', undefined, { method: 'POST', body: JSON.stringify({ restaurant_id: restaurantId, ticket }) });
+}
+
+/** Close only the visit displayed to this operator. */
+export function endSupportVisit(id: string): Promise<void> {
+  return apiFetch(supportPath + '/sessions/' + encodeURIComponent(id), undefined, { method: 'DELETE' });
+}
+
+/** Apply the single device setting available in a support visit. */
+export function renameSupportDevice(visitId: string, deviceId: string, name: string): Promise<void> {
+  return apiFetch(supportPath + '/sessions/' + encodeURIComponent(visitId) + '/devices/' + encodeURIComponent(deviceId) + '/name', undefined,
+    { method: 'PATCH', body: JSON.stringify({ name }) });
+}
 
 export async function getRestaurant(id: number): Promise<Restaurant> {
   const data = await apiFetch<{ restaurant: Restaurant; module_access?: FoodyModuleAccess }>(
@@ -6519,6 +6565,8 @@ export async function listCouriers(restaurantId: number): Promise<StaffMember[]>
 export type InviteEmailStatus = 'sent' | 'not_configured' | 'failed' | 'skipped';
 
 export async function inviteStaff(restaurantId: number, input: {
+  job_ids?: number[];
+  employee_reference?: string;
   full_name: string;
   email: string;
   phone?: string;
@@ -6554,6 +6602,8 @@ export async function updateStaffRole(
 
 /** Restaurant-owned contact details; login credentials and roles are edited separately. */
 export interface StaffContactProfile {
+  job_ids?: number[];
+  employee_reference?: string;
   full_name: string;
   phone: string;
   address: string;
@@ -6568,6 +6618,26 @@ export async function updateStaffProfile(restaurantId: number, userId: number, i
     { method: 'PUT', body: JSON.stringify(input) },
   );
   return data.profile;
+}
+
+/** A job title shared by employees of one restaurant. */
+export interface StaffJob {
+  id: number;
+  restaurant_id: number;
+  name: string;
+}
+
+/** Loads the active restaurant's job catalogue. */
+export async function listStaffJobs(rid: number): Promise<StaffJob[]> {
+  const data = await apiFetch<{ jobs: StaffJob[] }>(`/api/v1/restaurants/${rid}/staff/jobs`, rid);
+  return data.jobs;
+}
+
+/** Creates or renames a job title independently of its employees' permission sets. */
+export async function saveStaffJob(rid: number, name: string, id?: number): Promise<StaffJob> {
+  const path = `/api/v1/restaurants/${rid}/staff/jobs${id ? `/${id}` : ''}`;
+  const data = await apiFetch<{ job: StaffJob }>(path, rid, { method: id ? 'PUT' : 'POST', body: JSON.stringify({ name }) });
+  return data.job;
 }
 
 export async function removeStaff(restaurantId: number, userId: number): Promise<void> {
@@ -8038,6 +8108,7 @@ export interface RestaurantRole {
   name: string;
   description: string;
   is_system_default: boolean;
+  require_mfa?: boolean;
   permissions: RolePermission[];
   user_count: number;
   created_at: string;
@@ -8064,12 +8135,12 @@ export async function listRoles(restaurantId: number): Promise<RestaurantRole[]>
   const data = await apiFetch<{ roles: RestaurantRole[] }>(
     `/api/v1/restaurants/${restaurantId}/roles`, restaurantId
   );
-  return data.roles ?? [];
+  return (data.roles ?? []).map(role => ({ ...role, permissions: role.permissions ?? [] }));
 }
 
 export async function createRole(
   restaurantId: number,
-  input: { name: string; description: string; permissions: string[] }
+  input: { name: string; description: string; permissions: string[]; require_mfa?: boolean }
 ): Promise<RestaurantRole> {
   const data = await apiFetch<{ role: RestaurantRole }>(
     `/api/v1/restaurants/${restaurantId}/roles`, restaurantId,
@@ -8081,7 +8152,7 @@ export async function createRole(
 export async function updateRole(
   restaurantId: number,
   roleId: number,
-  input: { name?: string; description?: string; permissions?: string[] }
+  input: { name?: string; description?: string; permissions?: string[]; require_mfa?: boolean }
 ): Promise<RestaurantRole> {
   const data = await apiFetch<{ role: RestaurantRole }>(
     `/api/v1/restaurants/${restaurantId}/roles/${roleId}`, restaurantId,

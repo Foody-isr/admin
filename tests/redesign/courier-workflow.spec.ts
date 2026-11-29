@@ -44,6 +44,9 @@ async function install(page: Page, options: { active?: boolean; unopened?: boole
     state.requests.push(path);
     const courierId = url.searchParams.get('courier_id');
     state.courierRequests.push({ path, courierId, rid });
+    if (path === '/api/v1/platform-support/session' && options.role === 'superadmin') {
+      return intercepted.fulfill({ json: { session: { id: 'visit-1', restaurant_id: 1, ticket: 'SUP-1', expires_at: new Date(Date.now() + 1_800_000).toISOString() }, restaurant: { id: 1, name: 'Foody test' }, devices: [], terminals: [], roles: [] } });
+    }
     if (path === '/api/v1/users/me') return intercepted.fulfill({ json: { role_name: options.roleName ?? (options.role === 'superadmin' ? 'Super Admin' : options.role === 'owner' ? 'Owner' : options.role === 'manager' ? 'Manager' : 'Courier'), permissions: options.role === 'superadmin' || options.role === 'owner' || options.role === 'manager' ? ['orders.view', 'orders.manage'] : ['orders.view'], user: { id: 91, role: options.role ?? 'courier' } } });
     if (path.match(/\/restaurants\/\d+\/staff$/)) return intercepted.fulfill({ json: { staff: [{ id: 91, full_name: 'Livreur Alpha', role: 'courier' }, { id: 92, full_name: 'Livreur Beta', role: 'waiter', role_name: 'Courier' }, { id: 93, full_name: 'Manager démo', role: 'manager' }] } });
     if (path === '/api/v1/delivery/routes/mine/all') return intercepted.fulfill({ json: { routes: state.routes.filter(route => courierId === null || route.courier_id === Number(courierId)).filter(route => route.stops.some(stop => stop.status !== 'delivered' && stop.status !== 'skipped')).map(route => ({ ...courierView(route), restaurant_id: Number(rid) })) } });

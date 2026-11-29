@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from 'react';
+import { workspaceVisitId } from '@/lib/portal-session';
 import { API_URL, getToken } from '@/lib/api';
 
 export interface WsEvent {
@@ -56,7 +57,10 @@ export function WsProvider({ restaurantId, children }: { restaurantId: number; c
     const url = buildWsUrl(restaurantId);
     // Browser WebSockets cannot set Authorization. Carry the JWT in the
     // negotiated subprotocol header so it never appears in URLs/access logs.
-    const ws = new WebSocket(url, ['foody', `foody.jwt.${token}`]);
+    const protocols = ['foody', `foody.jwt.${token}`];
+    const visit = workspaceVisitId(restaurantId);
+    if (visit) protocols.push(`foody.support.${visit}`);
+    const ws = new WebSocket(url, protocols);
     wsRef.current = ws;
 
     ws.onopen = () => {

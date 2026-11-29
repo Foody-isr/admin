@@ -19,6 +19,83 @@ async function install(page: Page, { locale = 'en', passkey = true, theme = 'lig
   return fixture;
 }
 
+for (const membershipIds of [[], [1]]) {
+  test(`support account can select a restaurant outside its ${membershipIds.length} memberships`, async ({ page }) => {
+    await install(page);
+    await page.addInitScript(ids => {
+      localStorage.setItem('foody_restaurant_portal_session', 'fp1p.e30.fixture.00');
+      localStorage.setItem('foody_restaurant_user', JSON.stringify({ id: 92, full_name: 'Foody Support', role: 'superadmin' }));
+      localStorage.setItem('foody_restaurant_ids', JSON.stringify(ids));
+    }, membershipIds);
+    const restaurant = { id: 2, name: 'Synthetic support restaurant', country_code: 'IL', currency: 'ILS', timezone: 'Asia/Jerusalem', is_active: true, address: 'Test address' };
+    let open = false;
+    let device = 'Front tablet';
+    let writes = 0;
+    await page.route('**/api/v1/restaurants/2', async route => {
+      expect(route.request().headers()['x-foody-support-visit']).toBe('visit-1');
+      expect(route.request().headers()['x-restaurant-id']).toBe('2');
+      if (route.request().method() === 'PUT') {
+        expect(route.request().postDataJSON()).toEqual({ name: 'Updated support restaurant' });
+        restaurant.name = 'Updated support restaurant';
+        writes++;
+      }
+      return route.fulfill({ json: { restaurant } });
+    });
+    await page.route('**/api/v1/platform-support/**', async route => {
+      const path = new URL(route.request().url()).pathname.split('/platform-support/')[1];
+      const method = route.request().method();
+      if (path === 'restaurants') return route.fulfill({ json: { restaurants: [restaurant] } });
+      if (path === 'sessions' && method === 'POST') {
+        expect(route.request().postDataJSON()).toEqual({ restaurant_id: 2, ticket: 'SUP-42' });
+        open = true;
+      }
+      if (path === 'sessions/visit-1/devices/tablet-1/name' && method === 'PATCH') {
+        device = route.request().postDataJSON().name;
+        return route.fulfill({ status: 204 });
+      }
+      if (path === 'sessions/visit-1' && method === 'DELETE') {
+        open = false;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ json: open ? {
+        session: { id: 'visit-1', restaurant_id: 2, ticket: 'SUP-42', expires_at: new Date(Date.now() + 1_800_000).toISOString() },
+        restaurant, terminals: [], devices: [{id:'tablet-1', name:device, last_seen_at:null}], roles: [],
+      } : { session: null } });
+    });
+    await page.goto(membershipIds.length ? '/2/dashboard' : '/login');
+    await expect(page).toHaveURL('/select-restaurant');
+    await page.getByRole('combobox', {name: 'Choose a restaurant'}).selectOption('2');
+    await expect(page.getByRole('button', {name:'Start support session'})).toBeDisabled();
+    await page.getByLabel('Support ticket reference').fill('SUP-42');
+    await page.getByRole('button', {name:'Start support session'}).click();
+    await expect(page).toHaveURL('/2/dashboard');
+    await expect(page.locator('[data-workspace-shell]')).toBeVisible();
+    await expect(page.getByRole('complementary', {name: 'Foody support'})).toContainText(restaurant.name);
+    await page.getByRole('button', {name: 'Staff', exact: true}).click();
+    await page.getByRole('link', {name: 'Staff Members', exact: true}).click();
+    await expect(page).toHaveURL('/2/staff');
+    await page.goto('/2/settings');
+    await page.getByLabel('Name', { exact: true }).fill('Updated support restaurant');
+    await page.getByRole('button', {name:/save changes/i}).click();
+    await expect.poll(() => writes).toBe(1);
+    await page.reload();
+    await expect(page.getByLabel('Name', { exact:true })).toHaveValue('Updated support restaurant');
+    await page.goto('/select-restaurant');
+    await expect(page).toHaveURL('/2/dashboard');
+    await page.getByRole('link', { name: 'Device diagnostics' }).click();
+    await page.getByRole('button', {name:'Rename device'}).click();
+    await page.getByLabel('Device name').fill('Bar tablet');
+    await page.getByRole('button', {name:'Save', exact:true}).click();
+    await expect(page.getByText('Bar tablet', {exact:true})).toBeVisible();
+    await page.getByRole('complementary', {name:'Foody support'}).getByRole('button', {name:'End support session'}).click();
+    await expect(page.getByRole('combobox', {name: 'Choose a restaurant'})).toBeVisible();
+    expect(open).toBe(false);
+    await page.goto('/2/menu/items');
+    await expect(page).toHaveURL('/select-restaurant');
+    expect(writes).toBe(1);
+  });
+}
+
 test('login reference geometry and empty/filled floating labels', async ({ page }, info) => {
   const fixture = await install(page);
   await page.setViewportSize({ width: 1440, height: 718 });

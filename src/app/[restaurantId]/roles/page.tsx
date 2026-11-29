@@ -3,26 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Lock } from 'lucide-react';
-import { LicenceDenied } from '@/components/billing/Entitlements';
-import { TeamEditor, TeamPageHeader, TeamSearch } from '@/components/team/TeamWorkspace';
+import { PermissionSetEditor } from '@/components/team/PermissionSetEditor';
+import { TeamPageHeader, TeamSearch } from '@/components/team/TeamWorkspace';
 import { TeamPasscodesDrawer } from '@/components/team/TeamPasscodesDrawer';
 import { DataTable, DataTableHead, DataTableHeadCell, DataTableBody, DataTableRow, DataTableCell } from '@/components/data-table';
 import { RestaurantRequestGuard } from '@/lib/restaurant-request-state';
 import { useI18n } from '@/lib/i18n';
 import {
   permissionDomainLabel,
-  permissionLabel,
-  permissionDescription,
   roleDisplayName,
-  roleDisplayDescription,
+  roleMfaLabel,
 } from '@/lib/permission-i18n';
 import { usePermissions } from '@/lib/permissions-context';
-import { Button, ConfirmDialog } from '@/components/ds';
+import { Button } from '@/components/ds';
 import {
   listRoles,
-  createRole,
-  updateRole,
-  deleteRole,
   listPermissions,
   RestaurantRole,
   PermissionGroup,
@@ -45,15 +40,7 @@ export default function RolesPage() {
   const [showEditor, setShowEditor] = useState(false);
   const [editingRole, setEditingRole] = useState<RestaurantRole | null>(null);
 
-  // Editor state
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [selectedPerms, setSelectedPerms] = useState<Set<string>>(new Set());
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
-  const [deleteTarget, setDeleteTarget] = useState<RestaurantRole | null>(null);
-  const [discardOpen, setDiscardOpen] = useState(false);
   const requestGuard = useRef(new RestaurantRequestGuard());
   requestGuard.current.enterRestaurant(rid);
 
@@ -84,104 +71,8 @@ export default function RolesPage() {
     return () => guard.invalidate();
   }, [reload]);
 
-  function requestClose() {
-    if (saving) return;
-    const originalPermissions = editingRole?.permissions.map(permission => permission.permission) ?? [];
-    const dirty = name !== (editingRole?.name ?? '') || description !== (editingRole?.description ?? '')
-      || selectedPerms.size !== originalPermissions.length || originalPermissions.some(permission => !selectedPerms.has(permission));
-    if (canManage && dirty) setDiscardOpen(true);
-    else setShowEditor(false);
-  }
-
-  function openCreate() {
-    setEditingRole(null);
-    setName('');
-    setDescription('');
-    setSelectedPerms(new Set());
-    setError('');
-    setShowEditor(true);
-  }
-
-  function openEdit(role: RestaurantRole) {
-    setEditingRole(role);
-    setName(role.name);
-    setDescription(role.description);
-    setSelectedPerms(new Set(role.permissions.map((p) => p.permission)));
-    setError('');
-    setShowEditor(true);
-  }
-
-  async function handleSave() {
-    if (!canManage || saving) return;
-    if (!name.trim()) {
-      setError(t('nameIsRequired'));
-      return;
-    }
-    if (selectedPerms.size === 0) {
-      setError(t('selectAtLeastOnePermission'));
-      return;
-    }
-
-    setSaving(true);
-    setError('');
-    try {
-      const perms = Array.from(selectedPerms);
-      if (editingRole) {
-        const updated = await updateRole(rid, editingRole.id, {
-          // Default roles are system-managed: only their permissions are
-          // editable. Name/description are display-only (translated in the UI),
-          // so never persist them back — that would overwrite the canonical
-          // English with a localized string.
-          name: editingRole.is_system_default ? undefined : name,
-          description: editingRole.is_system_default ? undefined : description,
-          permissions: perms,
-        });
-        setRoles((prev) => prev.map((r) => (r.id === updated.id ? { ...updated, user_count: r.user_count } : r)));
-      } else {
-        const created = await createRole(rid, { name, description, permissions: perms });
-        setRoles((prev) => [...prev, { ...created, user_count: 0 }]);
-      }
-      setShowEditor(false);
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : t('failedToSaveRole'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function handleDelete(role: RestaurantRole) {
-    if (!canManage || saving || role.is_system_default || role.user_count > 0) return;
-    setSaving(true);
-    setError('');
-    try {
-      await deleteRole(rid, role.id);
-      setRoles((prev) => prev.filter((entry) => entry.id !== role.id));
-      setShowEditor(false);
-    } catch (reason: unknown) {
-      setError(reason instanceof Error ? reason.message : t('failedToDeleteRole'));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function togglePerm(perm: string) {
-    setSelectedPerms((prev) => {
-      const next = new Set(prev);
-      if (next.has(perm)) next.delete(perm);
-      else next.add(perm);
-      return next;
-    });
-  }
-
-  function toggleDomain(group: PermissionGroup) {
-    const allKeys = group.permissions.map((p) => p.key);
-    const allSelected = allKeys.every((k) => selectedPerms.has(k));
-    setSelectedPerms((prev) => {
-      const next = new Set(prev);
-      allKeys.forEach((k) => (allSelected ? next.delete(k) : next.add(k)));
-      return next;
-    });
-  }
+  function openCreate() { setEditingRole(null); setShowEditor(true); }
+  function openEdit(role: RestaurantRole) { setEditingRole(role); setShowEditor(true); }
 
   if (loading) {
     return (
@@ -190,14 +81,6 @@ export default function RolesPage() {
       </div>
     );
   }
-
-  const isDefault = !!editingRole?.is_system_default;
-  const fieldsLocked = !canManage || isDefault;
-
-  // Selected-vs-available counts (only counts permissions that still exist).
-  const availableKeys = permissionGroups.flatMap((g) => g.permissions.map((p) => p.key));
-  const selectedCount = availableKeys.filter((k) => selectedPerms.has(k)).length;
-  const allOn = availableKeys.length > 0 && availableKeys.every((k) => selectedPerms.has(k));
 
   const filteredRoles = roles.filter(role => roleDisplayName(t, role.name, role.is_system_default).toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale)))
     .sort((a, b) => roleDisplayName(t, a.name, a.is_system_default).localeCompare(roleDisplayName(t, b.name, b.is_system_default), locale));
@@ -216,47 +99,22 @@ export default function RolesPage() {
       <section className="team-toolbar" aria-label={t('listTools')}><TeamSearch label={t('teamFilterPermissions')} value={search} onChange={setSearch} /></section>
       {loadError && <div role="alert" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--danger-50)] p-4 text-[var(--danger-500)]"><span>{loadError}</span><Button variant="secondary" onClick={() => void reload()}>{t('retry')}</Button></div>}
       {!loadError && <DataTable className="team-table team-roles-table">
-        <DataTableHead><DataTableHeadCell>{t('name')}</DataTableHeadCell><DataTableHeadCell>{t('teamAccess')}</DataTableHeadCell><DataTableHeadCell align="right">{t('teamMembers')}</DataTableHeadCell></DataTableHead>
+        <DataTableHead><DataTableHeadCell>{t('name')}</DataTableHeadCell><DataTableHeadCell>{t('teamAccess')}</DataTableHeadCell><DataTableHeadCell>{t('roleMfaTitle')}</DataTableHeadCell><DataTableHeadCell align="right">{t('teamMembers')}</DataTableHeadCell></DataTableHead>
         <DataTableBody>{filteredRoles.map((role, index) => <DataTableRow key={role.id} index={index}>
           <DataTableCell mobilePrimary><button type="button" className="team-role-name" aria-haspopup="dialog" onClick={() => openEdit(role)}>{roleDisplayName(t, role.name, role.is_system_default)}</button></DataTableCell>
-          <DataTableCell mobileLabel={t('teamAccess')}><span className="team-role-access" title={accessLabel(role)}>{accessLabel(role)}</span></DataTableCell>
+          <DataTableCell mobileLabel={t('teamAccess')}><span className="team-role-access" title={accessLabel(role)}>{t('teamRightCount').replace('{count}', String(role.permissions.length))} · {accessLabel(role)}</span></DataTableCell>
+          <DataTableCell mobileLabel={t('roleMfaTitle')}>{roleMfaLabel(t, role.is_system_default ? role.name : '', role.permissions.map(p => p.permission), role.require_mfa)}</DataTableCell>
           <DataTableCell mobileLabel={t('teamMembers')} align="right" className="tabular-nums">{role.user_count}</DataTableCell>
         </DataTableRow>)}</DataTableBody>
       </DataTable>}
       {!loadError && !filteredRoles.length && <p role="status" className="team-empty">{t(roles.length ? 'listNoMatches' : 'noRolesYet')}</p>}
       {passcodesOpen && canViewStaff && <TeamPasscodesDrawer key={rid} restaurantId={rid} onClose={() => setPasscodesOpen(false)} />}
 
-      {showEditor && <TeamEditor
-        title={editingRole ? roleDisplayName(t, editingRole.name, editingRole.is_system_default) : t('teamCreatePermissions')}
-        onClose={requestClose} busy={saving}
-        actions={canManage && <Button onClick={() => void handleSave()} disabled={saving}>{t(saving ? 'saving' : 'save')}</Button>}
-      >
-        <div className="team-form">
-          <label className="team-field"><span>{t('teamPermissionsName')}</span><input id="role-name" aria-label={t('name')} value={isDefault ? roleDisplayName(t, editingRole!.name, true) : name} onChange={event => setName(event.target.value)} disabled={fieldsLocked || saving} placeholder={t('teamPermissionsName')} /></label>
-          {isDefault && <p className="text-xs text-[var(--fg-muted)]">{t('systemDefaultNoRename')}</p>}
-          <label className="team-field"><span>{t('description')}</span><input id="role-description" aria-label={t('description')} value={isDefault ? roleDisplayDescription(t, editingRole!.name, editingRole!.description, true) : description} onChange={event => setDescription(event.target.value)} disabled={fieldsLocked || saving} /></label>
-          <div className="mt-6 flex items-center justify-between gap-4"><h2 className="text-lg font-bold">{t('teamPermissions')}</h2><span className="text-sm text-[var(--fg-muted)]">{selectedCount}/{availableKeys.length}</span></div>
-          {canManage && <label className="team-permission-row"><span><strong>{t('selectAll')}</strong></span><input type="checkbox" checked={allOn} disabled={saving} onChange={() => setSelectedPerms(allOn ? new Set() : new Set(availableKeys))} /></label>}
-          <div className="team-permission-groups">
-            {permissionGroups.map(group => {
-              const keys = group.permissions.map(permission => permission.key);
-              const count = keys.filter(key => selectedPerms.has(key)).length;
-              return <section key={group.domain} className="team-permission-group">
-                <label className="team-permission-row"><span><h3>{permissionDomainLabel(t, group.domain)}</h3><small>{count}/{keys.length}</small></span><input type="checkbox" aria-label={permissionDomainLabel(t, group.domain)} checked={count === keys.length} ref={element => { if (element) element.indeterminate = count > 0 && count < keys.length; }} disabled={!canManage || saving} onChange={() => toggleDomain(group)} /></label>
-                {group.permissions.map(permission => <label key={permission.key} className="team-permission-row"><span><strong>{permissionLabel(t, permission.key, permission.label)}</strong><small>{permissionDescription(t, permission.key, permission.description)}</small></span><input type="checkbox" aria-label={permissionLabel(t, permission.key, permission.label)} checked={selectedPerms.has(permission.key)} disabled={!canManage || saving} onChange={() => togglePerm(permission.key)} /></label>)}
-              </section>;
-            })}
-          </div>
-          {error === 'foody_licence_required' ? <LicenceDenied rid={Number(restaurantId)} /> : error && <p role="alert" className="rounded-lg bg-[var(--danger-50)] p-4 text-[var(--danger-500)]">{error}</p>}
-          {canManage && editingRole && !isDefault && <Button variant="danger" className="mt-6 justify-self-start" disabled={editingRole.user_count > 0 || saving} title={editingRole.user_count > 0 ? t('cannotDeleteWithUsers') : undefined} onClick={() => setDeleteTarget(editingRole)}>{t('deleteRole')}</Button>}
-        </div>
-      </TeamEditor>}
-      <ConfirmDialog open={!!deleteTarget} onOpenChange={open => { if (!open) setDeleteTarget(null); }} title={t('deleteRole')}
-        description={t('deleteRoleConfirm').replace('{name}', deleteTarget?.name ?? '')} confirmLabel={t('deleteRole')} cancelLabel={t('cancel')} danger
-        onConfirm={() => { if (deleteTarget) void handleDelete(deleteTarget); }} />
-      <ConfirmDialog open={discardOpen} onOpenChange={setDiscardOpen} title={t('discardUnsavedChanges')}
-        description={t('discardUnsavedChanges')} confirmLabel={t('discardChanges')} cancelLabel={t('cancel')}
-        onConfirm={() => setShowEditor(false)} />
+      {showEditor && <PermissionSetEditor key={`${rid}:${editingRole?.id ?? 'new'}`} rid={rid} groups={permissionGroups} role={editingRole ?? undefined} canManage={canManage}
+        onClose={() => setShowEditor(false)} onSaved={saved => {
+          setRoles(previous => editingRole ? previous.map(role => role.id === saved.id ? saved : role) : [...previous, saved]);
+          setShowEditor(false);
+        }} onDeleted={id => { setRoles(previous => previous.filter(role => role.id !== id)); setShowEditor(false); }} />}
     </div>
   );
 }
