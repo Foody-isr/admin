@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "e33a4a17d54410fdda73118ca2caa01ad8abb0e9",
-  "documentationRevision": "04a9c133c6edd7bc48091a1009a2ec2b339e8b62707e3cdbadae7426e5d1393d",
+  "documentationRef": "4d2d25ba1d65126929ad7e75b9159b783e8f059b",
+  "documentationRevision": "92972099134848137d792844ba508b599afa49e7d0cf12ce1cdd2a462713d17d",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -12,15 +12,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/first-login.mdx",
-          "sha256": "f794b90d43df9fa37a97d558604ce8639af039a6b1ced8e7df2c62db9e2f7525"
+          "sha256": "b8db6e3ec9ddfafe2ab82a92434ad87865f25e6a5d2808c997f8bb636ac9d13d"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/first-login.mdx",
-          "sha256": "7f4ddd956dd8fded3b00c93771b1f664f112c51f1a55411469708af2ce81b013"
+          "sha256": "cc41ad8f653779fea971286c6bf4e1d833a19691e11dec6fb23c3917e63542a4"
         },
         "he": {
           "path": "src/content/help/he/getting-started/first-login.mdx",
-          "sha256": "ba2354633d6a918d3bbe692a5c826afb4c0bf45bf7c4e118f6222938fed40338"
+          "sha256": "5f86ecfe97f778bc7702f53ecdfef69e031e24c4270b588562a974b3e5f8dafa"
         }
       }
     },
@@ -31,15 +31,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/security.mdx",
-          "sha256": "292dbaec26edf3f9236056a4ce91fcacd02d2b80288906627b44e6e8bdeeee10"
+          "sha256": "7f41ecb883b7f23bb0f34b4b03da323e78aa1db18a70fa00a58a356a2e244da2"
         },
         "fr": {
           "path": "src/content/help/fr/account/security.mdx",
-          "sha256": "444683c5d85e4f5006f10e8b42d7e94f0709cd3508a1140fa07586f6107344ff"
+          "sha256": "6f10bc3271f378bea7b25227abdc3e8c772dfa1b7c398175e78b9a5e40aa2188"
         },
         "he": {
           "path": "src/content/help/he/account/security.mdx",
-          "sha256": "fe629a82b2100735ff88026958d0cfda50c11c0c5ecccb5fae2c1f333b335010"
+          "sha256": "8241d8058a9d0f80b0f911d80628aa8f3ff52bb48270d166feddaa0ce7e1449f"
         }
       }
     },
@@ -50,15 +50,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/invite-staff.mdx",
-          "sha256": "c16701f1d2a8d06161a37422ee2a41aa1b45c5a841828acaa51072c4d93777a0"
+          "sha256": "f6e4afc61e8cbf6da3e124b6f6ac1c9ca6639f0dbabd7f7f96841b904c63bb6e"
         },
         "fr": {
           "path": "src/content/help/fr/staff/invite-staff.mdx",
-          "sha256": "0e6a73e38b839db5c9e9c4b4b0d4cd37b80088a36ce41d9afe401549b4f42208"
+          "sha256": "dde7ed0c6d7ee42e0b0fcb18157bb868fe851359afb4631ee9707d6e13ca3fc9"
         },
         "he": {
           "path": "src/content/help/he/staff/invite-staff.mdx",
-          "sha256": "a7e947af19f2f4367fabc6132a498cd9fd99000a7f0d6c314858b24fc7aa6a16"
+          "sha256": "91b0e00973caaa6ee818e5206475b9dbc63ead732201e8990cd63b8724d601ce"
         }
       }
     },
@@ -69,15 +69,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/roles-and-permissions.mdx",
-          "sha256": "35c9c8f5cf839152d5218252ecf5d590e2426471ea4b766866a6d0506b0d9331"
+          "sha256": "0937d73490bc3f0fc6d28d47612cfaab319c24ca86e47b922fc3f34644eb38a9"
         },
         "fr": {
           "path": "src/content/help/fr/staff/roles-and-permissions.mdx",
-          "sha256": "197901cbe566e5bb48aab0e49cd89f41ecc7718028f4ff47bf1a321fd21d5da6"
+          "sha256": "13b3db97cbcf0db61ea75af049c71f3474d170f9392526b3a22405a4f56c5ad6"
         },
         "he": {
           "path": "src/content/help/he/staff/roles-and-permissions.mdx",
-          "sha256": "9cf76267a98aa7713afffddf64bc9ff257ace9cf0fcbb2cf7168fae43193964c"
+          "sha256": "9c1b84adac1b2e817c360607d1491c527c49eee5fe950211bd96902277b42a42"
         }
       }
     },
@@ -88,15 +88,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/devices-and-shifts.mdx",
-          "sha256": "91704c91ada10806e64b9180e55daf5b2a81e3affd81ac1747b153b586f85610"
+          "sha256": "b5ad05c90c83afc29cbbe6e1fb7b15b4cfd69e6f6206ccdf3acb6d6f146d48ca"
         },
         "fr": {
           "path": "src/content/help/fr/staff/devices-and-shifts.mdx",
-          "sha256": "f071d95b71cb6d18f8578a2c0eea9deb7a698202d1a81afaf385220e96e1c533"
+          "sha256": "034e510df74b60f7f71f84a1b1046efecfb8961ffdfad55b01ad0d35faa5057f"
         },
         "he": {
           "path": "src/content/help/he/staff/devices-and-shifts.mdx",
-          "sha256": "6059356a12eecc66c282551beeb0f32b11797970750956c2a646dc190310104c"
+          "sha256": "64a0409e638a82fe6f6b4bdf4e234fe5c9baf911b2f737ad43e82c6c1fd0aec2"
         }
       }
     },
@@ -468,15 +468,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/managing-orders.mdx",
-          "sha256": "6037d407e26a61fcfd2815913eb26eb1de6e294b6df01c5d51ff63d82dd692fb"
+          "sha256": "2eaba8aa87f42c7775937de324a71d2fb4d1518f311caa1696f2b3bb93452151"
         },
         "fr": {
           "path": "src/content/help/fr/orders/managing-orders.mdx",
-          "sha256": "fec1fbbe276f04f335ad8314c3e381f4c7c40668b3fa60606951cba4b2a637a8"
+          "sha256": "9f560dba809212760a68fae5e94d86b2484b650bea82121bf79a9d5a08da7c5f"
         },
         "he": {
           "path": "src/content/help/he/orders/managing-orders.mdx",
-          "sha256": "0b0eb731cb6117dab0495cb19ab6c7105f88cff2b5d470f7a957458972cdabc2"
+          "sha256": "7fa9b0f9a704a4e812148b2bc979bbce0d054fd51b736fc3f6dd1c3650680ef9"
         }
       }
     },
@@ -487,15 +487,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/how-payments-work.mdx",
-          "sha256": "783e931342f2a20492a7e3a07e0609dc5e26a98ca76642a535d7b197ba12a01a"
+          "sha256": "9f2194e9ec55bfe5d4c8b5610eaaed44b2bd0802c123316b5b3a50400539ab12"
         },
         "fr": {
           "path": "src/content/help/fr/payments/how-payments-work.mdx",
-          "sha256": "84931386125e89b0db157f0dca114d7f7ceb8225b4241e7c2e191fcda5433318"
+          "sha256": "521ce7d3313ecf019c612ee23717550e3e8b78a5dfd351ee3653421a7e3e99e0"
         },
         "he": {
           "path": "src/content/help/he/payments/how-payments-work.mdx",
-          "sha256": "8c5bacfea2a4e14811f5c99245cb66bd842c90ee0c7bfd73d5c9e784ea959755"
+          "sha256": "341ec7b9df227159291e5edddd5b9bb37ba78718a5309790dc0e1128839426fc"
         }
       }
     },
@@ -601,15 +601,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/order-types.mdx",
-          "sha256": "8211360020cf6f5c5c14f57c6f487c9d24dabe5c690b5520f4313e6cc8a93853"
+          "sha256": "53f42dac6c9f55b708e59f741b7d82c953646c90faea20dec2233dee76ecec08"
         },
         "fr": {
           "path": "src/content/help/fr/orders/order-types.mdx",
-          "sha256": "cdec87c7b5d2c25070ca04b11117d3934fce0c4581fb8e64f93275e7bd2d6982"
+          "sha256": "4ad7a981a5ebdeec675af578273b26fb1039642efdeacb1d36ad8167a52dd39f"
         },
         "he": {
           "path": "src/content/help/he/orders/order-types.mdx",
-          "sha256": "9aa81c6009bcf53e00f0f1b346f71a5f7d351db0bf4921d92d9f08d88c3582de"
+          "sha256": "7ac20a7a3e87ec2ff273fc9ce80c8768d60a30068baf9581ef49b838d8e2c46b"
         }
       }
     },
@@ -620,15 +620,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/taking-an-order-pos.mdx",
-          "sha256": "5b21e92780cf3a32247ad0ea54e241324ab15a850046b9a04c4a6d578216661e"
+          "sha256": "8f8436b77216dbab816d97f30f1676ad83cb2b7e4e0f9b677e7dae175c1dfee6"
         },
         "fr": {
           "path": "src/content/help/fr/orders/taking-an-order-pos.mdx",
-          "sha256": "585715f536d30b8030861488a617f2f602d33f2112c12cb47c078f72a79984dd"
+          "sha256": "6bcf397a340639b1ad0ee2de1484aed2819c3d924fcbdb681af7b70fab5dc3d0"
         },
         "he": {
           "path": "src/content/help/he/orders/taking-an-order-pos.mdx",
-          "sha256": "7a869903b9667be8d32c4e5a2193847d939c91dc71d64effb46029920a125f54"
+          "sha256": "fe42e1e39d5105c9f1e19a7874cec5da54f2bb780478a4c4aef5261239be9b10"
         }
       }
     },
@@ -677,15 +677,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/tables-floors/floor-plans.mdx",
-          "sha256": "f45319023d52c820b3f933b5a89966461d779a80a0149497b3acab3c32d68116"
+          "sha256": "5aa3c65fabaed68b12aaedfe43ae77472b7a3dae12730cc94140d7d0208fa83a"
         },
         "fr": {
           "path": "src/content/help/fr/tables-floors/floor-plans.mdx",
-          "sha256": "a85443c5825de899140e31ee267832b6394971c6b65fbda132947a3340709b76"
+          "sha256": "d61e260578fab5de666ab32cdb3595b10737283e6a7d320840fc5926eca6c492"
         },
         "he": {
           "path": "src/content/help/he/tables-floors/floor-plans.mdx",
-          "sha256": "e6a8e50cabf64d4c7aabbde07ae99c92c0d32c4d8ad72d375da6aeb58472a9d2"
+          "sha256": "53356d9550782cd69c7fe56f1d4b3159b7a4fff0e0805e717b5a3a4c45f5eba7"
         }
       }
     },
@@ -791,15 +791,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/dispatch-and-routes.mdx",
-          "sha256": "1821f671eab705381ed1b0d0bd15cf86573d6e6a2739843fc83469599da358a3"
+          "sha256": "cc42d1c7dda61608f3417ed67a42dd9dadbff405b34553a0c69c114e7b51fd6c"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/dispatch-and-routes.mdx",
-          "sha256": "74cd6102647db5415e1ae11857de727e38da34643e9fa10bce1c13dc6c87fef3"
+          "sha256": "3178da07125d63c491cfddc552ac453173d24408deb4559b0fc2a2a7225ed5a4"
         },
         "he": {
           "path": "src/content/help/he/delivery/dispatch-and-routes.mdx",
-          "sha256": "385408df256150dd29775e76c0d3c4d219adaf664e124cf4e8177f667a9fe582"
+          "sha256": "334d8ac94b38733e72093f0693d4f1622af1feaf882e3709141e4bb2a9678af9"
         }
       }
     },
@@ -1133,15 +1133,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/restaurant-profile.mdx",
-          "sha256": "5ca342f32882c123618672d09d93fc469786ad74ec5f2a89171cd98e5d2e79ba"
+          "sha256": "3fb1028b600d0b420f523c901d9bdfcf377f52754821d153dcda45e2475bd9dd"
         },
         "fr": {
           "path": "src/content/help/fr/settings/restaurant-profile.mdx",
-          "sha256": "d5622d1d1b125aeff365c29d5590e95c8aa196a832d499138694399a4c62c874"
+          "sha256": "334344f6adeeb2619c9e9ee60fe1bafef970acfdef6228f3ed8fd79b84f82d05"
         },
         "he": {
           "path": "src/content/help/he/settings/restaurant-profile.mdx",
-          "sha256": "759fdcd9e54580d709f60db2869a3130f8e71d30c064aed90c57caafa0e904bb"
+          "sha256": "6d642f462ac8362efa89a31b983da130b0e94678d4335a724947bd21962bce76"
         }
       }
     },
@@ -1152,15 +1152,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/fulfillment-and-ordering.mdx",
-          "sha256": "11b26c150067421a9b44ea0f9e1a36f7578f6f4d55f394c1a55752f8d3582f95"
+          "sha256": "49373e6dbc383bae5f7960b455d7a60ee62d26aa826d31f8ac47c6adb3129e70"
         },
         "fr": {
           "path": "src/content/help/fr/settings/fulfillment-and-ordering.mdx",
-          "sha256": "b422661c4a1d470790efd4d1dc0e06223f8942fd62ad146f9754c342a1588100"
+          "sha256": "0d3b1c99c0fbe77846a79b01ad379affe7b094d806f6afeef401a83b2b707873"
         },
         "he": {
           "path": "src/content/help/he/settings/fulfillment-and-ordering.mdx",
-          "sha256": "7c5032ed8ab61ec071ee8be74153e0cfba1af2da82c9315a878235a4f70b9577"
+          "sha256": "ca9792ce299a6fd97a34049d8d83f97355bf771923b77a3650025aeb77055d5c"
         }
       }
     },
@@ -1190,15 +1190,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/tables-floors/staff-and-assistance.mdx",
-          "sha256": "56a8fe0ad97855292917b42bcec361bc8574c1263d0d7955379b2c815d5c4a72"
+          "sha256": "4213ec1481226b9b6973d1ad03dcf70cadd327e8f8d85f5e86017a64b31eb665"
         },
         "fr": {
           "path": "src/content/help/fr/tables-floors/staff-and-assistance.mdx",
-          "sha256": "9d84f8bc5bd979323fc20aae84d4368664a0177b5d71537014bbab30e4dc02d3"
+          "sha256": "8678f30d3eaf097ad3c6b7b43c69a5d28f86e7721f29e0e02f681a611024ac25"
         },
         "he": {
           "path": "src/content/help/he/tables-floors/staff-and-assistance.mdx",
-          "sha256": "0df29858ee56d18fa03655c7c53e284f7e5e6a383b7c542a437946a7bc4dc684"
+          "sha256": "88e1639a2145b170f824a37f2f23617cccb13b8280de7585ab296b87bdb5c9ff"
         }
       }
     },
@@ -1209,15 +1209,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "bc7eb7bd791c7f65c44ffd2bc9d64b5d3b5c2449bb6f3ab5ef875e767099fb34"
+          "sha256": "3ee0f714e9a449760bb9eeabd4dc2cfed7736be45dd53585a5bb0568f5554eb5"
         },
         "fr": {
           "path": "src/content/help/fr/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "ee947d9e948e07d8694ea7d5ee7c36903bbc70d12232bd9d04252baa09903841"
+          "sha256": "a1c79e94d6b68458f3273fec0cdff35c2d305289ea09bb90717c0b66d03fbf60"
         },
         "he": {
           "path": "src/content/help/he/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "e3f4594ce0afd5ee400e42a978978e1f0e75f266b8e0c3d6e6ce757e185d949e"
+          "sha256": "0c7baaf4919e932989508aa17a739b913222add98adf1a7a36feec7988a74628"
         }
       }
     },
@@ -1304,15 +1304,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/move-and-merge-bills.mdx",
-          "sha256": "3cc07bf87c9a740ebf8f0bea35f02e90dee6e5381a36de1f1ed3dca92acfc74f"
+          "sha256": "4ef7572476739ad30be4215c6d4f01b997cc854b1b62568a617babb15993b7d4"
         },
         "fr": {
           "path": "src/content/help/fr/orders/move-and-merge-bills.mdx",
-          "sha256": "3e7391e8b70d34f1c3bc335f091bbd591a3a8b2be3b205d3a82116a2f28c5a1f"
+          "sha256": "c2e266b38fbc6432abd18d4880d38f6486bfaa2ae2a1ef6222968c750b5e54e6"
         },
         "he": {
           "path": "src/content/help/he/orders/move-and-merge-bills.mdx",
-          "sha256": "f0a22d1065a385565c60f3c797d7e768456e863d6f22a457e7aed5cc7b6302c3"
+          "sha256": "3baf21c30c0645ae32d9e4e1f5e67c2958f295fd892a5833648c351145b5d96f"
         }
       }
     },
@@ -1361,15 +1361,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/pos-checkout.mdx",
-          "sha256": "dd41a2bf00c01d5dbd400a18f4e392fd106251242dc1805f775c14f6e7adb7ad"
+          "sha256": "4f1e28b88cbeeb9afa07a4863956d452c25cb4fe6d66dbc4c020397f48bef8a2"
         },
         "fr": {
           "path": "src/content/help/fr/payments/pos-checkout.mdx",
-          "sha256": "70f9f92773185900ed7f81e69982a36f196cbb83cabe3fea8e6533e36266e49a"
+          "sha256": "4634faf20c0a5713f6cc55313de5054688f958212c9e6d8ca2598518d4b94345"
         },
         "he": {
           "path": "src/content/help/he/payments/pos-checkout.mdx",
-          "sha256": "fe7f1558bb3d15023eeea52914a80ccefc08cd4fba804da6e4b007d7202ec0ac"
+          "sha256": "42a215df5228e3f3fe5062e30b75fad563921e9e10c6cd92565eb49e28045001"
         }
       }
     },
@@ -1380,15 +1380,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/victa-mini.mdx",
-          "sha256": "05ec0bb22d3f2384a91dd30ff51072d96f982d6259a5ebde4b738703ccac5ab1"
+          "sha256": "ac01a78b14e587d0c10d3ff09e2c5bf06b130886a75dfc07d3dc412558d6f406"
         },
         "fr": {
           "path": "src/content/help/fr/payments/victa-mini.mdx",
-          "sha256": "518abffb5214a18e90bf01929150753ef02c9397af1981cb66667be462520ff6"
+          "sha256": "172304dd86c439d4fd5ddf8d772480bbee0fb4defa8e40935487971a7584a133"
         },
         "he": {
           "path": "src/content/help/he/payments/victa-mini.mdx",
-          "sha256": "eaa4f26494421835005b3a4a05029b12e62fc4d19fbf4507a7dfe898e766e816"
+          "sha256": "2a5a48f621be194aefc2ae1be0adb2b35c1e2b1c5843f6672ad25ad80f324e82"
         }
       }
     },
@@ -1418,15 +1418,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/pos-workspace.mdx",
-          "sha256": "90ded40668dd2e5cd448d94deb6d06ce1801f0cac0b277de2fa3065f6a0109c1"
+          "sha256": "ca5fa8e89d8e0a73317e503bfc80ab67b694cbd36aabf23e1c34f0a42bf693d1"
         },
         "fr": {
           "path": "src/content/help/fr/settings/pos-workspace.mdx",
-          "sha256": "7410274b30230c32de5a22a13bd56b5d894fceb3892308f250afdd67c6539acc"
+          "sha256": "c84b5d5a14990d536ab6a7c6f31ceda2f773c7546cf60a9e32444f5e49a36fa5"
         },
         "he": {
           "path": "src/content/help/he/settings/pos-workspace.mdx",
-          "sha256": "7a68f53d45d836d1e601d0aab5dd480f435604c642f01a44dd57fb73dac3ac36"
+          "sha256": "d2092847244601141234ac308b7ec8130826d3b9d252e9741268b1bc4b677379"
         }
       }
     },
@@ -1589,15 +1589,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/providers-and-cibus.mdx",
-          "sha256": "cc0787c028e83cc70b2b34b3f346cf7a949a3860ec46663fd5d089967145d9a0"
+          "sha256": "cf21e4bfa2dbce8b44fc907702ed4357426583ad2920b91e11bc298a53ca2ec8"
         },
         "fr": {
           "path": "src/content/help/fr/payments/providers-and-cibus.mdx",
-          "sha256": "8b70575e40d49b5419ac150aa1a0fb1635345231d97ed93892a42a0ae6f9a0ab"
+          "sha256": "9eb0ae7dc415e06f1168519f87d896ba7d2303a6bdd8d277bdea8882d0d620cb"
         },
         "he": {
           "path": "src/content/help/he/payments/providers-and-cibus.mdx",
-          "sha256": "70ae2ce057ce782337572bee750763ac88e78366bf69bac28cea1774a712487c"
+          "sha256": "f7eb27462285cf61461672b8f9aa800beb7686a93a9890d38a20313ac9d87237"
         }
       }
     },
@@ -1665,15 +1665,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/online-ordering.mdx",
-          "sha256": "157bdb6c7b40935bd812c9ed2ed7d6c6fdb063f990639540340c128984f15609"
+          "sha256": "630e42488af4e7a73d347c9da5a9ce25997f4bc8ff10b8b93fb2c7a4aec37b24"
         },
         "fr": {
           "path": "src/content/help/fr/guest/online-ordering.mdx",
-          "sha256": "db3f60347702b483d7644a8bdb5960c76ba882d34a9ba1f31d5ee11e143cca50"
+          "sha256": "e23494cbb0226e4c9e535847f65c7566353019d360eeee85ad8ec51d8ed56de1"
         },
         "he": {
           "path": "src/content/help/he/guest/online-ordering.mdx",
-          "sha256": "ca3fa86ddecc2bc8e3f7b2fbcbbc117c4d8121b704e04257c9561eb81b9da85d"
+          "sha256": "4ee1370d9a70f2a7f9d47bdaea8b719beca49b12197c8f34c8ca44c5a95c0781"
         }
       }
     },
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/access-and-dashboard.md",
-          "sha256": "8a91948bb7caa5f9429884edec732db9769696d51432f14c1e2fcee5d9a1b36c"
+          "sha256": "4043957c5ead885006cd0e41522866b2106415b2954ec7387edfb3edb3f0f03e"
         },
         "fr": {
           "path": "docs/help/internal/fr/access-and-dashboard.md",
-          "sha256": "de2cb59df6f1a27036ed7ad48733a48c5e7075902375fbd430b0903d7532f67d"
+          "sha256": "e1e0632ce622946019ba09d6769cf7d74967e9919b64d7820be55cdbfc814132"
         },
         "he": {
           "path": "docs/help/internal/he/access-and-dashboard.md",
-          "sha256": "2a63926d5dec51536d49e23f1a03820278a5ecfa2069ac1f05833ecfc9f64c62"
+          "sha256": "eefa656c51776fdc41f261c1cee4248ff71775048ec055e3dd521e7e8b143b23"
         }
       }
     },
@@ -1874,15 +1874,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/api-and-release.md",
-          "sha256": "15a69996bcf890d755de8cbeaaa015b6ea1e492c15db27f8791f41845409b409"
+          "sha256": "fe089288109a178512648df111385a3835b85e7a36c4ec0912ae9eb5ba9c61e0"
         },
         "fr": {
           "path": "docs/help/internal/fr/api-and-release.md",
-          "sha256": "9df3be3bcef0d183789fd728a48d4416993aafa1c526ad8779613a79afc96a27"
+          "sha256": "03a30651bb1f3ce848c5b3348f6f823d6335c2c44d647bab77dd0b67cb254130"
         },
         "he": {
           "path": "docs/help/internal/he/api-and-release.md",
-          "sha256": "b8b48c61e1c959250440f0ad59414dd779441cb705699c07c5de8aa83001af43"
+          "sha256": "ef10f6ce85c28e054a61aa07a929cb12d8716deb36c783e66294d60f57920b66"
         }
       }
     },
@@ -1912,15 +1912,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/shared-runtime.md",
-          "sha256": "1a5cd105def2b55b39615ec78d56e90b35fd661e3e99bbb8d507d6d7458c5ad3"
+          "sha256": "050a7d5de406a0ca2ceeff99203ebbcfb9d32dcd0ec0252500b06c3f5ff0b3c1"
         },
         "fr": {
           "path": "docs/help/internal/fr/shared-runtime.md",
-          "sha256": "3c813f10091fa7facf742ecfc2f51d6be521fc8ba7c27b9634c19954455f4151"
+          "sha256": "f10c1ea4d1214c6cae73dc7c3f9629c9371a410ee43bb4111d6712166f4339fe"
         },
         "he": {
           "path": "docs/help/internal/he/shared-runtime.md",
-          "sha256": "b13762d4312e77f8a1f1722a03355aea15e1e18157d5d4d486a66027c6f4994b"
+          "sha256": "99479545fa9a88be6a78746ceb2df6e0d33880ddca9209b789d30ce70219c870"
         }
       }
     },
@@ -2102,15 +2102,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/end-of-day.mdx",
-          "sha256": "c51cd9a915ff69f1ecd8239ce0d65454e36b0bb3d57716ba13dbbc55a257a9b3"
+          "sha256": "dd43b22e9adafc003970910c31548e0475d225c02860bda9a1fd8d4c93e6dfce"
         },
         "fr": {
           "path": "src/content/help/fr/payments/end-of-day.mdx",
-          "sha256": "f87537e6f86fbf6bd01ce6a171e1d0c4b20abef24ca0ec9774086bf6c5e3d27b"
+          "sha256": "d9adba9bce8aaf43f416b76286ab6d1ba7e92d2ca70edcca00b9807de0b05d3d"
         },
         "he": {
           "path": "src/content/help/he/payments/end-of-day.mdx",
-          "sha256": "832da8c676158f8edd7a206e767d208ce1d7bfd26ef0bde9ea00d1fd9acfb4bd"
+          "sha256": "8ba0e0eb93fe66108ab66b73595a04563237344ed2c1674eb21ea15aa261b764"
         }
       }
     },
@@ -2140,15 +2140,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/transactions.mdx",
-          "sha256": "915cff29138a8f2ee04a9b08fa144ea48dc67e0e221667fda7ddca6503246b76"
+          "sha256": "13fc25f75e80f21c23ce7472bac3fb248ed0806dab7672718d3a5f2be7053061"
         },
         "fr": {
           "path": "src/content/help/fr/payments/transactions.mdx",
-          "sha256": "9ab2ccafe4d65225e4d6d5cb29abc2f90dd9942aa09dca55deee853f27cf2373"
+          "sha256": "eb9401bc9ccf73f0a39bd700d6810c711cb7a1ba2a82f837b29590411a4c268c"
         },
         "he": {
           "path": "src/content/help/he/payments/transactions.mdx",
-          "sha256": "bc6edcf4cab62c1fd0caa3ea4c6098c0f1ac9c133a27995f1a0b35e1bf3396a9"
+          "sha256": "14d89aad2b3c1079b2db5072a5e170eab81e6f8e023c542e0446a88c268f50a9"
         }
       }
     },
@@ -2159,15 +2159,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "bb5f26eb7c0b66f0ae266fbd6fbf9c8703587890423d9a9bb28035b4da6642f7"
+          "sha256": "b28cfdbed6d8263879c2b6fc25a9c18bee280da2980988e07600d40a24cec2fb"
         },
         "fr": {
           "path": "src/content/help/fr/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "1202da79f8ae87b646cfb0138eae2cc3581d9f9331e98a14319b884514afe30c"
+          "sha256": "7bad4dba80a8922b9c1a5d1fd10c3cba1ed802e13a629bd7921c5182a00b06cf"
         },
         "he": {
           "path": "src/content/help/he/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "3e4264f4a70f3d62b1ce57e03f790bdce9b3b03d24b750b3a7fd1023ecab98ae"
+          "sha256": "338c058088ea676134a99b51e3e4779a8f3e9fa49906de0212eead1bf3d0e51b"
         }
       }
     },
@@ -2902,7 +2902,7 @@
       ]
     },
     "src/app/[restaurantId]/layout.tsx": {
-      "sha256": "e199cb3a012ce3beee4259b9c960c939e43566a2701ce716f8c0e1b789593dd1",
+      "sha256": "fcbaf94c3f0c2f5824312f30908cb71bac470e4812edceef044ccdd198bcac93",
       "features": [
         "delivery-dispatch",
         "payments-transactions"
@@ -3341,7 +3341,7 @@
       ]
     },
     "src/app/[restaurantId]/roles/page.tsx": {
-      "sha256": "84fc03d7c2152da4ee2460a652b550eaee0b2a5afff27c71d27f58c6cb33ca49",
+      "sha256": "68a1fc41a10a95c1b082fdc94efe4f3d6a851261840e234459cdbd23b4b4f322",
       "features": [
         "staff-roles"
       ]
@@ -3710,7 +3710,7 @@
       ]
     },
     "src/app/[restaurantId]/staff/page.tsx": {
-      "sha256": "ece0aaf0aba93d1b61d6d11cf730e645cf05a267244e828effdad23c842b441b",
+      "sha256": "121f7e9f937d5ee2960b53b3d3989740ebce65567e7882e2c20d213a50923f55",
       "features": [
         "staff-invitations"
       ]
@@ -3820,7 +3820,7 @@
       ]
     },
     "src/app/login/page.tsx": {
-      "sha256": "de7f422c2cf750ba22dbe1170fb976c73a8ccdf1e8281eb7478b49dfd3f0e4bf",
+      "sha256": "bf32d40c1b45b1bb111438fc68d105513edab5ac4c6752fd06d4f8df240fe4c2",
       "features": [
         "account-access"
       ]
@@ -3838,7 +3838,7 @@
       ]
     },
     "src/app/select-restaurant/page.tsx": {
-      "sha256": "55b839f3b4cc7b9d81a22ae6292ad18f26c651a8dc0d384ecfd3142d5b3efbb8",
+      "sha256": "f9976f5dc7e8d48d6e4cb7f18ba0c786a50a4fe98206c3bfe448ce57ee8d2470",
       "features": [
         "account-access"
       ]
@@ -3939,7 +3939,7 @@
       ]
     },
     "src/components/RestaurantAccountMenu.tsx": {
-      "sha256": "70ff8e06518e4515ef28af34f3c855c33dc29df2b14fe53ff9780503d331d600",
+      "sha256": "77811455a4b1ff703c41aa731f3cd6cc84282be1e9337eb0f07bb23db33e07f0",
       "features": [
         "account-access"
       ]
@@ -6877,7 +6877,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "0a9c8be9efaa3f5b1501c20909872b32b2a7fab2ddd6e92f59a9d7b423a81e84",
+      "sha256": "a44f952b9af02bc28a8aefa33928c0740e668f79c53743b99814f9b371138e37",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7105,7 +7105,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "793104e175a0e281a37f08d86a82f79a9e7dfaa1d3b300f7fb6dead3c00dbc08",
+      "sha256": "2e36c7fae6531a229f884cf5447fb7f56e8407a66b58ef9152389878f9c953f3",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -7599,7 +7599,7 @@
       ]
     },
     "src/lib/permission-i18n.ts": {
-      "sha256": "1e3b401354c5cf55a48fdf386c61195a42cc9b25be285fcdb729544a832d0476",
+      "sha256": "b1971d263d75b25834812040004f0b4329a11eff41f3e89ea6d50834c9008bd5",
       "features": [
         "shared-runtime"
       ]
@@ -13152,6 +13152,8 @@
         "name",
         "nameIsRequired",
         "retry",
+        "roleMfaAccountNote",
+        "roleMfaTitle",
         "selectAll",
         "selectAtLeastOnePermission",
         "systemDefaultNoRename",
@@ -15010,6 +15012,8 @@
         "resendSetupInvite",
         "retry",
         "role",
+        "roleMfaAccountNote",
+        "roleMfaTitle",
         "search",
         "shiftReports",
         "staffActionError",
@@ -15023,7 +15027,9 @@
         "teamEmployees",
         "teamInviteDescription",
         "teamJob",
-        "teamProfile"
+        "teamPermissions",
+        "teamProfile",
+        "viewRolePermissions"
       ],
       "actions": [
         "handleInvite",
@@ -15422,7 +15428,6 @@
         "loading",
         "noLinkedRestaurants",
         "restaurant",
-        "restaurantDetailsUnavailable",
         "restaurantPortal",
         "retry",
         "signOut"
@@ -27818,6 +27823,21 @@
         "saved",
         "submitted"
       ]
+    },
+    {
+      "id": "foodyadmin:src/lib/permission-i18n.ts:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/lib/permission-i18n.ts",
+      "line": 1,
+      "features": [
+        "shared-runtime"
+      ],
+      "labels": [
+        "roleMfaApp",
+        "roleMfaOptional",
+        "roleMfaRequired"
+      ],
+      "actions": []
     }
   ]
 }

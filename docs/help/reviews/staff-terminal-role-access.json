@@ -1,0 +1,71 @@
+{
+  "reason": "The change displays the restaurant’s existing role permissions and sign-in requirement in team screens and lists support restaurants for the authenticated platform operator. This file’s other business features, forms, notifications and API requests keep their existing behavior.",
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/layout.tsx",
+      "baseSha256": "e199cb3a012ce3beee4259b9c960c939e43566a2701ce716f8c0e1b789593dd1",
+      "sha256": "fcbaf94c3f0c2f5824312f30908cb71bac470e4812edceef044ccdd198bcac93",
+      "features": [
+        "delivery-dispatch",
+        "payments-transactions"
+      ],
+      "disposition": "no-user-impact"
+    },
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "0a9c8be9efaa3f5b1501c20909872b32b2a7fab2ddd6e92f59a9d7b423a81e84",
+      "sha256": "a44f952b9af02bc28a8aefa33928c0740e668f79c53743b99814f9b371138e37",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact"
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "793104e175a0e281a37f08d86a82f79a9e7dfaa1d3b300f7fb6dead3c00dbc08",
+      "sha256": "2e36c7fae6531a229f884cf5447fb7f56e8407a66b58ef9152389878f9c953f3",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact"
+    },
+    {
+      "path": "src/lib/permission-i18n.ts",
+      "baseSha256": "1e3b401354c5cf55a48fdf386c61195a42cc9b25be285fcdb729544a832d0476",
+      "sha256": "b1971d263d75b25834812040004f0b4329a11eff41f3e89ea6d50834c9008bd5",
+      "features": [
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact"
+    }
+  ]
+}
