@@ -64,6 +64,7 @@ export function createFixture({ empty = false, denied = false, fail = false, per
     const u=new URL(url,'http://127.0.0.1');const p=u.pathname.replace(/\/$/,'');const q=u.searchParams;
     if(fail && !['/api/v1/users/me','/api/v1/restaurants/1'].includes(p)) return {status:503,json:{error:'Fixture unavailable'}};
     if(method==='OPTIONS') return {status:204};
+    if(method==='GET' && /^\/api\/v1\/restaurants\/\d+\/support-status$/.test(p)) return {json:{expires_at:null}};
     if(p==='/api/v1/auth/security' && method==='GET') return {json:{enabled:true,mfa_verified:true}};
     if(method!=='GET') {
       writes.push(p);

@@ -75,7 +75,7 @@ export default function LoginPage() {
   }, []);
 
   const routeAfterLogin = (restaurantIds: number[], role: string) => {
-    if (role === 'superadmin') router.push(invitedBillingPath(restaurantIds) ?? '/select-restaurant');
+    if (role === 'superadmin') router.push('/select-restaurant');
     else if (restaurantIds.length === 0) setError(t('noRestaurantAssigned'));
     else router.push(invitedBillingPath(restaurantIds) ?? (restaurantIds.length === 1 ? restaurantHomePath(restaurantIds[0], role) : '/select-restaurant'));
   };

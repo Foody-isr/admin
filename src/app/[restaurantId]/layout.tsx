@@ -15,6 +15,7 @@ import { SidebarProvider, useSidebar } from '@/lib/sidebar-context';
 import Sidebar from '@/components/Sidebar';
 import { SettingsBreadcrumb } from '@/components/settings/SettingsBreadcrumb';
 import TopBar from '@/components/TopBar';
+import { SupportPresence } from '@/components/SupportPresence';
 import { useDesktopNavigation } from '@/components/common/NavigationFrame';
 import PermissionRouteGuard from '@/components/PermissionRouteGuard';
 import { PushResync } from '@/components/common/PushResync';
@@ -86,7 +87,7 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
       router.push('/login');
       return;
     }
-    if (!Number.isSafeInteger(restaurantId) || restaurantId <= 0 || (user?.role !== 'superadmin' && !restaurantIds.includes(restaurantId))) {
+    if (!Number.isSafeInteger(restaurantId) || restaurantId <= 0 || user?.role === 'superadmin' || !restaurantIds.includes(restaurantId)) {
       router.push('/select-restaurant');
       return;
     }
@@ -294,6 +295,7 @@ function RestaurantShell({
           <div id="workspace-content" tabIndex={-1}
             className={`min-w-0 px-4 pt-6 pb-[max(var(--s-6),var(--safe-bottom))] sm:px-6 lg:px-8 lg:pt-8 ${courierPreview ? "flex h-[calc(100dvh-var(--topbar-total-h))] flex-col lg:h-dvh" : ""}`}
           >
+            <SupportPresence key={restaurantId} restaurantId={restaurantId} />
             <SettingsBreadcrumb restaurantId={restaurantId} />
             <DeliveryNavigation rid={restaurantId} pathname={pathname} access={restaurant.module_access} />
             {courierPreview ? <div className="min-h-0 flex-1 [--courier-height:100%]">{children}</div> : children}
