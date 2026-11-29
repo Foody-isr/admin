@@ -3241,10 +3241,48 @@ export async function getPosDownloads(): Promise<POSDownloads> {
 
 // ─── Restaurant ───────────────────────────────────────────────────────────────
 
-/** Returns the restaurants this authenticated account may select. */
-export async function listAccessibleRestaurants(): Promise<Restaurant[]> {
-  const { restaurants } = await apiFetch<{ restaurants: Restaurant[] }>('/api/v1/restaurants');
-  return restaurants;
+export interface SupportRestaurant { id: number; name: string }
+export interface SupportVisit {
+  session: { id: string; restaurant_id: number; ticket: string; expires_at: string };
+  restaurant: SupportRestaurant;
+  terminals: { name: string; authorized: boolean; last_used_at: string | null }[];
+  devices: { id: string; name: string; last_seen_at: string | null }[];
+  roles: { name: string; permissions: string[] }[];
+}
+
+const supportPath = '/api/v1/platform-support';
+
+/** Returns only the active support deadline for this restaurant's staff. */
+export async function getSupportDeadline(restaurantId: number): Promise<string | null> {
+  const status = await apiFetch<{ expires_at: string | null }>(`/api/v1/restaurants/${restaurantId}/support-status`, restaurantId);
+  return status.expires_at;
+}
+
+/** List names available to the authenticated Foody support operator. */
+export async function listSupportRestaurants(): Promise<SupportRestaurant[]> {
+  return (await apiFetch<{ restaurants: SupportRestaurant[] }>(supportPath + '/restaurants')).restaurants;
+}
+
+/** Restore the visit bound to this sign-in, if it is still active. */
+export async function currentSupportVisit(): Promise<SupportVisit | null> {
+  const data = await apiFetch<SupportVisit | { session: null }>(supportPath + '/session');
+  return data.session ? data as SupportVisit : null;
+}
+
+/** Start a ticketed, restaurant-scoped diagnostic session. */
+export function startSupportVisit(restaurantId: number, ticket: string): Promise<SupportVisit> {
+  return apiFetch(supportPath + '/sessions', undefined, { method: 'POST', body: JSON.stringify({ restaurant_id: restaurantId, ticket }) });
+}
+
+/** Close only the visit displayed to this operator. */
+export function endSupportVisit(id: string): Promise<void> {
+  return apiFetch(supportPath + '/sessions/' + encodeURIComponent(id), undefined, { method: 'DELETE' });
+}
+
+/** Apply the single device setting available in a support visit. */
+export function renameSupportDevice(visitId: string, deviceId: string, name: string): Promise<void> {
+  return apiFetch(supportPath + '/sessions/' + encodeURIComponent(visitId) + '/devices/' + encodeURIComponent(deviceId) + '/name', undefined,
+    { method: 'PATCH', body: JSON.stringify({ name }) });
 }
 
 export async function getRestaurant(id: number): Promise<Restaurant> {

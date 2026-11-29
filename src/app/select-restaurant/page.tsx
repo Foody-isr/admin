@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, LoaderCircle, Store } from 'lucide-react';
 import AccessShell from '@/components/brand/AccessShell';
 import FoodyAdminBrand from '@/components/brand/FoodyAdminBrand';
-import { getStoredRestaurantIds, getStoredUser, getRestaurant, listAccessibleRestaurants, type Restaurant, isAuthenticated, canAccessAdmin, logout } from '@/lib/api';
+import PlatformSupport from '@/components/PlatformSupport';
+import { getStoredRestaurantIds, getStoredUser, getRestaurant, type Restaurant, isAuthenticated, canAccessAdmin, logout } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { restaurantHomePath } from '@/lib/courier-access';
 
@@ -15,6 +16,7 @@ type RestaurantChoice = { id: number; restaurant?: Restaurant };
 export default function SelectRestaurantPage() {
   const router = useRouter();
   const { t } = useI18n();
+  const [isSupport, setIsSupport] = useState(false);
   const [choices, setChoices] = useState<RestaurantChoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -25,14 +27,12 @@ export default function SelectRestaurantPage() {
     const user = getStoredUser();
     const ids = getStoredRestaurantIds();
     if (!canAccessAdmin(user, ids)) { logout(); router.replace('/login'); return; }
-    const platformAccess = user?.role === 'superadmin';
-    if (!platformAccess && ids.length === 1) { router.replace(restaurantHomePath(ids[0], user?.role ?? '')); return; }
+    if (user?.role === 'superadmin') { setIsSupport(true); return; }
+    if (ids.length === 1) { router.replace(restaurantHomePath(ids[0], user?.role ?? '')); return; }
     let active = true;
     setLoading(true);
     setLoadFailed(false);
-    const request = platformAccess
-      ? listAccessibleRestaurants().then(restaurants => restaurants.map(restaurant => ({ id: restaurant.id, restaurant })))
-      : Promise.allSettled(ids.map(id => getRestaurant(id))).then(results => results.map((result, index) => ({
+    const request = Promise.allSettled(ids.map(id => getRestaurant(id))).then(results => results.map((result, index) => ({
         id: ids[index], restaurant: result.status === 'fulfilled' ? result.value : undefined,
       })));
     request.then(list => { if (active) setChoices(list); })
@@ -41,6 +41,7 @@ export default function SelectRestaurantPage() {
     return () => { active = false; };
   }, [router, attempt]);
 
+  if (isSupport) return <AccessShell><PlatformSupport /></AccessShell>;
   const incomplete = choices.some(choice => !choice.restaurant);
   return <AccessShell>
     <div className="w-full max-w-md">

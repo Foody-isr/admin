@@ -27,12 +27,47 @@ for (const membershipIds of [[], [1]]) {
       localStorage.setItem('foody_restaurant_user', JSON.stringify({ id: 92, full_name: 'Foody Support', role: 'superadmin' }));
       localStorage.setItem('foody_restaurant_ids', JSON.stringify(ids));
     }, membershipIds);
-    await page.route('**/api/v1/restaurants', route => route.fulfill({json: {restaurants: [{id: 2, name: 'Synthetic support restaurant'}]}}));
-    await page.goto('/login');
+    const restaurant = { id: 2, name: 'Synthetic support restaurant' };
+    let open = false;
+    let device = 'Front tablet';
+    const cashRequests: string[] = [];
+    page.on('request', request => { if (/\/api\/v1\/restaurants\/2\/(orders|transactions)/.test(request.url())) cashRequests.push(request.url()); });
+    await page.route('**/api/v1/platform-support/**', async route => {
+      const path = new URL(route.request().url()).pathname.split('/platform-support/')[1];
+      const method = route.request().method();
+      if (path === 'restaurants') return route.fulfill({ json: { restaurants: [restaurant] } });
+      if (path === 'sessions' && method === 'POST') {
+        expect(route.request().postDataJSON()).toEqual({ restaurant_id: 2, ticket: 'SUP-42' });
+        open = true;
+      }
+      if (path === 'sessions/visit-1/devices/tablet-1/name' && method === 'PATCH') {
+        device = route.request().postDataJSON().name;
+        return route.fulfill({ status: 204 });
+      }
+      if (path === 'sessions/visit-1' && method === 'DELETE') {
+        open = false;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ json: open ? {
+        session: { id: 'visit-1', restaurant_id: 2, ticket: 'SUP-42', expires_at: new Date(Date.now() + 1_800_000).toISOString() },
+        restaurant, terminals: [], devices: [{id:'tablet-1', name:device, last_seen_at:null}], roles: [],
+      } : { session: null } });
+    });
+    await page.goto(membershipIds.length ? '/2/dashboard' : '/login');
     await expect(page).toHaveURL('/select-restaurant');
-    await page.getByRole('button', {name: 'Synthetic support restaurant'}).click();
-    await expect(page).toHaveURL(/\/2(?:\/dashboard)?\/?$/);
-    await expect(page.locator('main')).toBeVisible();
+    await page.getByRole('combobox', {name: 'Choose a restaurant'}).selectOption('2');
+    await expect(page.getByRole('button', {name:'Start support session'})).toBeDisabled();
+    await page.getByLabel('Support ticket reference').fill('SUP-42');
+    await page.getByRole('button', {name:'Start support session'}).click();
+    await expect(page.getByRole('heading', {name: restaurant.name})).toBeVisible();
+    await page.getByRole('button', {name:'Rename device'}).click();
+    await page.getByLabel('Device name').fill('Bar tablet');
+    await page.getByRole('button', {name:'Save', exact:true}).click();
+    await expect(page.getByText('Bar tablet', {exact:true})).toBeVisible();
+    await page.getByRole('button', {name:'End support session'}).click();
+    await expect(page.getByRole('combobox', {name: 'Choose a restaurant'})).toBeVisible();
+    expect(open).toBe(false);
+    expect(cashRequests).toEqual([]);
   });
 }
 
