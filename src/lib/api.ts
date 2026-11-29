@@ -1101,6 +1101,8 @@ export interface Order {
 }
 
 export interface StaffMember {
+  job_ids?: number[];
+  employee_reference?: string;
   id: number;
   full_name: string;
   email: string;
@@ -6525,6 +6527,8 @@ export async function listCouriers(restaurantId: number): Promise<StaffMember[]>
 export type InviteEmailStatus = 'sent' | 'not_configured' | 'failed' | 'skipped';
 
 export async function inviteStaff(restaurantId: number, input: {
+  job_ids?: number[];
+  employee_reference?: string;
   full_name: string;
   email: string;
   phone?: string;
@@ -6560,6 +6564,8 @@ export async function updateStaffRole(
 
 /** Restaurant-owned contact details; login credentials and roles are edited separately. */
 export interface StaffContactProfile {
+  job_ids?: number[];
+  employee_reference?: string;
   full_name: string;
   phone: string;
   address: string;
@@ -6574,6 +6580,26 @@ export async function updateStaffProfile(restaurantId: number, userId: number, i
     { method: 'PUT', body: JSON.stringify(input) },
   );
   return data.profile;
+}
+
+/** A job title shared by employees of one restaurant. */
+export interface StaffJob {
+  id: number;
+  restaurant_id: number;
+  name: string;
+}
+
+/** Loads the active restaurant's job catalogue. */
+export async function listStaffJobs(rid: number): Promise<StaffJob[]> {
+  const data = await apiFetch<{ jobs: StaffJob[] }>(`/api/v1/restaurants/${rid}/staff/jobs`, rid);
+  return data.jobs;
+}
+
+/** Creates or renames a job title independently of its employees' permission sets. */
+export async function saveStaffJob(rid: number, name: string, id?: number): Promise<StaffJob> {
+  const path = `/api/v1/restaurants/${rid}/staff/jobs${id ? `/${id}` : ''}`;
+  const data = await apiFetch<{ job: StaffJob }>(path, rid, { method: id ? 'PUT' : 'POST', body: JSON.stringify({ name }) });
+  return data.job;
 }
 
 export async function removeStaff(restaurantId: number, userId: number): Promise<void> {

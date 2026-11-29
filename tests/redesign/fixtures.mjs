@@ -41,7 +41,8 @@ export function createFixture({ empty = false, denied = false, fail = false, per
   const futureDate=new Date(date+'T00:00:00Z');futureDate.setUTCDate(futureDate.getUTCDate()+7);const future=futureDate.toISOString().slice(0,10);
   const batchConfig={enabled:true,ordering_open:true,current_batch_open_at:date+'T08:00:00Z',current_batch_cutoff:date+'T18:00:00Z',cutoff_day_name:'Friday',cutoff_time:'18:00',open_day_name:'Sunday',open_time:'08:00',fulfillment_days:[{date,day_name:'Friday'}],next_batch_open_at:future+'T08:00:00Z',next_batch_cutoff:future+'T18:00:00Z',next_fulfillment_days:[{date:future,day_name:'Friday'}],upcoming_cycles:[{open_at:date+'T08:00:00Z',cutoff_at:date+'T18:00:00Z',fulfillment_days:[{date,day_name:'Friday'}]},{open_at:future+'T08:00:00Z',cutoff_at:future+'T18:00:00Z',fulfillment_days:[{date:future,day_name:'Friday'}]}],require_prepayment:false};
   const memberships={1:items.slice(0,2).map((item,index)=>({id:index+1,menu_group_id:1,menu_item_id:item.id,sort_order:index,effective_from:'',effective_until:index===1?date:''})),2:[]};
-  const staff=empty?[]:[{id:1,full_name:'Équipe démo',email:'owner@foody.test',phone:'',role:'owner',role_name:'Owner',invite_status:'active',pos_pin_configured:true,table_assignment_eligible:false,unrestricted_table_access:true},{id:2,full_name:'Responsable démo — coordination des événements',email:'coordination@foody.test',phone:'',role:'manager',role_id:1,role_name:'Manager',invite_status:'pending',pos_pin_configured:false,table_assignment_eligible:true,unrestricted_table_access:false}];
+  const staffJobs = empty ? [] : [{ id: 1, restaurant_id: 1, name: 'Accueil' }];
+  const staff=empty?[]:[{id:1,full_name:'Équipe démo',email:'owner@foody.test',phone:'',role:'owner',role_name:'Owner',invite_status:'active',pos_pin_configured:true,table_assignment_eligible:false,unrestricted_table_access:true},{id:2,full_name:'Responsable démo — coordination des événements',email:'coordination@foody.test',phone:'',role:'manager',job_ids:[1],role_id:1,role_name:'Manager',invite_status:'pending',pos_pin_configured:false,table_assignment_eligible:true,unrestricted_table_access:false}];
   /** @type {import('../../src/lib/api').POSAccessCredential[]} */
   const posDevices=empty?[]:[{id:1,restaurant_id:1,name:'Caisse principale — accueil des événements',enrolled_by_user_id:1,enrolled_by_name:'Équipe démo',last_used_at:now.toISOString(),expires_at:new Date(now.getTime()+31*86400000).toISOString(),created_at:now.toISOString(),updated_at:now.toISOString()},{id:2,restaurant_id:1,name:'Caisse démo expirée',enrolled_by_user_id:1,enrolled_by_name:'Équipe démo',expires_at:new Date(now.getTime()-86400000).toISOString(),created_at:now.toISOString(),updated_at:now.toISOString()}];
   const shifts=empty?[]:Array.from({length:3},(_,i)=>({id:i+1,restaurant_id:1,user_id:2,pos_device_id:1,started_at:new Date(now.getTime()-(i+1)*4*3600000).toISOString(),ended_at:i===0?undefined:new Date(now.getTime()-i*4*3600000).toISOString(),start_method:'pin',end_reason:i===0?undefined:'clock_out',staff_name:'Responsable démo — coordination des événements',staff_email:'coordination@foody.test',role_name:'Manager',duration_seconds:14400,order_count:24,table_count:8,sales_total:1680}));
@@ -147,6 +148,15 @@ export function createFixture({ empty = false, denied = false, fail = false, per
       if(p==='/api/v1/restaurants/1/staff/table-assignment-mode'&&method==='PUT'){tableMode=body.mode;return {json:{mode:tableMode}};}
       if(p==='/api/v1/restaurants/1/staff/2/table-assignments'&&method==='PUT'){tableAssignment={user_id:2,...body,effective_table_ids:body.floor_plan_ids.length||body.section_ids.length?[1,2]:body.table_ids};return {json:{assignment:tableAssignment}};}
       if(p==='/api/v1/restaurants/1/pos-devices/1'&&method==='DELETE'){posDevices[0].revoked_at=new Date().toISOString();return {json:{}};}
+      if (p === '/api/v1/restaurants/1/staff/jobs' && method === 'POST') {
+        const job = { id: staffJobs.length + 1, restaurant_id: 1, name: body.name };
+        staffJobs.push(job); return {json:{job}};
+      }
+      if (p.startsWith('/api/v1/restaurants/1/staff/jobs/') && method === 'PUT') {
+        const job = staffJobs.find(entry => entry.id === Number(p.split('/').at(-1)));
+        if (!job) return { status:404 };
+        job.name = body.name; return {json:{job}};
+      }
       if(p==='/api/v1/restaurants/1/staff/invite') {const member={id:staff.length+1,...body,role:'manager',role_name:roles.find(role=>role.id===body.role_id)?.name??'',invite_status:'pending',pos_pin_configured:false,table_assignment_eligible:false,unrestricted_table_access:false};staff.push(member);return {json:{staff_member:member,email_status:'not_configured'}};}
       if(/^\/api\/v1\/restaurants\/1\/staff\/\d+\/role$/.test(p)&&method==='PUT') {const member=staff.find(member=>member.id===Number(p.split('/')[6]));if(member)Object.assign(member,body);return {json:{}};}
       if(/^\/api\/v1\/restaurants\/1\/staff\/\d+\/resend-invite$/.test(p)) return {json:{email_status:'not_configured'}};
@@ -215,6 +225,8 @@ export function createFixture({ empty = false, denied = false, fail = false, per
     if(p==='/api/v1/restaurants/1/tables')return {json:{tables:floorTables}};
     if(p==='/api/v1/restaurants/1/pos-devices')return {json:{devices:posDevices}};
     if(p==='/api/v1/restaurants/1/shifts')return {json:{shifts}};
+    if(p==='/api/v1/restaurants/1/licences') return {status:204};
+    if(p==='/api/v1/restaurants/1/staff/jobs') return {json:{jobs:staffJobs}};
     if(p==='/api/v1/permissions')return {json:{permissions:permissionsCatalog}};
     if(p==='/api/v1/restaurants/1/staff')return {json:{staff}};
     if(p==='/api/v1/restaurants/1/roles')return {json:{roles}};
@@ -317,5 +329,5 @@ export function createFixture({ empty = false, denied = false, fail = false, per
     if(lists[p])return {json:{[lists[p]]:[],total:0}};
     unhandled.push(p);return {status:501,json:{error:`Missing isolated fixture: ${p}`}};
   }
-  return {response,writes,unhandled,items,orders,staff,roles,posDevices,shifts,categories,imagePrompts,rotationSchedules,menus,menuHours,menuLocations,batchConfig,memberships,groupHours,recipeSteps,availabilityRules,recipeByItem,optionSets,stock,preps,recipeExtraction,prepSteps,customUnits,stockTransactions,stockCategories};
+  return {response,writes,unhandled,items,orders,staff,staffJobs,roles,posDevices,shifts,categories,imagePrompts,rotationSchedules,menus,menuHours,menuLocations,batchConfig,memberships,groupHours,recipeSteps,availabilityRules,recipeByItem,optionSets,stock,preps,recipeExtraction,prepSteps,customUnits,stockTransactions,stockCategories};
 }
