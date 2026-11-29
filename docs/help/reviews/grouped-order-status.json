@@ -1,0 +1,61 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "18d6e51444af023adb8b50898735010627156bceab05f61dc4e11a9538847740",
+      "sha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The optional review applies only to status corrections. Other consumers keep their existing request fields, response handling, forms, permissions and procedures. The request changes apply to loading and correcting orders. Menu group and loyalty clients keep their payloads and do not read the extra optional classification on an API error."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "36bf9d7a8bafd2ff1d41f7c53c4f43bb8f536bb09ea9619b2bd1b99cfd8052a9",
+      "sha256": "e54a76899048ac0d737c8ab967fbe7358bedd9388fef2564cb1c7a1e89b4573f",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "google-account-setup",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new translations name the order list edit mode, selected order actions, courier prerequisites and per-order results. Unrelated workflows and their labels retain their published procedures."
+    },
+    {
+      "path": "src/lib/orders/order-actions.ts",
+      "baseSha256": "ace55a12fd547e39793719852177c0d3a299261ae00e42c7c4c57196a7630d9f",
+      "sha256": "14df0c8fb86d75439fb7bef3182600361ec0ddcff78264911d9ce09307f834c6",
+      "features": [
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Whole-order status correction checks each remaining physical unit. Existing internal checkout, cash guarantee, payment collection and handoff actions retain their documented procedures."
+    }
+  ]
+}
