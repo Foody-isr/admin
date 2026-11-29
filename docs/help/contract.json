@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "4d2d25ba1d65126929ad7e75b9159b783e8f059b",
-  "documentationRevision": "92972099134848137d792844ba508b599afa49e7d0cf12ce1cdd2a462713d17d",
+  "documentationRef": "f7c4383a1f031658a857c3091fe9a4d0767ebf8d",
+  "documentationRevision": "f2850f821034a6fa87824d291995bb95cb984c4f2277b50db4706d2322f3dc2f",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -31,15 +31,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/security.mdx",
-          "sha256": "7f41ecb883b7f23bb0f34b4b03da323e78aa1db18a70fa00a58a356a2e244da2"
+          "sha256": "3ebc41c4e830796c19b70a0cf7ad22debae9c07484d494c1ffe886376076f538"
         },
         "fr": {
           "path": "src/content/help/fr/account/security.mdx",
-          "sha256": "6f10bc3271f378bea7b25227abdc3e8c772dfa1b7c398175e78b9a5e40aa2188"
+          "sha256": "0ba43399a1ad02a589a53adc5f01d873cb5b2a42065f7dcad99b6bb2012959b7"
         },
         "he": {
           "path": "src/content/help/he/account/security.mdx",
-          "sha256": "8241d8058a9d0f80b0f911d80628aa8f3ff52bb48270d166feddaa0ce7e1449f"
+          "sha256": "eeaed976d9755f999de18abd209292127ca8ce8ba28099a6ad70b577a22f8bf6"
         }
       }
     },
@@ -69,15 +69,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/roles-and-permissions.mdx",
-          "sha256": "0937d73490bc3f0fc6d28d47612cfaab319c24ca86e47b922fc3f34644eb38a9"
+          "sha256": "c045783c647513f74aab1afecc722028ece8ab211522f723b4dffe3d476fa76e"
         },
         "fr": {
           "path": "src/content/help/fr/staff/roles-and-permissions.mdx",
-          "sha256": "13b3db97cbcf0db61ea75af049c71f3474d170f9392526b3a22405a4f56c5ad6"
+          "sha256": "6bd714c68c80c8f6ce7582251a9ff492487c7c5dc6ad71d4fd314a605256a4fb"
         },
         "he": {
           "path": "src/content/help/he/staff/roles-and-permissions.mdx",
-          "sha256": "9c1b84adac1b2e817c360607d1491c527c49eee5fe950211bd96902277b42a42"
+          "sha256": "c16aaaf2b93a9eae87a05a274a0e629037d9e50d1da0969e4aa61b189e404bb8"
         }
       }
     },
@@ -3341,7 +3341,7 @@
       ]
     },
     "src/app/[restaurantId]/roles/page.tsx": {
-      "sha256": "68a1fc41a10a95c1b082fdc94efe4f3d6a851261840e234459cdbd23b4b4f322",
+      "sha256": "1fa3b3c6c467b25043bdf8f1eea70feab424491153506589910b566b0e7c2082",
       "features": [
         "staff-roles"
       ]
@@ -3710,7 +3710,7 @@
       ]
     },
     "src/app/[restaurantId]/staff/page.tsx": {
-      "sha256": "121f7e9f937d5ee2960b53b3d3989740ebce65567e7882e2c20d213a50923f55",
+      "sha256": "414f17b475b4c4cd655b3653b410a591776e329d824d92d7387835e1ab8089b6",
       "features": [
         "staff-invitations"
       ]
@@ -6877,7 +6877,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "a44f952b9af02bc28a8aefa33928c0740e668f79c53743b99814f9b371138e37",
+      "sha256": "8782a365ed0063f48e573240404c2a27a67c1bcc84110b341d583def1c0a46f5",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7105,7 +7105,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "2e36c7fae6531a229f884cf5447fb7f56e8407a66b58ef9152389878f9c953f3",
+      "sha256": "ff9a6c882a5199ebb5032f8ef783fc8683d677b6a2e175973bc3adffcbfb9008",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -7599,7 +7599,7 @@
       ]
     },
     "src/lib/permission-i18n.ts": {
-      "sha256": "b1971d263d75b25834812040004f0b4329a11eff41f3e89ea6d50834c9008bd5",
+      "sha256": "23b8a85110f207b4df1a08c32aebc45f5fc0046cf611f1676a5da21c8f9d2e9c",
       "features": [
         "shared-runtime"
       ]
@@ -13153,6 +13153,8 @@
         "nameIsRequired",
         "retry",
         "roleMfaAccountNote",
+        "roleMfaEnforce",
+        "roleMfaMinimumNote",
         "roleMfaTitle",
         "selectAll",
         "selectAtLeastOnePermission",
@@ -27834,7 +27836,6 @@
       ],
       "labels": [
         "roleMfaApp",
-        "roleMfaOptional",
         "roleMfaRequired"
       ],
       "actions": []

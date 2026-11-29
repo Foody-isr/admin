@@ -1,5 +1,5 @@
 {
-  "reason": "The change displays the restaurant’s existing role permissions and sign-in requirement in team screens and lists support restaurants for the authenticated platform operator. This file’s other business features, forms, notifications and API requests keep their existing behavior.",
+  "reason": "The change displays the restaurant’s role permissions and allows a stronger sign-in requirement in team screens and lists support restaurants for the authenticated platform operator. This file’s other business features, forms, notifications and API requests keep their existing behavior.",
   "files": [
     {
       "path": "src/app/[restaurantId]/layout.tsx",
@@ -14,7 +14,7 @@
     {
       "path": "src/lib/api.ts",
       "baseSha256": "0a9c8be9efaa3f5b1501c20909872b32b2a7fab2ddd6e92f59a9d7b423a81e84",
-      "sha256": "a44f952b9af02bc28a8aefa33928c0740e668f79c53743b99814f9b371138e37",
+      "sha256": "8782a365ed0063f48e573240404c2a27a67c1bcc84110b341d583def1c0a46f5",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -36,7 +36,7 @@
     {
       "path": "src/lib/i18n.tsx",
       "baseSha256": "793104e175a0e281a37f08d86a82f79a9e7dfaa1d3b300f7fb6dead3c00dbc08",
-      "sha256": "2e36c7fae6531a229f884cf5447fb7f56e8407a66b58ef9152389878f9c953f3",
+      "sha256": "ff9a6c882a5199ebb5032f8ef783fc8683d677b6a2e175973bc3adffcbfb9008",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -61,7 +61,7 @@
     {
       "path": "src/lib/permission-i18n.ts",
       "baseSha256": "1e3b401354c5cf55a48fdf386c61195a42cc9b25be285fcdb729544a832d0476",
-      "sha256": "b1971d263d75b25834812040004f0b4329a11eff41f3e89ea6d50834c9008bd5",
+      "sha256": "23b8a85110f207b4df1a08c32aebc45f5fc0046cf611f1676a5da21c8f9d2e9c",
       "features": [
         "shared-runtime"
       ],
