@@ -1,0 +1,14 @@
+{
+  "files": [
+    {
+      "path": "src/components/website-v3/editor.css",
+      "sha256": "070a358bc4644a9511b4659d5b9608b9519e94dec8478d7058b3f397dc8b5b12",
+      "baseSha256": "c35e0d8a570c667d1f9cfd91ea5ad8d45f17d8d5452139ea4912223924e2d4a4",
+      "features": [
+        "website-journey"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The CSS edits target only the header layout picker in the website inspector. The order journey screens use their existing controls and styles."
+    }
+  ]
+}
