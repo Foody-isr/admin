@@ -25,9 +25,14 @@ test('processing and workflow stay under Restaurant while availability has one o
   assert.ok(!groups.flatMap(group => group.items).some(item => item.href.includes('/tours')));
 });
 
-test('a printer reader only sees printer and physical-device destinations', () => {
+test('a printer reader sees personal security and the two permitted device destinations', () => {
   const nav = visibleSettingsNavigation(7, (...permissions) => permissions.includes('printers.view'));
-  assert.deepEqual(nav.flatMap(group => group.items.map(item => item.href)), ['/7/settings/devices','/7/settings/printers']);
+  assert.deepEqual(nav.flatMap(group => group.items.map(item => item.href)), ['/7/settings/security','/7/settings/devices','/7/settings/printers']);
+});
+
+test('a signed-in account without settings permissions can manage its own sign-in methods', () => {
+  const nav = visibleSettingsNavigation(7, () => false);
+  assert.deepEqual(nav.flatMap(group => group.items.map(item => item.href)), ['/7/settings/security']);
 });
 
 test('a settings reader cannot follow staff-management destinations without their page permission', () => {
