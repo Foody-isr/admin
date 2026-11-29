@@ -10,9 +10,14 @@ function facts(parent=false) {
  units:[{key:'hu_'+'1'.repeat(64),order_id:1048,order_item_id:1,name:'Entrée synthétique',details:[],quantity:1,preparation_state:'ready',handoff_state:'pending',available_actions:['serve']},{key:'hu_'+'2'.repeat(64),order_id:1048,order_item_id:2,name:'Plat retenu',details:[],quantity:1,preparation_state:'held',handoff_state:'pending',available_actions:[]}],
  actions:[{key:'serve',allowed:true,reason:''},{key:'close_check',allowed:!parent,reason:parent?'review_parent_check':''}]};
 }
-async function install(page:Page, options:{parent?:boolean;uncertain?:boolean;locale?:string;committedLostClose?:boolean;denyParentClose?:boolean}={}) {
+async function install(page:Page, options:{parent?:boolean;uncertain?:boolean;locale?:string;committedLostClose?:boolean;denyParentClose?:boolean;partialCollection?:boolean}={}) {
  const fixture=createFixture({empty:false});let value=facts(options.parent);const posts:any[]=[];const verifications:string[]=[];const receipts=new Map<string,unknown>();
  if(options.committedLostClose)value={...value,preparation:{...value.preparation,state:'ready',quantities:{...value.preparation.quantities,held:0,ready:2}},handoff:{...value.handoff,state:'complete',quantities:{...value.handoff.quantities,pending:0,served:2}},units:value.units.map(unit=>({...unit,preparation_state:'ready',handoff_state:'served',available_actions:[]})),actions:value.actions.map(action=>action.key==='serve'?{...action,allowed:false}:action)};
+ if (options.partialCollection !== undefined) {
+   value.payment.state = 'partially_paid';
+   Object.assign(value.payment.amounts, { captured_minor: 6550, net_received_minor: 6550, refunded_minor: 0, balance_due_minor: 3450 });
+   value.actions.push({ key: 'collect_payment', allowed: options.partialCollection, reason: options.partialCollection ? '' : 'review_parent_check' });
+ }
  Object.assign(fixture.orders[0],{status:'served',payment_status:'paid',lifecycle_v2:value});
  await page.addInitScript(locale=>{
   const payload=btoa(JSON.stringify({sub:'user-auth',user_id:1,exp:4102444800}));
@@ -94,4 +99,15 @@ test('a denied reviewed close explains its actual balance guard without exposing
  const {posts}=await install(page,{parent:true,denyParentClose:true});await page.goto('/1/orders/1048');await page.getByRole('dialog').first().getByRole('button',{name:'Revoir l’addition',exact:true}).click();
  const review=page.getByRole('dialog').last();await review.getByRole('button',{name:'Addition 1',exact:true}).click();
  await expect(review.getByText('Le solde doit être connu et entièrement réglé avant la clôture.',{exact:true})).toBeVisible();await expect(review.getByRole('button',{name:'Confirmer',exact:true})).toBeDisabled();await expect(review).not.toContainText('balance_unknown_or_due');expect(posts).toHaveLength(0);
+});
+
+for (const allowed of [true, false]) test(`partial balance uses the recorded amount and collection decision: ${allowed}`, async ({ page }) => {
+  await install(page, { partialCollection: allowed });
+  await page.goto('/1/orders/1048');
+  const panel = page.getByRole('dialog').first().locator('section[aria-labelledby$="payment-summary"]');
+  const amount = new Intl.NumberFormat('fr', { style: 'currency', currency: 'ILS' }).format(34.5);
+  await expect(panel.getByText(amount, { exact: true }).last()).toBeVisible();
+  const generate = panel.getByRole('button', { name: 'Générer un lien de paiement', exact: true });
+  if (allowed) await expect(generate).toBeEnabled();
+  else await expect(generate).toHaveCount(0);
 });

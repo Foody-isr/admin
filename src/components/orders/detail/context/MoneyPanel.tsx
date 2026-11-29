@@ -7,9 +7,9 @@
 // eight useState hooks sitting in a component that never read them, so the
 // modal is that much thinner and nothing else can touch them.
 //
-import { readOrderLifecycleV2 } from '@/lib/orders/lifecycle-v2';
+import { formatLifecycleV2Money, readOrderLifecycleV2 } from '@/lib/orders/lifecycle-v2';
 import { LifecycleFacts } from './LifecycleFacts';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   AlertTriangleIcon, CheckIcon, CopyIcon, LinkIcon, MessageCircleIcon, RotateCcwIcon,
 } from 'lucide-react';
@@ -22,7 +22,8 @@ import { PaymentAdjustments } from '@/components/orders/PaymentAdjustments';
 import { initOrderPaymentLink, collectOrderBalance, type Order } from '@/lib/api';
 import { commerceProvider } from '@/lib/sentry';
 import { formatMoney } from '@/lib/format-money';
-import { useCurrency } from '@/lib/i18n';
+import { useCurrency, useI18n } from '@/lib/i18n';
+import { usePermissions } from '@/lib/permissions-context';
 import {
   displayedPaymentStatus as getDisplayedPaymentStatus,
   lifecycleFinancialStateKnown,
@@ -58,9 +59,11 @@ export function MoneyPanel({
   t: (k: string) => string;
 }) {
   const { symbol, code: currencyCode } = useCurrency();
+  const { locale } = useI18n();
+  const { hasPermission } = usePermissions();
   const v2 = readOrderLifecycleV2(order.lifecycle_v2, order.id);
   const financialKnown = lifecycleFinancialStateKnown(order);
-  const collectionAllowed = lifecycleCollectionAllowed(order);
+  const collectionAllowed = !isCancelled && hasPermission('payments.manage') && lifecycleCollectionAllowed(order);
 
   // Payment link, for orders awaiting online payment. Regenerated on demand
   // rather than stored, so staff can re-share it any time.
@@ -69,22 +72,11 @@ export function MoneyPanel({
   const [payLinkError, setPayLinkError] = useState<string | null>(null);
   const [payLinkCopied, setPayLinkCopied] = useState(false);
 
-  // Balance link, for paid orders whose items were edited afterwards, leaving
-  // an uncollected balance. Mirrors the pay-link pattern above.
+  // A supplement link collects the outstanding balance recorded for this order.
   const [balanceLink, setBalanceLink] = useState<string | null>(null);
   const [balanceLinkLoading, setBalanceLinkLoading] = useState(false);
   const [balanceLinkError, setBalanceLinkError] = useState<string | null>(null);
   const [balanceLinkCopied, setBalanceLinkCopied] = useState(false);
-
-  // Reset whenever a different order is shown.
-  useEffect(() => {
-    setPayLink(null);
-    setPayLinkError(null);
-    setPayLinkCopied(false);
-    setBalanceLink(null);
-    setBalanceLinkError(null);
-    setBalanceLinkCopied(false);
-  }, [order.id]);
 
   const fetchPayLink = async () => {
     if (!collectionAllowed) return;
@@ -157,13 +149,21 @@ export function MoneyPanel({
   const hasChargedAmount = v2.kind === 'legacy' && editedAfterPayment && Number.isFinite(chargedAmount);
   const hasPartialPaidAmount = v2.kind === 'legacy' && order.payment_status === 'partially_paid' && Number.isFinite(chargedAmount);
   const paymentDrift = hasChargedAmount ? totalsLine - chargedAmount : 0;
-  const balanceDue = order.balance_due ?? 0;
-  const hasBalanceDue = balanceDue > 0.01;
-  const unpaidCount = (order.items ?? []).filter((item) => item.billed_at == null).length;
-  // A provider session can remain `pending` in the stored payment record after
-  // the order itself was cancelled. Staff cannot collect it anymore, so the
-  // summary says "unpaid" instead of presenting a live pending state.
   const displayedPaymentStatus = getDisplayedPaymentStatus(order, isCancelled);
+  let balanceLabel: string | undefined;
+  if (v2.kind === 'available') {
+    const amounts = v2.value.payment.amounts;
+    // CollectBalance accepts amounts greater than 0.01 in the recorded currency.
+    if (amounts.balance_due_minor !== null && amounts.minor_unit_exponent !== null &&
+        amounts.balance_due_minor / 10 ** amounts.minor_unit_exponent > 0.01) {
+      balanceLabel = formatLifecycleV2Money(amounts, 'balance_due_minor', locale);
+    }
+  } else if (v2.kind === 'legacy' && order.balance_due != null && order.balance_due > 0.01) {
+    balanceLabel = formatMoney(order.balance_due, { currency: symbol });
+  }
+  const hasBalanceDue = balanceLabel !== undefined;
+  const partialBalance = !order.event_config && displayedPaymentStatus === 'partially_paid' && hasBalanceDue;
+  const unpaidCount = (order.items ?? []).filter((item) => item.billed_at == null).length;
 
   return (
     <section
@@ -226,7 +226,7 @@ export function MoneyPanel({
                 <span className="font-medium text-[var(--fg)]">{t('amountAlreadyPaid')}</span>
                 <Money value={chargedAmount} className="text-end font-medium text-[var(--success-500)]" />
                 <span className="font-semibold text-[var(--warning-700)]">{t('balanceDue')}</span>
-                <Money value={balanceDue} className="text-end font-semibold text-[var(--warning-700)]" />
+                <Money value={order.balance_due} className="text-end font-semibold text-[var(--warning-700)]" />
               </>
             )}
 
@@ -294,9 +294,8 @@ export function MoneyPanel({
             </div>
           )}
 
-          {/* Post-payment edit warning — the order's items were changed after
-              the customer paid, so the collected amount no longer matches. */}
-          {editedAfterPayment && (
+          {/* Include edit details only when the server recorded an edit. */}
+          {(editedAfterPayment || partialBalance) && (
             <div
               className="mt-[var(--s-2)] flex items-start gap-[var(--s-2)] rounded-md p-[var(--s-2)]"
               style={{
@@ -314,12 +313,12 @@ export function MoneyPanel({
                     {hasBalanceDue ? t('balancePaymentRequiredTitle') : t('editedAfterPaymentTitle')}
                   </span>
                   {hasBalanceDue && (
-                    <span className="shrink-0 font-mono text-fs-sm font-semibold tabular-nums text-[var(--warning-700)]">
-                      {formatMoney(balanceDue, { currency: symbol })}
+                    <span dir="ltr" className="shrink-0 font-mono text-fs-sm font-semibold tabular-nums text-[var(--warning-700)]">
+                      {balanceLabel}
                     </span>
                   )}
                 </div>
-                {hasBalanceDue ? (
+                {hasBalanceDue && editedAfterPayment && (
                   <div className="flex items-baseline justify-between gap-2 text-fs-micro leading-4 text-[var(--fg-muted)]">
                     <span className="min-w-0 truncate">
                       {unpaidCount > 0
@@ -335,7 +334,8 @@ export function MoneyPanel({
                       </span>
                     )}
                   </div>
-                ) : (
+                )}
+                {!hasBalanceDue && (
                   <span className="text-fs-xs text-[var(--fg-muted)]">
                     {t('editedAfterPaymentDesc')}
                   </span>
@@ -438,7 +438,7 @@ export function MoneyPanel({
 
           {/* Payment link — for orders awaiting online payment. Lets staff
               re-fetch and re-share the link any time. */}
-          {collectionAllowed && !isCancelled && order.payment_status === 'pending' && (
+          {collectionAllowed && displayedPaymentStatus === 'pending' && (
             <div className="mt-[var(--s-2)] flex flex-col gap-[var(--s-2)] border-t border-[var(--line)] pt-[var(--s-3)]">
               <span className="flex items-center gap-1.5 text-fs-xs font-medium uppercase tracking-[.06em] text-[var(--fg-muted)]">
                 <LinkIcon className="size-3.5" /> {t('paymentLink')}
