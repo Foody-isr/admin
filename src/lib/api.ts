@@ -34,7 +34,7 @@ import { decodeAshraitCardReceipt, type AshraitCardReceipt } from './ashrait-car
 import { RUNTIME_API_URL, RUNTIME_WEB_URL } from './runtime-origins';
 import {
   commerceProvider, reportCommerceEvent, reportCommercePaymentLink,
-  reportRequestFailure, telemetryRequestId, type CommerceFailure, type CommerceProvider,
+  reportRequestFailure, responseTelemetry, telemetryRequestId, type CommerceFailure, type CommerceProvider,
 } from './sentry';
 import { boundedSupportHistory } from './help/context';
 
@@ -2537,22 +2537,22 @@ export async function createOrderPaymentAdjustment(rid: number, oid: number, inp
   request_id: string; kind: 'refund' | 'void'; amount_minor: number; reason: string;
 }): Promise<PaymentAdjustment> {
   const provider = 'verifone';
-  const { data, requestId } = await commerceRequest<PaymentAdjustment>(
+  const { data, telemetry } = await commerceRequest<PaymentAdjustment>(
     `/api/v1/orders/${oid}/payment/adjustments`, rid, { method: 'POST', body: JSON.stringify(input) },
     { event: 'payment.adjustment_failed', provider },
   );
-  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { requestId, provider });
+  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { ...telemetry, provider });
   return data;
 }
 
 /** Reconciliation only: this endpoint never resends a provider money request. */
 export async function refreshOrderPaymentAdjustment(rid: number, oid: number, id: string): Promise<PaymentAdjustment> {
   const provider = 'verifone';
-  const { data, requestId } = await commerceRequest<PaymentAdjustment>(
+  const { data, telemetry } = await commerceRequest<PaymentAdjustment>(
     `/api/v1/orders/${oid}/payment/adjustments/${encodeURIComponent(id)}/refresh`, rid, { method: 'POST' },
     { event: 'payment.adjustment_failed', provider },
   );
-  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { requestId, provider });
+  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { ...telemetry, provider });
   return data;
 }
 
@@ -2729,7 +2729,7 @@ async function readApiResponse<T>(res: Response, commerce?: CommerceFailure): Pr
   } catch (error) {
     if ((error as Error | null)?.name !== 'AbortError') {
       reportRequestFailure('api', 'invalid_response', {
-        requestId: telemetryRequestId(res.headers.get('X-Request-ID')),
+        ...responseTelemetry(res.headers),
         commerce,
       });
     }
@@ -2740,12 +2740,12 @@ async function readApiResponse<T>(res: Response, commerce?: CommerceFailure): Pr
 async function commerceRequest<T>(path: string, restaurantId: number, options: RequestInit, failure: CommerceFailure) {
   const res = await apiResponse(path, restaurantId, options, false, failure);
   const data = await readApiResponse<T>(res, failure);
-  return { data, requestId: telemetryRequestId(res.headers.get('X-Request-ID')) };
+  return { data, telemetry: responseTelemetry(res.headers) };
 }
 
 async function updateOrderRequest<T>(path: string, restaurantId: number, options: RequestInit): Promise<T> {
-  const { data, requestId } = await commerceRequest<T>(path, restaurantId, options, { event: 'order.update_failed' });
-  reportCommerceEvent('order.updated', { requestId });
+  const { data, telemetry } = await commerceRequest<T>(path, restaurantId, options, { event: 'order.update_failed' });
+  reportCommerceEvent('order.updated', telemetry);
   return data;
 }
 
@@ -5353,14 +5353,14 @@ export async function reactivateOrder(
   restaurantId: number,
   orderId: number,
 ): Promise<{ order: Order; payment_url?: string; payment_link_error?: string }> {
-  const { data, requestId } = await commerceRequest<{ order: Order; payment_url?: string; payment_link_error?: string }>(
+  const { data, telemetry } = await commerceRequest<{ order: Order; payment_url?: string; payment_link_error?: string }>(
     `/api/v1/orders/${orderId}/reactivate?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
     { event: 'order.update_failed' },
   );
-  reportCommerceEvent('order.updated', { requestId });
-  reportCommercePaymentLink(data?.payment_url, { requestId, provider: 'sumit' }, Boolean(data?.payment_link_error));
+  reportCommerceEvent('order.updated', telemetry);
+  reportCommercePaymentLink(data?.payment_url, { ...telemetry, provider: 'sumit' }, Boolean(data?.payment_link_error));
   return data;
 }
 
@@ -5741,19 +5741,19 @@ export async function createOrder(
   restaurantId: number,
   input: CreateOrderInput,
 ): Promise<{ order: Order; payment_url?: string; checkout_url?: string }> {
-  const { data, requestId } = await commerceRequest<{ order: Order; payment_url?: string; checkout_url?: string }>(
+  const { data, telemetry } = await commerceRequest<{ order: Order; payment_url?: string; checkout_url?: string }>(
     `/api/v1/orders?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST', body: JSON.stringify(input) },
     { event: 'order.create_failed' },
   );
   if (data?.order?.id != null) {
-    reportCommerceEvent('order.created', { requestId });
+    reportCommerceEvent('order.created', telemetry);
     const provider = input.internal_checkout ? 'sumit' : commerceProvider(data.order.payment_method);
-    reportCommercePaymentLink(data.checkout_url ?? data.payment_url, { requestId, provider },
+    reportCommercePaymentLink(data.checkout_url ?? data.payment_url, { ...telemetry, provider },
       Boolean(input.internal_checkout || input.payment_required));
   } else {
-    reportCommerceEvent('order.create_failed', { requestId });
+    reportCommerceEvent('order.create_failed', telemetry);
   }
   return data;
 }
@@ -5901,13 +5901,13 @@ export async function initOrderPaymentLink(
   orderId: number,
   provider?: CommerceProvider,
 ): Promise<{ payment_url?: string }> {
-  const { data, requestId } = await commerceRequest<{ payment_url?: string }>(
+  const { data, telemetry } = await commerceRequest<{ payment_url?: string }>(
     `/api/v1/public/orders/${orderId}/payment/init?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
     { event: 'payment_link.create_failed', provider },
   );
-  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, true);
+  reportCommercePaymentLink(data?.payment_url, { ...telemetry, provider }, true);
   return data;
 }
 
@@ -5916,13 +5916,13 @@ export async function collectOrderBalance(
   orderId: number,
   provider?: CommerceProvider,
 ): Promise<{ balance_due: number; payment_url?: string }> {
-  const { data, requestId } = await commerceRequest<{ balance_due: number; payment_url?: string }>(
+  const { data, telemetry } = await commerceRequest<{ balance_due: number; payment_url?: string }>(
     `/api/v1/orders/${orderId}/payment/collect-balance?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
     { event: 'payment_link.create_failed', provider },
   );
-  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, data?.balance_due > 0);
+  reportCommercePaymentLink(data?.payment_url, { ...telemetry, provider }, data?.balance_due > 0);
   return data;
 }
 
@@ -11753,11 +11753,11 @@ export function getInternalCheckoutCapabilities(restaurantId: number): Promise<{
 /** Opens or resumes the one hosted Sumit page bound to a prepared order. */
 export async function payInternalCheckout(restaurantId: number, orderId: number, receiptToken: string, expectedEventRevision?: number, holdConsent?: {authorize_hold:boolean;expected_hold_amount_minor:number}): Promise<{ payment_url: string; completed?: boolean }> {
   const provider = 'sumit';
-  const { data, requestId } = await commerceRequest<{ payment_url: string; completed?: boolean }>(
+  const { data, telemetry } = await commerceRequest<{ payment_url: string; completed?: boolean }>(
     `/api/v1/public/orders/${orderId}/internal-checkout?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'POST', headers: { 'X-Receipt-Token': receiptToken }, body: JSON.stringify({expected_event_revision:expectedEventRevision,...holdConsent}),
   }, { event: 'payment_link.create_failed', provider });
-  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, data?.completed !== true);
+  reportCommercePaymentLink(data?.payment_url, { ...telemetry, provider }, data?.completed !== true);
   return data;
 }
 

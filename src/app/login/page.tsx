@@ -105,6 +105,7 @@ export default function LoginPage() {
       routeAfterLogin(restaurant_ids, user.role);
     } catch (reason: unknown) {
       reportRequestFailure('login', reason instanceof ApiError ? 'http_error' : reason instanceof TypeError || (reason as Error | null)?.name === 'TimeoutError' ? 'transport_error' : 'client_error', {
+        route: '/login',
         status: reason instanceof ApiError ? reason.status : undefined,
         requestId: reason instanceof ApiError ? reason.requestId : undefined,
         formStateMismatch,
@@ -127,6 +128,7 @@ export default function LoginPage() {
       const name = (reason as { name?: string })?.name;
       if (name !== 'NotAllowedError' && name !== 'AbortError') {
         reportRequestFailure('passkey', reason instanceof ApiError ? 'http_error' : 'client_error', {
+          route: '/login',
           status: reason instanceof ApiError ? reason.status : undefined,
           requestId: reason instanceof ApiError ? reason.requestId : undefined,
         });

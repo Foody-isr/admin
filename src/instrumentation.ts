@@ -1,16 +1,14 @@
 import type { Instrumentation } from 'next';
-import { captureException } from '@sentry/nextjs';
-import { initializeSentry, isProductionTelemetryHost } from './lib/sentry';
+import { initializeSentry, reportServerFailure, telemetryRoute } from './lib/sentry';
 
 /** Start request error reporting in the Next.js runtime. */
 export function register() {
   initializeSentry('server');
 }
 
-/** Next supplies the host before request metadata is discarded by the SDK. */
-export const onRequestError: Instrumentation.onRequestError = (error, request) => {
+/** Record the static Next.js route and error before dropping request metadata. */
+export const onRequestError: Instrumentation.onRequestError = (error, request, context) => {
   const host = request.headers.host;
-  if (typeof host === 'string' && isProductionTelemetryHost(host)) {
-    captureException(error, { tags: { foody_production_request: 'yes' } });
-  }
+  const path = telemetryRoute(context.routePath) ?? request.path;
+  reportServerFailure(typeof host === 'string' ? host : undefined, path, 'next_request_failed', {}, error);
 };

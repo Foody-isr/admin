@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "src/app/login/page.tsx",
+      "sha256": "eb6bc2166ded87213f308ae26c2052b4b0f28987b1e55b71bbd229b77483dce0",
+      "baseSha256": "2c12bc5367122edf7b5e5bf6d373e0ffde712d5f04cae6b80035d8a43d949acd",
+      "features": [
+        "account-access"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "An existing failed sign-in diagnostic includes the static login route label. Form interactions, credentials handling and error feedback are unchanged."
+    },
+    {
+      "path": "src/instrumentation.ts",
+      "sha256": "5966e23ca99d717b11d18276135fc446d63fcb94c1e9f66f2e35f351c5e1be1e",
+      "baseSha256": "d1f815848553e9b50c94eb15541a8357c38d011c7dfa87c7754836d9de37ad0f",
+      "features": [
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Next.js forwards reviewed failure diagnostics to the production exporter. It does not change the Admin routes, content or environment selection."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "1cdd60fa81997babb068fecf1ea19870313bab8c59d802b6e23c6897fdeb1cd4",
+      "baseSha256": "991856918e0e941cc1eec54aa2d143246f76a4be9671286c138fe879d5f3916d",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The Admin API client supplies sanitized refs to existing business telemetry. Forms, payment behavior, API calls and permissions retain the existing contract."
+    },
+    {
+      "path": "src/lib/portal-session.ts",
+      "sha256": "28c587279b778e19004e34749de7fa3666986de5754051c582ae6698274e58c6",
+      "baseSha256": "444994458caf222de37f80b6c38ad12cb1a529d424e696e9094023e02ab32c11",
+      "features": [
+        "account-access",
+        "account-security",
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The authenticated HTTP wrapper adds sanitized diagnostics to failure logs. Cookie bindings, support restrictions and session retry behavior are unchanged."
+    },
+    {
+      "path": "src/lib/sentry.ts",
+      "sha256": "e65bf73270724d527a3f742b1eea0d5b53d3e67f3ff478dda53769ef5f984e15",
+      "baseSha256": "22f92ec85529ec75de8de251fe1eb11b7da50fa2c121b3363532dc8b88a6e555",
+      "features": [
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The application exporter records more actionable privacy-filtered diagnostic metadata. Existing Admin controls, access rights and recovery remain unchanged."
+    }
+  ]
+}

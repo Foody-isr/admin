@@ -1,4 +1,4 @@
-import { reportRequestFailure, telemetryRequestId, type CommerceFailure } from './sentry';
+import { reportRequestFailure, responseTelemetry, type CommerceFailure } from './sentry';
 
 // The API encrypts the JWT signature and binds it to a host-only HttpOnly cookie.
 // Public claims remain available for tenant selection and expiry checks.
@@ -44,7 +44,7 @@ export async function portalRequest(api: string, url: string, options?: RequestI
     response = await fetch(url, protectedSession ? { ...options, headers, credentials: 'include', redirect: 'error', cache: 'no-store' } : options);
   } catch (error) {
     if (isFoody && !isLogin && (error as Error | null)?.name !== 'AbortError') {
-      reportRequestFailure(operation, 'transport_error', { commerce });
+      reportRequestFailure(operation, 'transport_error', { commerce, route: path.slice(api.length) });
     }
     throw error;
   }
@@ -52,7 +52,8 @@ export async function portalRequest(api: string, url: string, options?: RequestI
     || (commerce && response.status >= 400 && response.status !== 401))) {
     reportRequestFailure(operation, 'http_error', {
       status: response.status,
-      requestId: telemetryRequestId(response.headers.get('X-Request-ID')),
+      ...responseTelemetry(response.headers),
+      route: path.slice(api.length),
       commerce,
     });
   }
