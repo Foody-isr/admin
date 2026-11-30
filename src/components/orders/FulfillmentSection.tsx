@@ -7,6 +7,7 @@ import type { BatchFulfillmentConfigResponse } from '@/lib/api';
 import { checkoutFieldProps, type CheckoutErrors } from '@/lib/orders/checkout-validation';
 import {
   buildFulfillmentTargets,
+  fulfillmentForTarget,
   type FulfillmentValue,
 } from '@/lib/orders/fulfillment';
 
@@ -72,13 +73,7 @@ export function FulfillmentSection({
 
   function selectTarget(date: string) {
     const target = targets.find((x) => x.id === date);
-    onChange({
-      timing: 'scheduled',
-      scheduledFor: target?.date ?? date,
-      seriesKey: target?.seriesKey,
-      windowStart: target?.windowStart,
-      windowEnd: target?.windowEnd,
-    });
+    onChange(target ? fulfillmentForTarget(target) : { timing: 'scheduled', scheduledFor: date });
   }
 
   return (

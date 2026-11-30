@@ -54,17 +54,19 @@ export function buildFulfillmentTargets(
   return targets;
 }
 
+/** Carries the same series, date and window shown by a configured target. */
+export function fulfillmentForTarget(target: FulfillmentTarget): FulfillmentValue {
+  return {
+    timing: 'scheduled',
+    seriesKey: target.seriesKey,
+    scheduledFor: target.date,
+    windowStart: target.windowStart,
+    windowEnd: target.windowEnd,
+  };
+}
+
 /** Default fulfillment for a freshly-opened create form. Batch restaurants
  *  default to Programmée on the first target; everyone else to Immédiate. */
 export function defaultFulfillment(targets: FulfillmentTarget[]): FulfillmentValue {
-  if (targets.length > 0) {
-    const first = targets[0];
-    return {
-      timing: 'scheduled',
-      scheduledFor: first.date,
-      windowStart: first.windowStart,
-      windowEnd: first.windowEnd,
-    };
-  }
-  return { timing: 'immediate' };
+  return targets.length > 0 ? fulfillmentForTarget(targets[0]) : { timing: 'immediate' };
 }

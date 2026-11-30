@@ -1,0 +1,39 @@
+{
+  "files": [
+    {
+      "path": "src/components/orders/NewOrderCheckoutPanel.tsx",
+      "sha256": "c6321eddaff8fb874d0ef101b7e8b2ec2886d5f40d9eecac8d528a9609db3df6",
+      "baseSha256": "d8fcb0eb29b1829876264fcbfe6ce174d40985e8c90d0a28fb3ab5f82f467e61",
+      "disposition": "no-user-impact",
+      "features": [
+        "orders-managing-orders",
+        "order-payment-links",
+        "order-detail",
+        "orders-internal-sumit-checkout",
+        "orders-events"
+      ],
+      "reason": "The existing checkout controls and order actions follow the same procedures. The corrected weekly-series association is documented in the updated preorders guide. Payment intent, payment links and the free event calendar use their existing flows."
+    },
+    {
+      "path": "src/components/orders/FulfillmentSection.tsx",
+      "sha256": "c17477990ff9c8b65ed819f1b28869d1007856a0727fe542f5935e62efd88520",
+      "baseSha256": "6ff52e98906f63fd99f25062ff8fdf3128952cab459df72b4e4e3ca7e6bb00ec",
+      "disposition": "no-user-impact",
+      "features": [
+        "orders-managing-orders",
+        "order-detail"
+      ],
+      "reason": "The pickup and delivery day selector uses the shared mapping for the same series, date and window it already passed when staff selected a day. Labels, controls and date-field validation are identical."
+    },
+    {
+      "path": "src/lib/orders/fulfillment.ts",
+      "sha256": "5dbef50a3a124a62d7c91cba71f60b9fda144b55c6d52cd005b9aafd811fc94b",
+      "baseSha256": "0cde4c67fdf8929448ad6654b2ce5afce7da27183f1e70fa4fc40b3a2748e391",
+      "disposition": "no-user-impact",
+      "features": [
+        "order-detail"
+      ],
+      "reason": "The helper keeps a configured slot together with its series key. Date and time values, available actions and the order detail procedure remain governed by the existing controls."
+    }
+  ]
+}
