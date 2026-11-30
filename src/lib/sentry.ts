@@ -16,7 +16,24 @@ const commerceCategories = {
   'payment.adjustment_declined': 'payment',
   'payment.adjustment_failed': 'payment',
 } as const;
-const operations = ['api', 'login', 'passkey', 'session', 'checkout'] as const;
+const operations = ['api', 'login', 'passkey', 'session', 'checkout', 'render', 'storefront_lookup'] as const;
+const serverCodes = ['next_request_failed', 'storefront_lookup_failed', 'upstream_api_failed'] as const;
+const knownRoutes: readonly [RegExp, string][] = [
+  [/^\/login\/?$/, '/login'],
+  [/^\/[^/]+\/orders\/new\/?$/, '/:restaurant/orders/new'],
+  [/^\/[^/]+\/orders(?:\/.*)?$/, '/:restaurant/orders'],
+  [/^\/[^/]+\/staff(?:\/.*)?$/, '/:restaurant/staff'],
+  [/^\/[^/]+\/customers(?:\/.*)?$/, '/:restaurant/customers'],
+  [/^\/[^/]+\/website-v3(?:\/.*)?$/, '/:restaurant/website-v3'],
+  [/^\/[^/]+\/menu(?:\/.*)?$/, '/:restaurant/menu'],
+  [/^\/[^/]+\/settings(?:\/.*)?$/, '/:restaurant/settings'],
+  [/^\/api\/v1\/auth\/login$/, '/api/v1/auth/login'],
+  [/^\/api\/v1\/auth\/webauthn\/login\/\S+$/, '/api/v1/auth/webauthn/login/:action'],
+  [/^\/api\/v1\/auth\/\S+$/, '/api/v1/auth/:action'],
+  [/^\/api\/v1\/orders\/[^/]+\/payment\/\S+$/, '/api/v1/orders/:id/payment/:action'],
+  [/^\/api\/v1\/orders(?:\/.*)?$/, '/api/v1/orders'],
+];
+const errorCodes = ['browser_exception', ...serverCodes] as const;
 const outcomes = ['http_error', 'transport_error', 'client_error', 'invalid_response'] as const;
 const errorTypes = new Set(['Error', 'TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError', 'DOMException', 'ChunkLoadError', 'ApiError']);
 
@@ -67,6 +84,58 @@ export function telemetryRequestId(value: unknown): string | undefined {
   return typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value) ? value : undefined;
 }
 
+type IncidentReferences = {
+  requestId?: string;
+  userRef?: string;
+  entityType?: 'order' | 'payment_link';
+  entityRef?: string;
+};
+
+function reference(value: unknown, prefix: 'u' | 'e'): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const format = /^[ue]_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+  return value.startsWith(prefix + '_') && format.test(value) ? value : undefined;
+}
+
+function entityKind(value: unknown): IncidentReferences['entityType'] {
+  return value === 'order' || value === 'payment_link' ? value : undefined;
+}
+
+/** Read correlation published by the Foody API, without inspecting any response body. */
+export function responseTelemetry(headers: Headers): IncidentReferences {
+  return {
+    requestId: telemetryRequestId(headers.get('X-Request-ID')),
+    userRef: reference(headers.get('X-Foody-User-Ref'), 'u'),
+    entityType: entityKind(headers.get('X-Foody-Entity-Type')),
+    entityRef: reference(headers.get('X-Foody-Entity-Ref'), 'e'),
+  };
+}
+
+/** Map a path to a fixed route label. Unrecognized paths cannot become telemetry. */
+export function telemetryRoute(path: string | undefined): string | undefined {
+  if (!path || path.length > 1024) return undefined;
+  return knownRoutes.find(([match, label]) => path === label || match.test(path.split(/[?#]/, 1)[0]))?.[1];
+}
+
+function safeReferences(values: Record<string, unknown>): Record<string, string> {
+  const requestId = telemetryRequestId(values.request_id);
+  const userRef = reference(values.user_ref, 'u');
+  const entityType = entityKind(values.entity_type);
+  const entityRef = reference(values.entity_ref, 'e');
+  return {
+    ...(requestId ? { request_id: requestId } : {}),
+    ...(userRef ? { user_ref: userRef } : {}),
+    ...(entityType && entityRef ? { entity_type: entityType, entity_ref: entityRef } : {}),
+  };
+}
+
+function referenceAttributes(details: IncidentReferences) {
+  return safeReferences({
+    request_id: details.requestId, user_ref: details.userRef,
+    entity_type: details.entityType, entity_ref: details.entityRef,
+  });
+}
+
 function sourceFile(filename: string | undefined): string | undefined {
   // Keep static code paths for grouping and source maps. Drop hosts, request
   // paths, query strings, local directories and arbitrary evaluated filenames.
@@ -91,11 +160,22 @@ function errorHost(event: ErrorEvent): string | undefined {
 /** Allow only static exception frames, coarse device labels and deployment metadata. */
 export function sanitizeSentryError(event: ErrorEvent, runtime: Runtime): ErrorEvent | null {
   if (runtime === 'server' && event.tags?.foody_production_request !== 'yes' && !isProductionTelemetryHost(errorHost(event))) return null;
+  const supplied = event.tags ?? {};
+  const clientPath = runtime === 'browser' && typeof window !== 'undefined' ? window.location.pathname : undefined;
+  const route = telemetryRoute(typeof supplied.route === 'string' ? supplied.route : clientPath);
+  const code = errorCodes.find(value => value === supplied.error_code)
+    ?? (runtime === 'server' ? 'next_request_failed' : 'browser_exception');
+  const references = safeReferences(supplied);
+  const tags = {
+    ...references,
+    foody_app: app, runtime, error_code: code, ...(route ? { route } : {}),
+    ...(runtime === 'browser' ? deviceTags() : {}),
+  };
   const values = (event.exception?.values?.length ? event.exception.values : [{}]).map(exception => {
     const type = exception.type && errorTypes.has(exception.type) ? exception.type : 'Error';
     return {
       type,
-      value: 'Foody application error',
+      value: [code, route].filter(Boolean).join(' · '),
       mechanism: exception.mechanism && { type: 'generic', handled: exception.mechanism.handled },
       stacktrace: exception.stacktrace && {
         frames: exception.stacktrace.frames?.flatMap(frame => {
@@ -118,7 +198,9 @@ export function sanitizeSentryError(event: ErrorEvent, runtime: Runtime): ErrorE
     level: event.level,
     environment: 'production',
     release: release(),
-    tags: { foody_app: app, runtime, ...(runtime === 'browser' ? deviceTags() : {}) },
+    tags,
+    ...(references.user_ref ? { user: { id: references.user_ref } } : {}),
+    ...(runtime === 'server' && route ? { transaction: route, fingerprint: ['{{ default }}', 'foody-next', code, route] } : {}),
     exception: { values },
     debug_meta: images?.length ? { images } : undefined,
   };
@@ -130,10 +212,14 @@ function release(): string | undefined {
 }
 
 /** Drop all logs except the reviewed request and commerce events. */
-export function sanitizeSentryLog(log: Log): Log | null {
+export function sanitizeSentryLog(log: Log, runtime: Runtime = 'browser'): Log | null {
   const isDiagnostic = log.message === diagnosticMessage;
   if (!isDiagnostic && log.message !== commerceMessage) return null;
   const values = log.attributes ?? {};
+  if (runtime === 'server' && values.foody_production_request !== 'yes') return null;
+  const route = telemetryRoute(typeof values.route === 'string' ? values.route : undefined);
+  const errorCode = serverCodes.find(value => value === values.error_code);
+  const version = release();
   const operation = operations.find(key => key === values.operation);
   const outcome = outcomes.find(key => key === values.outcome);
   const candidate = values.event;
@@ -141,7 +227,6 @@ export function sanitizeSentryLog(log: Log): Log | null {
     ? candidate as CommerceEvent : undefined;
   if (isDiagnostic ? !operation || !outcome : !event) return null;
   const provider = event ? knownProvider(values.provider) : undefined;
-  const requestId = telemetryRequestId(values.request_id);
   const status = values.http_status;
   return {
     message: log.message,
@@ -149,11 +234,15 @@ export function sanitizeSentryLog(log: Log): Log | null {
     attributes: {
       foody_app: app,
       'sentry.environment': 'production',
-      ...(isDiagnostic ? { operation, outcome } : {}),
+      ...(version ? { 'sentry.release': version } : {}),
+      runtime,
+      ...(isDiagnostic ? { operation, outcome, ...(operation === 'login' || operation === 'passkey' || operation === 'session' ? { category: 'auth' } : {}) } : {}),
       ...(event ? { event, category: commerceCategories[event] } : {}),
       ...(provider ? { provider } : {}),
-      ...deviceTags(),
-      ...(requestId ? { request_id: requestId } : {}),
+      ...(runtime === 'browser' ? deviceTags() : {}),
+      ...(route ? { route } : {}),
+      ...(errorCode ? { error_code: errorCode } : {}),
+      ...safeReferences(values),
       ...(typeof status === 'number' && Number.isInteger(status) && status >= 400 && status <= 599 ? { http_status: status } : {}),
       ...(values.form_state_mismatch === true ? { form_state_mismatch: true } : {}),
     },
@@ -187,18 +276,18 @@ export function initializeSentry(runtime: Runtime): void {
     sendClientReports: false,
     beforeBreadcrumb: () => null,
     beforeSend: event => sanitizeSentryError(event, runtime),
-    beforeSendLog: runtime === 'browser' ? sanitizeSentryLog : () => null,
+    beforeSendLog: log => sanitizeSentryLog(log, runtime),
   });
 }
 
-type DiagnosticDetails = {
-  requestId?: string;
+type DiagnosticDetails = IncidentReferences & {
+  route?: string;
   status?: number;
   formStateMismatch?: boolean;
   commerce?: CommerceFailure;
 };
 
-type CommerceDetails = { requestId?: string; provider?: CommerceProvider };
+type CommerceDetails = IncidentReferences & { provider?: CommerceProvider };
 
 function isCommerceFailure(event: CommerceEvent): boolean {
   return event.endsWith('failed') || event.endsWith('declined');
@@ -214,7 +303,8 @@ export function reportRequestFailure(operation: Operation, outcome: Outcome, det
   Sentry.logger.warn(diagnosticMessage, {
     operation,
     outcome,
-    request_id: details.requestId,
+    ...referenceAttributes(details),
+    route: telemetryRoute(details.route),
     http_status: details.status,
     form_state_mismatch: details.formStateMismatch,
     event: details.commerce?.event,
@@ -225,7 +315,7 @@ export function reportRequestFailure(operation: Operation, outcome: Outcome, det
 /** Record a confirmed commerce result using only reviewed attributes. */
 export function reportCommerceEvent(event: CommerceEvent, details: CommerceDetails = {}): void {
   if (!canReportBrowserLog()) return;
-  const attributes = { event, provider: details.provider, request_id: details.requestId };
+  const attributes = { event, provider: details.provider, ...referenceAttributes(details) };
   if (isCommerceFailure(event)) Sentry.logger.warn(commerceMessage, attributes);
   else Sentry.logger.info(commerceMessage, attributes);
 }
@@ -238,4 +328,25 @@ export function reportCommercePaymentLink(url: unknown, details: CommerceDetails
   } else if (expected) {
     reportCommerceEvent('payment_link.create_failed', details);
   }
+}
+
+/** Send a curated Next.js diagnostic only for the production hostname of this request. */
+export function reportServerFailure(
+  host: string | undefined,
+  path: string,
+  code: typeof serverCodes[number],
+  details: DiagnosticDetails,
+  error?: unknown,
+): void {
+  if (!isProductionTelemetryHost(host) || !Sentry.getClient()) return;
+  const route = telemetryRoute(path);
+  const requestId = details.requestId ?? globalThis.crypto.randomUUID();
+  const tags = { ...referenceAttributes(details), foody_production_request: 'yes', route, error_code: code, request_id: requestId };
+  Sentry.logger.warn(diagnosticMessage, {
+    ...tags,
+    operation: code === 'storefront_lookup_failed' ? 'storefront_lookup' : code === 'upstream_api_failed' ? 'api' : 'render',
+    outcome: code === 'next_request_failed' ? 'client_error' : details.status == null ? 'transport_error' : 'http_error',
+    http_status: details.status,
+  });
+  if (error !== undefined) Sentry.captureException(error, { tags });
 }
