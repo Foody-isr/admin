@@ -49,6 +49,7 @@ export interface DeliveryMapProps {
   routes?: RouteLayer[];
   /** Last received courier positions, updated without reloading the map. */
   couriers?: CourierMarker[];
+  selectedQueueOrderId?: number;
   queueOrders?: { id: number; lat: number; lng: number }[];
   onQueueClick?: (orderId: number) => void;
   onPointCountChange?: (count: number) => void;
@@ -216,7 +217,7 @@ function FitBounds({ points, couriers = [], request = 0, courier = false, focus,
 }
 
 export default function DeliveryMap({
-  restaurantId, geometry, routingProvider, stops, start, end, routes, couriers, queueOrders, onQueueClick, onPointCountChange, restaurant, highlightCourierId, highlightRouteId, onRouteSelect, onStopClick, variant = 'default', selectedStopId, focusedPoint, onEndpointClick, className,
+  restaurantId, geometry, routingProvider, stops, start, end, routes, couriers, queueOrders, selectedQueueOrderId, onQueueClick, onPointCountChange, restaurant, highlightCourierId, highlightRouteId, onRouteSelect, onStopClick, variant = 'default', selectedStopId, focusedPoint, onEndpointClick, className,
 }: DeliveryMapProps) {
   const { t } = useI18n();
   const [provider, setProvider] = useState('unavailable');
@@ -261,7 +262,8 @@ export default function DeliveryMap({
         <DeliveryTiles restaurantId={restaurantId} onProviderChange={setProvider} />
         {restaurant && <Marker position={[restaurant.lat, restaurant.lng]} icon={HOME_ICON} />}
         {queue.map(point => <Marker key={point.id} position={[point.lat, point.lng]} title={`#${point.id}`}
-          icon={numberedIcon('+', BRAND)} eventHandlers={{ click: () => onQueueClick?.(point.id) }} />)}
+          icon={numberedIcon('+', BRAND, point.id === selectedQueueOrderId)} zIndexOffset={point.id === selectedQueueOrderId ? 1000 : 0}
+          eventHandlers={{ click: () => onQueueClick?.(point.id) }} />)}
         {layers.map((layer) => {
           const dim = highlightRouteId != null ? layer.routeId !== highlightRouteId : highlightCourierId != null && layer.courierId !== highlightCourierId;
           const seq = layer.stops.filter(isLocatedStop).sort((a, b) => a.sequence - b.sequence);

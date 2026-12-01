@@ -1077,6 +1077,74 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
   }
 });
 
+test('compact queue keeps the open map, bulk selection and planning action independent', async ({ page }) => {
+  const state = await install(page);
+  state.routes = [];
+  state.candidates = Array.from({ length: 24 }, (_, i) => ({
+    id: 8101 + i, restaurant_id: 1, order_type: 'delivery', status: 'in_kitchen', scheduled_for: day,
+    customer_name: `Client démo ${i + 1}`, delivery_address: `Rue démo ${i + 1}`, delivery_city: 'Tel Aviv',
+    ...(i === 23 ? {} : { delivery_latitude: 32.04 + Math.floor(i / 5) * .013, delivery_longitude: 34.75 + (i % 5) * .013 }),
+  }));
+  await page.setViewportSize({ width: 1366, height: 680 });
+  await page.goto('/1/orders/deliveries');
+  const table = page.getByRole('table', { name: 'À affecter' });
+  const search = page.getByRole('searchbox', { name: /Rechercher une commande/ });
+  const plan = page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true });
+  await expect(table.locator('tbody tr')).toHaveCount(24);
+  await expect(page.getByText('23 points', { exact: true })).toBeVisible();
+  const completeRows = () => table.evaluate(node => {
+    const top = node.querySelector('thead')!.getBoundingClientRect().bottom;
+    const bottom = Math.min(innerHeight, node.parentElement!.getBoundingClientRect().bottom);
+    return Array.from(node.querySelectorAll('tbody tr')).filter(row => {
+      const box = row.getBoundingClientRect();
+      return box.top >= top && box.bottom <= bottom;
+    }).length;
+  });
+  await expect.poll(completeRows).toBeGreaterThanOrEqual(8);
+  await expect(plan).toBeInViewport({ ratio: 1 });
+  await table.getByRole('checkbox', { name: 'Client Client démo 1', exact: true }).uncheck();
+  await page.getByTitle('#8123', { exact: true }).click();
+  const detail = page.getByRole('region', { name: 'Commande #8123', exact: true });
+  await expect(detail.getByRole('heading')).toHaveText('Client démo 23');
+  await expect(search).toHaveValue('');
+  await expect(table.locator('[data-queue-id="8123"]')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('status').filter({ hasText: '23/24' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Fermer' }).click();
+  await table.locator('[data-queue-id="8124"]').getByRole('button', { name: /Client démo 24/ }).press('Enter');
+  await expect(page.getByRole('region', { name: 'Commande #8124' })).toBeVisible();
+  await search.fill('8112');
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Commande #8124' })).toHaveCount(0);
+  await search.fill('');
+  await page.setViewportSize({ width: 1440, height: 812 });
+  await expect.poll(completeRows).toBeGreaterThanOrEqual(11);
+  await plan.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
+
+test.describe('touch dispatch', () => {
+  test.use({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true });
+
+  test('the compact Hebrew queue supports touch and keeps unlocated orders accessible', async ({ page }) => {
+    const state = await install(page, 'he');
+    state.routes = [];
+    state.candidates = [{ id: 8101, restaurant_id: 1, order_type: 'delivery', status: 'accepted', scheduled_for: day,
+      customer_name: 'לקוח לדוגמה', delivery_address: 'רחוב לדוגמה 12', delivery_city: 'תל אביב', delivery_floor: '2' }];
+    await page.goto('/1/orders/deliveries');
+    const row = page.locator('[data-queue-id="8101"]');
+    const checkbox = row.getByRole('checkbox');
+    await expect(checkbox).toBeChecked();
+    await row.getByRole('button', { name: /לקוח לדוגמה/ }).tap();
+    const details = page.getByRole('region', { name: /#8101/ });
+    await expect(details.getByRole('heading')).toHaveText('לקוח לדוגמה');
+    await expect(details).toContainText('רחוב לדוגמה 12');
+    await expect(details).toContainText('2');
+    await expect(checkbox).toBeChecked();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
+});
+
 test('desktop dispatch shares the Admin sidebar and keeps the table beside the map', async ({ page }, info) => {
   const state = await install(page);
   await demoTiles(page);

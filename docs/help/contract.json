@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "55909bda785baa689a4cb959041c265f732100b9",
-  "documentationRevision": "9a31e73650fc777f04c5412a083ecb95f9bfaadaab43048faf69ce4f8a71e19d",
+  "documentationRef": "e661a88dd3a56748b8843804a64f67c036108b98",
+  "documentationRevision": "a0fd536af00610d3825ff2340b0812f79bacac779c45e5928a75d8fb8dbe8600",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -791,15 +791,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/dispatch-and-routes.mdx",
-          "sha256": "aed51ad4b317732d81c75f639fd4fdf5b761a5b5865a43260c9d2b16a1b22319"
+          "sha256": "700c48cd94798f2aec34c267f7b2dee5f3b25ed9e581e5c64f2056c8bfb50567"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/dispatch-and-routes.mdx",
-          "sha256": "03bd9bc6fb48c666e76433a6b86bf66e3ca71738600b4dc7630282d36677a2b6"
+          "sha256": "09acd54d307f7e24f7583e3def8c7cefa6b1492c8e3435d8d66c7dbc52d19418"
         },
         "he": {
           "path": "src/content/help/he/delivery/dispatch-and-routes.mdx",
-          "sha256": "5e112b1570759d4204c7c15e4466688ec9450ece21f98f82a6748f671633c498"
+          "sha256": "25eabb138337307534a20847a9185fa0b0ca7ad082288fcee56f5f919b689eb9"
         }
       }
     },
@@ -4318,7 +4318,7 @@
       ]
     },
     "src/components/delivery/DeliveryMap.tsx": {
-      "sha256": "7cee35eca90e506aa16aec9799726f8cf697c620ffdb62f5f8d4fd5beffc78f5",
+      "sha256": "15cd8a32b733b01b0231342fa9c4bf171df74813820d387c61df7fca7ee7cd0a",
       "features": [
         "delivery-dispatch"
       ]
@@ -4343,19 +4343,19 @@
       ]
     },
     "src/components/delivery/DispatchRouteMap.tsx": {
-      "sha256": "c6ece2fd64dfbebcbd51d60638634a421c799741f59d7060e2b186ef2d3d73fa",
+      "sha256": "04a5627963e47a325f9e3882bd8f75a73b77d43b946bb567af915fc8249f7818",
       "features": [
         "delivery-dispatch"
       ]
     },
     "src/components/delivery/DispatchWorkspace.module.css": {
-      "sha256": "8443d8e07bbe7d594b072d051fe031b870176a64e200ea5b3dd0f1e7972dbe30",
+      "sha256": "0897a701a4cc29a1b07bcabc4fd780eef763f1c9915ac9b1e59acc6941d6ae2e",
       "features": [
         "delivery-dispatch"
       ]
     },
     "src/components/delivery/DispatcherView.tsx": {
-      "sha256": "3759acf13da99c7ad841f9965c9bb6185f2b3cc0264abfcbdc06f108416abaa1",
+      "sha256": "7c5314c8a41900a52ed81865f4d2be094fbb7cff6c340b6b1847791d7c0d7867",
       "features": [
         "delivery-dispatch"
       ]
@@ -17083,6 +17083,7 @@
         "delivery-dispatch"
       ],
       "labels": [
+        "actions",
         "address",
         "allOrders",
         "cancel",
@@ -17176,6 +17177,7 @@
         "routeSettingsStartPlaceholder",
         "selectAll",
         "selectCourier",
+        "status",
         "today"
       ],
       "actions": [

@@ -33,6 +33,8 @@ export function DispatchRouteMap({ title, overview, tours, initialRouteId, initi
   const [selection, setSelection] = useState<Selection | null>(null);
   const [count, setCount] = useState(0);
   const surface = useRef<HTMLDivElement>(null);
+  const previousButton = useRef<HTMLButtonElement>(null);
+  const nextButton = useRef<HTMLButtonElement>(null);
   const initialTour = tours.find(item => item.route.id === initialRouteId) ?? tours[0];
   const tour = selection && (selection.tourId === undefined ? initialTour : tours.find(item => item.route.id === selection.tourId));
   const open = desktop && selection !== null && (selection.tourId === undefined || !!tour);
@@ -60,7 +62,15 @@ export function DispatchRouteMap({ title, overview, tours, initialRouteId, initi
   const stop = stops.find(item => item.id === current);
   const arrival = tour && stop && isPendingDeliveryStop(stop) ? deliveryEtaWindow(tour.route, stop, locale) : null;
   const address = stop ? formatRouteAddress(stop) : current === 'start' ? tour?.route.start_address : current === 'end' ? tour?.route.end_address : undefined;
-  const selectPoint = (point?: RouteMapPoint) => { if (tour) setSelection({ tourId: tour.route.id, point }); };
+  const selectPoint = (point?: RouteMapPoint) => {
+    if (!tour) return;
+    // Keep arrow keys in the dialog when the focused step button becomes disabled.
+    if ((point === points[0] && document.activeElement === previousButton.current) ||
+        (point === points[points.length - 1] && document.activeElement === nextButton.current)) {
+      surface.current?.focus({ preventScroll: true });
+    }
+    setSelection({ tourId: tour.route.id, point });
+  };
   const previousPoint = points[index < 0 ? points.length - 1 : index - 1];
   const nextPoint = points[index + 1];
   const rtl = direction === 'rtl';
@@ -133,11 +143,11 @@ export function DispatchRouteMap({ title, overview, tours, initialRouteId, initi
             {arrival && <div className={board.pointTime}><span>{t('dispatchWindow')}</span><bdi dir="ltr">{arrival.label}</bdi></div>}
           </div>
           <div className={board.pointNav} role="group" aria-label={t('dispatchBrowsePoints')}>
-            <Button variant="secondary" icon disabled={previousPoint === undefined} aria-label={t('dispatchPreviousPoint')} title={t('dispatchPreviousPoint')} aria-keyshortcuts={previousKey + ' ArrowUp'} onClick={() => selectPoint(previousPoint)}>
+            <Button ref={previousButton} variant="secondary" icon disabled={previousPoint === undefined} aria-label={t('dispatchPreviousPoint')} title={t('dispatchPreviousPoint')} aria-keyshortcuts={previousKey + ' ArrowUp'} onClick={() => selectPoint(previousPoint)}>
               {rtl ? <ArrowRightIcon /> : <ArrowLeftIcon />}
             </Button>
             <div className={board.stepCount}>{index >= 0 ? <bdi dir="ltr" className="num">{index + 1} / {points.length}</bdi> : <span>{t('overview')}</span>}<small>{t('dispatchBrowsePoints')}</small></div>
-            <Button variant="secondary" icon disabled={nextPoint === undefined} aria-label={t('dispatchNextPoint')} title={t('dispatchNextPoint')} aria-keyshortcuts={nextKey + ' ArrowDown'} onClick={() => selectPoint(nextPoint)}>
+            <Button ref={nextButton} variant="secondary" icon disabled={nextPoint === undefined} aria-label={t('dispatchNextPoint')} title={t('dispatchNextPoint')} aria-keyshortcuts={nextKey + ' ArrowDown'} onClick={() => selectPoint(nextPoint)}>
               {rtl ? <ArrowLeftIcon /> : <ArrowRightIcon />}
             </Button>
           </div>
