@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "33b527643c4cf93a6f44684fd59094f9078819a7",
-  "documentationRevision": "3c841ceac1940fddfbde9cd3da775d394ab8be8e40d1107e808e1c469aa0fcf6",
+  "documentationRef": "ee384f924d38eedf07cc2200e79ab461a8e4f336",
+  "documentationRevision": "d18799e2b41ffc2f73e34117ee15844a7351771e92e017a9bf50876e95e4f521",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -50,15 +50,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/invite-staff.mdx",
-          "sha256": "6ac80f67bb9cc5d9afa516de4404495567de811d6809b49d18f4f08c2755f984"
+          "sha256": "4fe2dc667e2e251ad96c9b0453d0e820697131bfd80443c8ef9ab19382bed11b"
         },
         "fr": {
           "path": "src/content/help/fr/staff/invite-staff.mdx",
-          "sha256": "6a6683df08dee24e96bd8fbbe50fe19163d5b4abdff7226d63f575441d13eede"
+          "sha256": "c4be338021d276f2ee3343cc2035494a9d58654410fc8e334cd755b36b931536"
         },
         "he": {
           "path": "src/content/help/he/staff/invite-staff.mdx",
-          "sha256": "4542e965f0a50614191fdb94753a3c2c8abc93a5382a5ca67a73ca37b2f9d4a4"
+          "sha256": "a3c199ffbbe008353214cbab412f640ba967e8e031c11b8b7d8b046dde03af28"
         }
       }
     },
@@ -69,15 +69,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/roles-and-permissions.mdx",
-          "sha256": "674cc6dca7f6bcab2b7b51b814dec0f20cf207861d2f67fb0635c3b116766aae"
+          "sha256": "e9da9c42a965d01e3b6609a9ccf428fee9242f75678ed76b9f203a992a5e1068"
         },
         "fr": {
           "path": "src/content/help/fr/staff/roles-and-permissions.mdx",
-          "sha256": "1cd7976925b4d7af2fe0943d7825d97bbc1f71a78f2fe89c3944ebd4dfa18641"
+          "sha256": "ce5d9e0ec2c92f766cbbce207abc16a6939a29a7ea908274f4ccf29065c282b1"
         },
         "he": {
           "path": "src/content/help/he/staff/roles-and-permissions.mdx",
-          "sha256": "9f99f4c33e9dc36fc999b04a27ce2f18494a60f4b52cbfad51d62d45f9edff40"
+          "sha256": "f7c2d871f094d19cae6a919e2bb31d30e62d3d5463459bec52615226fa75f52d"
         }
       }
     },
@@ -3975,7 +3975,7 @@
       ]
     },
     "src/components/SearchableSelect.tsx": {
-      "sha256": "9a7388bb9c434d2b846b5998d03009a6b4767ea8fa024622593f4983d47edaf4",
+      "sha256": "cf943cad09372e431d6c9a9e5410079171172e9c30fc2d046919acea249363bb",
       "features": [
         "shared-runtime"
       ]
@@ -6149,7 +6149,7 @@
       ]
     },
     "src/components/team/EmployeeInvitation.tsx": {
-      "sha256": "ee899da62d340063f0ec98b0c7cf4c3e33b76113e6e3aac51c7c3c3ccb02f6ca",
+      "sha256": "876e848956b046d69c25f051d27fabaf9b0ba2ed02b3742b7b148641baf481ab",
       "features": [
         "staff-invitations",
         "staff-roles"
@@ -6163,7 +6163,7 @@
       ]
     },
     "src/components/team/StaffJobsFields.tsx": {
-      "sha256": "f3635c7fc5b598c25fd2093efef7a726ff801b2370182076c00523757ad6ba46",
+      "sha256": "b594ddb28186dd3a3e554137879953effab0a24b518bef47c21df59caec33b66",
       "features": [
         "staff-invitations"
       ]
@@ -6175,13 +6175,13 @@
       ]
     },
     "src/components/team/TeamWorkspace.tsx": {
-      "sha256": "19d7dc815a1ec9c92e9cf00d45008551194f637af85ba0481bc87da75ffe9e1a",
+      "sha256": "f786efe0de259be23b34c60d3d59e0945c0687fdb205127f5deb846bd3a2099f",
       "features": [
         "staff-invitations"
       ]
     },
     "src/components/team/team.css": {
-      "sha256": "5ab18e337994e69950ae09e97b8aa66531264f5338ff2aae5849dedbc7121be4",
+      "sha256": "923e7553f52b5ff6cea3c3ab6d87839fbd0d3c08d900e4b45d9dc275446b458e",
       "features": [
         "staff-invitations"
       ]
@@ -7156,7 +7156,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "e255c3ecac20284e27b3afa214607d7b2d7b2234b2e22f2d552b97c687d81c65",
+      "sha256": "dae7c3578f0ddd2172040a60e7e3214fd3f87b1e2539edd7b37c336f805ec8a6",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -22961,10 +22961,9 @@
         "discardChanges",
         "discardUnsavedChanges",
         "editRole",
-        "email",
         "failedToInvite",
         "listNoMatches",
-        "phoneOptional",
+        "phoneNumber",
         "restaurant",
         "roleMfaAccountNote",
         "roleMfaTitle",
@@ -22974,15 +22973,20 @@
         "teamAssignSet",
         "teamChooseSet",
         "teamCreatePermissions",
-        "teamEmployeeReference",
         "teamFamilyName",
         "teamFilterPermissions",
         "teamIncompleteJob",
+        "teamInviteEmail",
+        "teamInviteEmailInfo",
+        "teamInviteFirstNameInfo",
+        "teamInvitePhoneInfo",
+        "teamInviteReference",
         "teamLocation",
         "teamNoJob",
         "teamPermissionSet",
         "teamPreferredName",
-        "teamRightCount"
+        "teamRightCount",
+        "teamSendInvitation"
       ],
       "actions": [
         "close",
@@ -23047,11 +23051,13 @@
       ],
       "labels": [
         "remove",
-        "teamAddJob",
         "teamChooseJob",
         "teamCreateJob",
-        "teamEditJob",
+        "teamInviteCreateJob",
+        "teamInviteJobPlaceholder",
+        "teamInvitePrimaryJobInfo",
         "teamJobTitle",
+        "teamNoJob",
         "teamSharedJob"
       ],
       "actions": [
