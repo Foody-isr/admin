@@ -10,6 +10,7 @@ import { PermissionSetEditor } from './PermissionSetEditor';
 import { ApiError, getRestaurant, inviteStaff, listPermissions, type InviteEmailStatus, type PermissionGroup, type RestaurantRole, type StaffJob } from '@/lib/api';
 import { permissionLabel, roleDisplayDescription, roleDisplayName, roleMfaLabel } from '@/lib/permission-i18n';
 import { useI18n } from '@/lib/i18n';
+import { useFiscalMFAOnly } from '@/lib/use-fiscal-mfa-only';
 
 interface Props {
   rid: number;
@@ -25,6 +26,7 @@ interface Props {
 /** Invites an employee after the manager reviews their profile, jobs and access. */
 export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSaved, onJobSaved, onClose, onInvited }: Props) {
   const { t, locale } = useI18n();
+  const fiscalOnly = useFiscalMFAOnly();
   const [profile, setProfile] = useState({ first: '', last: '', email: '', phone: '', reference: '' });
   const [ids, setIds] = useState<number[]>([]);
   const [roleId, setRoleId] = useState<number | null>(null);
@@ -44,7 +46,7 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
   const role = roles.find(r => r.id === roleId);
   const roleName = role ? roleDisplayName(t, role.name, role.is_system_default) : '';
   const roleKeys = role?.permissions.map(p => p.permission) ?? [];
-  const mfa = role && roleMfaLabel(t, role.is_system_default ? role.name : '', roleKeys, role.require_mfa);
+  const mfa = role && roleMfaLabel(t, role.is_system_default ? role.name : '', roleKeys, role.require_mfa, fiscalOnly);
   const location = restaurantName || `${t('restaurant')} #${rid}`;
   const fullName = [profile.first.trim(), profile.last.trim()].filter(Boolean).join(' ');
   const steps = ['teamProfile', 'teamJobs', 'teamAccess', 'teamReview'].map(t);
@@ -93,7 +95,7 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
   </button>;
   const countLabel = (n: number) => t('teamRightCount').replace('{count}', String(n));
   return <>
-    {createSet && groups ? <PermissionSetEditor rid={rid} groups={groups} canManage={canManageRoles} onClose={() => setCreateSet(false)}
+    {createSet && groups ? <PermissionSetEditor rid={rid} groups={groups} canManage={canManageRoles} fiscalOnly={fiscalOnly} onClose={() => setCreateSet(false)}
       onSaved={saved => { onRoleSaved(saved); setRoleId(saved.id); setCreateSet(false); }} />
     : <TeamEditor title={steps[step]} description={t(descriptions[step])} steps={steps} step={step} busy={busy} onClose={close}
       onBack={step ? () => { go(reviewEdit ? 3 : step - 1); setReviewEdit(false); } : undefined}
@@ -122,7 +124,7 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
             {role && <div className="team-access-summary">
               {role.description && <p>{roleDisplayDescription(t, role.name, role.description, role.is_system_default)}</p>}
               <details><summary>{countLabel(roleKeys.length)}</summary><ul>{roleKeys.map(key => <li key={key}>{permissionLabel(t, key, key)}</li>)}</ul></details>
-              <strong>{t('roleMfaTitle')}</strong><p>{mfa}</p><small>{t('roleMfaAccountNote')}</small>
+              <strong>{t('roleMfaTitle')}</strong><p>{mfa}</p>{!fiscalOnly && <small>{t('roleMfaAccountNote')}</small>}
             </div>}
           </section>
           <section className="team-access-summary"><strong>{t('teamLocation')}</strong><p dir="auto">{location}</p>

@@ -1,0 +1,49 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "1cdd60fa81997babb068fecf1ea19870313bab8c59d802b6e23c6897fdeb1cd4",
+      "sha256": "15e096a57d2eb76c904a5627da3f73fb61fae87d007da794b5a39e9073c5bc79",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Les changements concernent les requêtes de réinitialisation du mot de passe, la lecture de la règle de connexion et le champ MFA des rôles. Les opérations des autres fonctionnalités associées à ce client partagé gardent leur contrat."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "d4e04e64de84b2b05417bf7f757dbd3ce9b68b4d5d63e86077816222dd102ba0",
+      "sha256": "e255c3ecac20284e27b3afa214607d7b2d7b2234b2e22f2d552b97c687d81c65",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Les chaînes modifiées décrivent la récupération de mot de passe, la session et les permissions Shaam de l’équipe. Les autres parcours de cette revue utilisent leurs propres clés de traduction dans le même catalogue."
+    }
+  ]
+}

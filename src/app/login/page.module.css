@@ -59,6 +59,8 @@
 .passwordField button { color: var(--login-ink); }
 .remember { display: flex; align-items: center; gap: 12px; margin-top: 24px; cursor: pointer; }
 .remember input { width: 20px; height: 20px; accent-color: var(--login-ink); }
+.forgotPassword { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--login-ink); }
+.forgotPassword:hover, .forgotPassword:focus-visible { text-decoration: underline; }
 .primaryButton, .passkeyButton {
   display: flex;
   width: 100%;

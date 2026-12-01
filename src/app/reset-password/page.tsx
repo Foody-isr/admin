@@ -8,7 +8,7 @@ import AccessShell from '@/components/brand/AccessShell';
 import FoodyAdminBrand from '@/components/brand/FoodyAdminBrand';
 import { useMFA } from '@/components/MFAChallenge';
 import { PasswordField } from '@/components/PasswordField';
-import { validateResetToken, resetPassword, type ValidateInviteResponse } from '@/lib/api';
+import { ApiError, validateResetToken, resetPassword, type ValidateInviteResponse } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
 /** Reset the account password with its single-use link and verify the user before signing in. */
@@ -52,7 +52,7 @@ function ResetPasswordContent() {
         if (!data.valid) throw new Error('invalidOrExpiredResetLink');
         if (active) setResetData(data);
       })
-      .catch(reason => { if (active) setTokenError(reason instanceof Error ? reason.message : 'invalidOrExpiredResetLink'); })
+      .catch(() => { if (active) setTokenError('invalidOrExpiredResetLink'); })
       .finally(() => { if (active) setValidating(false); });
     return () => { active = false; };
   }, [token]);
@@ -79,6 +79,10 @@ function ResetPasswordContent() {
         router.replace('/login');
         return;
       }
+      if (reason instanceof ApiError && reason.status === 400 && reason.message.startsWith('setup_invite_')) {
+        setTokenError('invalidOrExpiredResetLink');
+        return;
+      }
       setError(reason instanceof Error ? reason.message : t('passwordResetFailed'));
     } finally {
       setLoading(false);
@@ -96,7 +100,7 @@ function ResetPasswordContent() {
               <X aria-hidden className="mx-auto mb-4 size-10 rounded-r-lg bg-[var(--danger-50)] p-2 text-[var(--danger-500)]" />
               <h1 className="mb-2 text-xl font-semibold">{t('invalidResetLink')}</h1>
               <p role="alert" className="mb-6 text-sm text-fg-secondary">{t(tokenError)}</p>
-              <Link href="/login" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--brand-ink)] hover:underline">{t('goToLogin')}</Link>
+              <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--brand-ink)] hover:underline">{t('requestStaffPasswordLink')}</Link>
             </div>
             : success ? <div role="status" className="text-center">
               <Check aria-hidden className="mx-auto mb-4 size-10 rounded-r-lg bg-[var(--success-50)] p-2 text-[var(--success-500)]" />

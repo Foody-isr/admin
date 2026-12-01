@@ -2756,7 +2756,7 @@ async function apiResponse(
   retried = false,
   commerce?: CommerceFailure,
 ): Promise<Response> {
-  const anonymous = /^\/api\/v1\/auth\/(login|setup-account|reset-password|webauthn\/login\/)/.test(path);
+  const anonymous = /^\/api\/v1\/auth\/(login|policy|setup-account|forgot-password|reset-password|validate-reset-token|webauthn\/login\/)/.test(path);
   const token = anonymous ? null : getToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -3048,6 +3048,19 @@ export async function validateInviteToken(token: string): Promise<ValidateInvite
 /** Check if a password reset token is valid before showing the reset form. */
 export async function validateResetToken(token: string): Promise<ValidateInviteResponse> {
   return apiFetch<ValidateInviteResponse>(`/api/v1/auth/validate-reset-token?token=${encodeURIComponent(token)}`);
+}
+
+/** Requests an email without revealing whether the address has an account. */
+export function requestStaffPasswordReset(email: string): Promise<{ ok: true }> {
+  return apiFetch('/api/v1/auth/forgot-password', undefined, {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+/** Reads the active sign-in policy for the forms that describe it. */
+export function getStaffAuthPolicy(): Promise<{ fiscal_mfa_only: boolean }> {
+  return apiFetch('/api/v1/auth/policy');
 }
 
 /** Reset the password and finish the account’s required verification before opening a session. */
