@@ -40,23 +40,25 @@ async function openSession(page: Page, age = 0) {
   return { advance: async (ms: number) => { time += ms; await page.clock.fastForward(ms); }, writes: () => writes };
 }
 
-test('warns in the last minute and signs out after thirty minutes without input', async ({page}) => {
+test('keeps the page usable in the final minute and signs out after thirty idle minutes', async ({page}) => {
   const session = await openSession(page);
   await session.advance(29 * minute + 100);
-  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page).toHaveURL(/\/select-restaurant$/);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   expect(session.writes()).toBe(0);
   await session.advance(minute + 1000);
   await expect(page).toHaveURL(/\/login$/);
   expect(await page.evaluate(() => localStorage.getItem('foody_restaurant_portal_session'))).toBeNull();
 });
 
-test('continuing from the idle warning extends only the idle deadline', async ({page}) => {
+test('ordinary interaction in the final minute extends only the idle deadline', async ({page}) => {
   const session = await openSession(page, day - 31 * minute);
   await session.advance(29 * minute + 100);
-  await page.getByRole('button',{name:"I'm here!"}).click();
+  await page.keyboard.press('Tab');
   await expect.poll(session.writes).toBe(1);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await session.advance(2 * minute);
-  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+  await session.advance(minute);
+  await expect(page).toHaveURL(/\/select-restaurant$/);
+  await session.advance(minute);
   await expect(page).toHaveURL(/\/login$/);
 });

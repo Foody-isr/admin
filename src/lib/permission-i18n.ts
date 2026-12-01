@@ -6,6 +6,8 @@
 
 type T = (key: string) => string;
 
+export const fiscalPermission = 'fiscal.manage';
+
 // t() returns the key itself when a translation is missing; this returns the
 // provided fallback in that case instead.
 function tr(t: T, key: string, fallback: string): string {
@@ -16,18 +18,21 @@ function tr(t: T, key: string, fallback: string): string {
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 /** The minimum sign-in requirement for this role's responsibilities. */
-export function roleMfaMinimum(name: string, permissions: Iterable<string>): 'app' | 'required' | 'optional' {
+export function roleMfaMinimum(name: string, permissions: Iterable<string>, fiscalOnly = false): 'app' | 'email' | 'required' | 'optional' | 'none' {
   const keys = new Set(permissions);
-  if (keys.has('fiscal.manage')) return 'app';
+  if (keys.has(fiscalPermission)) return fiscalOnly ? 'email' : 'app';
+  if (fiscalOnly) return 'none';
   if (name === 'Manager' || keys.has('staff.manage') || keys.has('settings.edit') || keys.has('roles.manage')) return 'required';
   return 'optional';
 }
 
 /** Sign-in requirement contributed by a role, including the restaurant's own choice. */
-export function roleMfaLabel(t: T, name: string, permissions: Iterable<string>, requireMfa = false): string {
-  const minimum = roleMfaMinimum(name, permissions);
+export function roleMfaLabel(t: T, name: string, permissions: Iterable<string>, requireMfa = false, fiscalOnly = false): string {
+  const minimum = roleMfaMinimum(name, permissions, fiscalOnly);
   if (minimum === 'app') return t('roleMfaApp');
+  if (minimum === 'email') return t('roleMfaEmail');
   if (minimum === 'required') return t('roleMfaRequired');
+  if (minimum === 'none') return t('roleMfaNone');
   return t(requireMfa ? 'roleMfaRestaurant' : 'roleMfaOptional');
 }
 

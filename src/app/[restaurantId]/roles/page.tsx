@@ -9,6 +9,7 @@ import { TeamPasscodesDrawer } from '@/components/team/TeamPasscodesDrawer';
 import { DataTable, DataTableHead, DataTableHeadCell, DataTableBody, DataTableRow, DataTableCell } from '@/components/data-table';
 import { RestaurantRequestGuard } from '@/lib/restaurant-request-state';
 import { useI18n } from '@/lib/i18n';
+import { useFiscalMFAOnly } from '@/lib/use-fiscal-mfa-only';
 import {
   permissionDomainLabel,
   roleDisplayName,
@@ -28,6 +29,7 @@ export default function RolesPage() {
   const { restaurantId } = useParams();
   const rid = Number(restaurantId);
   const { t, locale } = useI18n();
+  const fiscalOnly = useFiscalMFAOnly();
   const { hasAnyPermission } = usePermissions();
   const canManage = hasAnyPermission('roles.manage');
   const canViewStaff = hasAnyPermission('staff.view', 'staff.manage');
@@ -103,14 +105,14 @@ export default function RolesPage() {
         <DataTableBody>{filteredRoles.map((role, index) => <DataTableRow key={role.id} index={index}>
           <DataTableCell mobilePrimary><button type="button" className="team-role-name" aria-haspopup="dialog" onClick={() => openEdit(role)}>{roleDisplayName(t, role.name, role.is_system_default)}</button></DataTableCell>
           <DataTableCell mobileLabel={t('teamAccess')}><span className="team-role-access" title={accessLabel(role)}>{t('teamRightCount').replace('{count}', String(role.permissions.length))} · {accessLabel(role)}</span></DataTableCell>
-          <DataTableCell mobileLabel={t('roleMfaTitle')}>{roleMfaLabel(t, role.is_system_default ? role.name : '', role.permissions.map(p => p.permission), role.require_mfa)}</DataTableCell>
+          <DataTableCell mobileLabel={t('roleMfaTitle')}>{roleMfaLabel(t, role.is_system_default ? role.name : '', role.permissions.map(p => p.permission), role.require_mfa, fiscalOnly)}</DataTableCell>
           <DataTableCell mobileLabel={t('teamMembers')} align="right" className="tabular-nums">{role.user_count}</DataTableCell>
         </DataTableRow>)}</DataTableBody>
       </DataTable>}
       {!loadError && !filteredRoles.length && <p role="status" className="team-empty">{t(roles.length ? 'listNoMatches' : 'noRolesYet')}</p>}
       {passcodesOpen && canViewStaff && <TeamPasscodesDrawer key={rid} restaurantId={rid} onClose={() => setPasscodesOpen(false)} />}
 
-      {showEditor && <PermissionSetEditor key={`${rid}:${editingRole?.id ?? 'new'}`} rid={rid} groups={permissionGroups} role={editingRole ?? undefined} canManage={canManage}
+      {showEditor && <PermissionSetEditor key={`${rid}:${editingRole?.id ?? 'new'}`} rid={rid} groups={permissionGroups} role={editingRole ?? undefined} canManage={canManage} fiscalOnly={fiscalOnly}
         onClose={() => setShowEditor(false)} onSaved={saved => {
           setRoles(previous => editingRole ? previous.map(role => role.id === saved.id ? saved : role) : [...previous, saved]);
           setShowEditor(false);

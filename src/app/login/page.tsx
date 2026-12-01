@@ -4,6 +4,7 @@ import { useMFA } from '@/components/MFAChallenge';
 import { refreshOutdatedLogin } from '@/lib/portal-session';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowUpRight, KeyRound, UserRound } from 'lucide-react';
 import { PasswordField } from '@/components/PasswordField';
@@ -15,6 +16,7 @@ import {
 import { useI18n } from '@/lib/i18n';
 import { restaurantHomePath } from '@/lib/courier-access';
 import { reportRequestFailure } from '@/lib/sentry';
+import { useFiscalMFAOnly } from '@/lib/use-fiscal-mfa-only';
 import styles from './page.module.css';
 
 const featureKeys = [
@@ -34,6 +36,7 @@ function invitedBillingPath(restaurantIds: number[]) {
 export default function LoginPage() {
   const router = useRouter();
   const mfa = useMFA();
+  const fiscalOnly = useFiscalMFAOnly();
   const { t, locale, setLocale } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -101,7 +104,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (await refreshOutdatedLogin()) return;
-      const { restaurant_ids, user } = await login(submittedEmail.trim(), submittedPassword, remember, mfa.prompt, { enable: enableEmailMFA, locale });
+      const { restaurant_ids, user } = await login(submittedEmail.trim(), submittedPassword, remember, mfa.prompt, { enable: enableEmailMFA && !fiscalOnly, locale });
       routeAfterLogin(restaurant_ids, user.role);
     } catch (reason: unknown) {
       reportRequestFailure('login', reason instanceof ApiError ? 'http_error' : reason instanceof TypeError || (reason as Error | null)?.name === 'TimeoutError' ? 'transport_error' : 'client_error', {
@@ -169,10 +172,10 @@ export default function LoginPage() {
                 <PasswordField id="login-password" name="password" label={t('password')} autoComplete="current-password"
                   value={password} onChange={event => setPassword(event.target.value)} autoFocus required disabled={busy} />
               </div>
-              <label className={styles.remember}>
+              {!fiscalOnly && <label className={styles.remember}>
                 <input type="checkbox" checked={enableEmailMFA} onChange={event => setEnableEmailMFA(event.target.checked)} disabled={busy} />
                 {t('mfaEmailOptIn')}
-              </label>
+              </label>}
               <label className={styles.remember}>
                 <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} disabled={busy} />
                 {t('rememberMe')}
@@ -182,6 +185,7 @@ export default function LoginPage() {
               {loading ? t('signingIn') : t(passwordStep ? 'signIn' : 'continue')}
             </button>
           </form>
+          <Link href="/forgot-password" className={styles.forgotPassword}>{t('forgotStaffPassword')}</Link>
           {passkeyAvailable && <>
             <div className={styles.separator}><span>{t('or')}</span></div>
             <button type="button" className={styles.passkeyButton} disabled={busy} onClick={handlePasskeyLogin}>

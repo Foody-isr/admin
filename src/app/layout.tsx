@@ -4,7 +4,7 @@ import '@/styles/selections.css';
 import { ThemeProvider } from '@/lib/theme-context';
 import { LocaleProvider } from '@/lib/i18n';
 import { ServiceWorkerRegister } from '@/components/common/ServiceWorkerRegister';
-import { AdminSessionTimeout } from '@/components/IdleModal';
+import { AdminSessionTimeout } from '@/components/AdminSessionTimeout';
 
 export const metadata: Metadata = {
   title: 'Foody Admin',

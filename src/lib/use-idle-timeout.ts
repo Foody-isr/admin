@@ -1,19 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { adminSessionClock, adminSessionRemaining, logout } from './api';
 
 const minute = 60_000;
 const sendInterval = 15_000;
 const interactions = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart'] as const;
 
-/** Warns in the final minute and closes expired sessions, including after device sleep. */
+/** Records interaction and closes expired sessions, including after device sleep. */
 export function useIdleTimeout(id: string | undefined, endsAt: number | undefined) {
-  const [countdown, setCountdown] = useState<number | null>(null);
-  const extend = useRef<() => void>(() => {});
-
   useEffect(() => {
-    setCountdown(null);
     if (!id || !endsAt) return;
     const absolute = endsAt;
     let active = true;
@@ -34,13 +30,12 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
       void logout()?.catch(() => {});
       window.location.replace('/login');
     }
-    function display() {
+    function scheduleExpiry() {
       clearTimeout(clockTimer);
       if (!active || !deadline) return;
       const remaining = deadline - Date.now();
       if (remaining <= 0) { void sync(true); return; }
-      setCountdown(remaining <= minute ? Math.ceil(remaining / 1000) : null);
-      clockTimer = setTimeout(display, remaining > minute ? remaining - minute : Math.min(remaining, 1000));
+      clockTimer = setTimeout(() => void sync(true), remaining);
     }
     async function sync(atDeadline = false) {
       if (!active || verifying) return;
@@ -55,7 +50,7 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
         if (!deadline || atDeadline || Date.now() >= deadline) { signOut(); return; }
       } finally { verifying = false; }
       if (active && deadline <= Date.now()) { signOut(); return; }
-      display();
+      scheduleExpiry();
     }
     async function sendActivity() {
       inputTimer = undefined;
@@ -70,7 +65,7 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
         if (remaining === null) { signOut(); return; }
         deadline = Math.min(absolute, Math.max(deadline, started + remaining));
         channel?.postMessage(deadline);
-        display();
+        scheduleExpiry();
       } catch { if (Date.now() >= deadline) void sync(true); }
     }
     function onInteraction() {
@@ -94,9 +89,7 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
       if (data === 'expired') { onStorage(); if (active) void sync(); }
       else if (typeof data === 'number' && data > deadline) { void sync(); }
     };
-    extend.current = onInteraction;
-    function handleInput() { if (!document.querySelector('[data-idle-modal]')) onInteraction(); }
-    for (const event of interactions) window.addEventListener(event, handleInput, { passive: true });
+    for (const event of interactions) window.addEventListener(event, onInteraction, { passive: true });
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('pageshow', onVisible);
     window.addEventListener('focus', onVisible);
@@ -104,7 +97,7 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
     void sync();
     return () => {
       active = false; clearTimeout(clockTimer); clearTimeout(inputTimer);
-      for (const event of interactions) window.removeEventListener(event, handleInput);
+      for (const event of interactions) window.removeEventListener(event, onInteraction);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pageshow', onVisible);
       window.removeEventListener('focus', onVisible);
@@ -112,5 +105,4 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
       channel?.close();
     };
   }, [id, endsAt]);
-  return { countdown, dismiss: () => extend.current() };
 }

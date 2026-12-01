@@ -6,7 +6,7 @@ import { LicenceDenied } from '@/components/billing/Entitlements';
 import { TeamEditor, TeamSearch } from './TeamWorkspace';
 import { createRole, deleteRole, updateRole, type PermissionGroup, type RestaurantRole } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import { permissionDescription, permissionDomainLabel, permissionLabel, roleDisplayDescription, roleDisplayName, roleMfaLabel, roleMfaMinimum } from '@/lib/permission-i18n';
+import { fiscalPermission, permissionDescription, permissionDomainLabel, permissionLabel, roleDisplayDescription, roleDisplayName, roleMfaLabel, roleMfaMinimum } from '@/lib/permission-i18n';
 
 const standard = ['menu.view', 'tables.view', 'orders.view', 'orders.manage', 'payments.view', 'payments.manage'];
 const advanced = [...standard, 'menu.edit', 'tables.manage', 'kitchen.view', 'kitchen.manage', 'shifts.view', 'shifts.manage', 'orders.discount', 'discounts.view'];
@@ -17,16 +17,18 @@ interface Props {
   role?: RestaurantRole;
   groups: PermissionGroup[];
   canManage: boolean;
+  fiscalOnly: boolean;
   onClose: () => void;
   onSaved: (role: RestaurantRole) => void;
   onDeleted?: (id: number) => void;
 }
 
 /** Shared editor for the permission-set directory and the employee invitation. */
-export function PermissionSetEditor({ rid, role, groups, canManage, onClose, onSaved, onDeleted }: Props) {
+export function PermissionSetEditor({ rid, role, groups, canManage, fiscalOnly, onClose, onSaved, onDeleted }: Props) {
   const { t, locale } = useI18n();
   const keys = groups.flatMap(g => g.permissions.map(p => p.key));
-  const preset = (level: Level) => keys.filter(key => level === 'Full' || (level === 'Standard' ? standard : advanced).includes(key));
+  const operationalKeys = keys.filter(key => key !== fiscalPermission);
+  const preset = (level: Level) => operationalKeys.filter(key => level === 'Full' || (level === 'Standard' ? standard : advanced).includes(key));
   const [name, setName] = useState(role?.name ?? '');
   const [description, setDescription] = useState(role?.description ?? '');
   const [selected, setSelected] = useState(() => new Set(role ? role.permissions.map(p => p.permission) : preset('Standard')));
@@ -43,7 +45,7 @@ export function PermissionSetEditor({ rid, role, groups, canManage, onClose, onS
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const initialKeys = useRef(new Set(selected));
   const systemName = role?.is_system_default ? role.name : '';
-  const minimum = roleMfaMinimum(systemName, selected);
+  const minimum = roleMfaMinimum(systemName, selected, fiscalOnly);
   const readonly = !canManage || busy;
   const initialName = role?.name ?? '', initialDescription = role?.description ?? '';
   const dirty = name !== initialName || description !== initialDescription || Boolean(role?.require_mfa) !== requireMfa
@@ -69,7 +71,7 @@ export function PermissionSetEditor({ rid, role, groups, canManage, onClose, onS
     if (!name.trim()) { setError(t('nameIsRequired')); return; }
     if (selected.size === 0) { setError(t('selectAtLeastOnePermission')); return; }
     lock.current = true; setBusy(true); setError('');
-    const access = { permissions: Array.from(selected), require_mfa: requireMfa };
+    const access = { permissions: Array.from(selected), ...(fiscalOnly ? {} : { require_mfa: requireMfa }) };
     try {
       const saved = role
         ? await updateRole(rid, role.id, { ...access, ...(role.is_system_default ? {} : { name: name.trim(), description: description.trim() }) })
@@ -108,7 +110,7 @@ export function PermissionSetEditor({ rid, role, groups, canManage, onClose, onS
         </fieldset>}
         {customize && !points && <section className="team-domain-editor">
           <label className="team-permission-row"><span><strong>{t('teamLevelFull')}</strong><small>{t('teamLevelFullHint')}</small></span>
-            <input type="checkbox" checked={keys.length > 0 && count(keys) === keys.length} disabled={readonly} onChange={e => updateKeys(keys, e.target.checked)} /></label>
+            <input type="checkbox" checked={operationalKeys.length > 0 && count(operationalKeys) === operationalKeys.length} disabled={readonly} onChange={e => updateKeys(operationalKeys, e.target.checked)} /></label>
           <TeamSearch value={search} onChange={setSearch} label={t('teamSearchRights')} />
           <div className="team-domains">
             <nav aria-label={t('teamPermissions')}>{filtered.map(g => {
@@ -126,9 +128,9 @@ export function PermissionSetEditor({ rid, role, groups, canManage, onClose, onS
           </div>
         </section>}
         <div className="team-access-summary">
-          <strong>{t('roleMfaTitle')}</strong><p aria-live="polite">{roleMfaLabel(t, systemName, selected, requireMfa)}</p>
+          <strong>{t('roleMfaTitle')}</strong><p aria-live="polite">{roleMfaLabel(t, systemName, selected, requireMfa, fiscalOnly)}</p>
           {minimum === 'optional' && canManage && <label className="team-permission-row"><span>{t('roleMfaEnforce')}</span><input type="checkbox" checked={requireMfa} disabled={busy} onChange={e => setRequireMfa(e.target.checked)} /></label>}
-          <small>{t(minimum === 'optional' ? 'roleMfaAccountNote' : 'roleMfaMinimumNote')}</small>
+          {minimum !== 'none' && <small>{t(minimum === 'optional' ? 'roleMfaAccountNote' : 'roleMfaMinimumNote')}</small>}
           <p>{t('teamRightCount').replace('{count}', String(selected.size))}</p>
           {(points || !customize || role) && <><strong>{t('teamAccessPoints')}</strong><p>{t(selected.has('orders.manage') || selected.has('payments.manage') ? 'teamPosPinNeeded' : 'teamPosPinUnneeded')}</p></>}
         </div>
