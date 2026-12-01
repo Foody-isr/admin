@@ -3037,6 +3037,7 @@ export interface ValidateInviteResponse {
     address: string;
     phone: string;
     pos_platform: string;
+    default_locale?: string;
   };
 }
 

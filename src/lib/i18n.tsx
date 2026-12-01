@@ -28,6 +28,10 @@ export function localizedCopy(locale: Locale, key: string): string {
   return translations[locale]?.[key] ?? translations.en[key] ?? key;
 }
 
+function translatedCopy(locale: Locale, currency: string, key: string): string {
+  return localizedCopy(locale, key).replace(/\{currency\}/g, () => currencySymbol(currency));
+}
+
 // ── Provider ─────────────────────────────────────────────────────────────────
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
@@ -71,12 +75,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   // A `{currency}` placeholder in a translation resolves to the active symbol
   // here. That is what let ~70 price strings become currency-aware without
   // growing a parameter at each of their call sites.
-  const t = useCallback((key: string): string => {
-    const raw = localizedCopy(locale, key);
-    return raw.includes('{currency}')
-      ? raw.split('{currency}').join(currencySymbol(currency))
-      : raw;
-  }, [locale, currency]);
+  const t = useCallback((key: string) => translatedCopy(locale, currency, key), [locale, currency]);
 
   const value = useMemo(
     () => ({ locale, direction, setLocale, t, currency, setCurrency }),
@@ -92,6 +91,24 @@ export function useI18n() {
   const ctx = useContext(I18nContext);
   if (!ctx) throw new Error('useI18n must be used within LocaleProvider');
   return ctx;
+}
+
+/** Overrides translations in one flow without changing the saved Admin language. */
+export function ScopedLocale({ locale, onLocaleChange, children }: {
+  locale?: Locale;
+  onLocaleChange: (locale: Locale) => void;
+  children: ReactNode;
+}) {
+  const parent = useI18n();
+  const activeLocale = locale ?? parent.locale;
+  const value = useMemo<I18nContextValue>(() => ({
+    ...parent,
+    locale: activeLocale,
+    direction: activeLocale === 'he' ? 'rtl' : 'ltr',
+    setLocale: onLocaleChange,
+    t: activeLocale === parent.locale ? parent.t : key => translatedCopy(activeLocale, parent.currency, key),
+  }), [activeLocale, onLocaleChange, parent]);
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
 /**
@@ -4026,6 +4043,11 @@ const translations: Record<Locale, Record<string, string>> = {
     downloadMacOS: 'Download for macOS',
     goToDashboard: 'Go to Dashboard',
     completeYourSetup: 'Complete your setup',
+    setupInvitation: 'Invitation',
+    setupCouldNotVerify: 'We couldn’t check your invitation',
+    setupVerifyRetry: 'Check your connection, then try again with the same link.',
+    setupPasswordGuide: 'Use at least 8 characters.',
+    setupProfileGuide: 'Confirm your name and add a phone number if you like.',
     stepPassword: 'Password',
     stepPOSCode: 'POS code',
     stepYourInfo: 'Your Info',
@@ -8478,7 +8500,7 @@ const translations: Record<Locale, Record<string, string>> = {
     languageSettings: 'Language',
     languageSettingsDesc: "Choose the language you type your menu in. We'll automatically translate to other languages so guests can read your menu in their preferred language.",
     languageDefaultTitle: 'Default menu language',
-    languageDefaultDesc: 'This is the language you type your menu items in. Translations into the other supported languages are generated automatically when you save an item.',
+    languageDefaultDesc: 'Write your menu in this language. Saving an item generates the other translations. New team invitations and account setup also start in this language.',
     languageFieldLabel: 'Language',
     languageEnglish: 'English',
     languageFrench: 'French',
@@ -14338,6 +14360,11 @@ const translations: Record<Locale, Record<string, string>> = {
     downloadMacOS: 'הורד ל-macOS',
     goToDashboard: 'עבור ללוח המחוונים',
     completeYourSetup: 'השלם את ההגדרה',
+    setupInvitation: 'הזמנה',
+    setupCouldNotVerify: 'לא הצלחנו לבדוק את ההזמנה',
+    setupVerifyRetry: 'בדקו את החיבור לאינטרנט ונסו שוב עם אותו קישור.',
+    setupPasswordGuide: 'יש להשתמש ב־8 תווים לפחות.',
+    setupProfileGuide: 'בדקו את שמכם והוסיפו מספר טלפון לפי הצורך.',
     stepPassword: 'סיסמה',
     stepPOSCode: 'קוד קופה',
     stepYourInfo: 'פרטיך',
@@ -18772,7 +18799,7 @@ const translations: Record<Locale, Record<string, string>> = {
     languageSettings: 'שפה',
     languageSettingsDesc: 'בחר את השפה שבה אתה מקליד את התפריט. נתרגם אוטומטית לשפות אחרות כדי שאורחים יוכלו לקרוא את התפריט בשפה המועדפת עליהם.',
     languageDefaultTitle: 'שפת תפריט ברירת מחדל',
-    languageDefaultDesc: 'זו השפה שבה אתה מקליד את פריטי התפריט. תרגומים לשפות הנתמכות האחרות נוצרים אוטומטית בשמירה.',
+    languageDefaultDesc: 'כתבו את התפריט בשפה זו. שמירת פריט יוצרת את התרגומים לשפות האחרות. גם הזמנות חדשות לצוות והגדרת החשבון נפתחות בשפה זו.',
     languageFieldLabel: 'שפה',
     languageEnglish: 'אנגלית',
     languageFrench: 'צרפתית',
@@ -24621,6 +24648,11 @@ const translations: Record<Locale, Record<string, string>> = {
     downloadMacOS: 'Télécharger pour macOS',
     goToDashboard: 'Aller au tableau de bord',
     completeYourSetup: 'Complétez votre configuration',
+    setupInvitation: 'Invitation',
+    setupCouldNotVerify: 'Vérification de l’invitation indisponible',
+    setupVerifyRetry: 'Vérifiez votre connexion, puis réessayez avec le même lien.',
+    setupPasswordGuide: 'Utilisez au moins 8 caractères.',
+    setupProfileGuide: 'Vérifiez votre nom. Vous pouvez aussi ajouter un numéro de téléphone.',
     stepPassword: 'Mot de passe',
     stepPOSCode: 'Code caisse',
     stepYourInfo: 'Vos infos',
@@ -29069,7 +29101,7 @@ const translations: Record<Locale, Record<string, string>> = {
     languageSettings: 'Langue',
     languageSettingsDesc: 'Choisissez la langue dans laquelle vous saisissez votre menu. Nous traduirons automatiquement dans les autres langues pour que vos clients puissent lire le menu dans leur langue préférée.',
     languageDefaultTitle: 'Langue par défaut du menu',
-    languageDefaultDesc: 'C\'est la langue dans laquelle vous saisissez vos articles. Les traductions vers les autres langues prises en charge sont générées automatiquement lors de l\'enregistrement.',
+    languageDefaultDesc: 'Rédigez votre carte dans cette langue. Enregistrer un article génère les autres traductions. Les nouvelles invitations et l’activation du compte s’ouvrent aussi dans cette langue.',
     languageFieldLabel: 'Langue',
     languageEnglish: 'Anglais',
     languageFrench: 'Français',
