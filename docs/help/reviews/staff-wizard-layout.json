@@ -1,0 +1,42 @@
+{
+  "files": [
+    {
+      "path": "src/components/SearchableSelect.tsx",
+      "sha256": "cf943cad09372e431d6c9a9e5410079171172e9c30fc2d046919acea249363bb",
+      "baseSha256": "9a7388bb9c434d2b846b5998d03009a6b4767ea8fa024622593f4983d47edaf4",
+      "features": [
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the employee invitation opts into the labelled dropdown trigger and focus ref. Existing consumers retain the search icon, displayed option details, filtering and keyboard selection."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "dae7c3578f0ddd2172040a60e7e3214fd3f87b1e2539edd7b37c336f805ec8a6",
+      "baseSha256": "e255c3ecac20284e27b3afa214607d7b2d7b2234b2e22f2d552b97c687d81c65",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The translation changes apply to the four employee invitation screens. The staff invitation and role guides cover those controls in all three languages. None of the other procedures using this translation module changed."
+    }
+  ]
+}

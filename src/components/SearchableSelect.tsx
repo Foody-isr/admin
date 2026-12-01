@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef, useId, useEffect } from 'react';
+import { useState, useRef, useId, useEffect, type Ref } from 'react';
 import * as Popover from '@radix-ui/react-popover';
-import { Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { SelectionIndicator } from '@/components/ds/Selection';
 import { cn } from '@/lib/utils';
@@ -23,10 +23,12 @@ interface SearchableSelectProps {
   emptyLabel?: string;
   className?: string;
   disabled?: boolean;
+  dropdown?: boolean;
+  triggerRef?: Ref<HTMLButtonElement>;
 }
 
 /** Searchable single-value picker with keyboard selection and viewport-aware placement. */
-export default function SearchableSelect({ value, onChange, options, placeholder, searchLabel, emptyLabel, className, disabled }: SearchableSelectProps) {
+export default function SearchableSelect({ value, onChange, options, placeholder, searchLabel, emptyLabel, className, disabled, dropdown, triggerRef }: SearchableSelectProps) {
   const { t, locale, direction } = useI18n();
   const label = placeholder ?? t('search');
   const [search, setSearch] = useState('');
@@ -38,15 +40,19 @@ export default function SearchableSelect({ value, onChange, options, placeholder
   const needle = search.trim().toLocaleLowerCase(locale);
   const filtered = options.filter(option => option.label.toLocaleLowerCase(locale).includes(needle));
   const activeIndex = Math.min(active, Math.max(0, filtered.length - 1));
-  const display = selected ? `${selected.label}${selected.sublabel ? ` (${selected.sublabel})` : ''}` : label;
+  const display = selected ? `${selected.label}${selected.sublabel && !dropdown ? ` (${selected.sublabel})` : ''}` : label;
   useEffect(() => { if (open) document.getElementById(`${list}-${activeIndex}`)?.scrollIntoView({block:'nearest'}); }, [activeIndex, list, open]);
   function select(option: SearchableSelectOption) { onChange(option.value); setOpen(false); setSearch(''); }
   return (
     <Popover.Root open={open} onOpenChange={next => { setOpen(next); setSearch(''); setActive(0); }}>
       <Popover.Trigger asChild>
-        <button type="button" disabled={disabled} aria-label={selected ? `${label} · ${display}` : label} className={cn(inputFieldClass, 'flex items-center gap-2 text-start', className)}>
-          <Search aria-hidden className="h-4 w-4 shrink-0 text-[var(--fg-subtle)]" />
-          <span className="truncate">{display}</span>
+        <button type="button" ref={triggerRef} data-filled={Boolean(selected)} disabled={disabled} aria-label={selected ? `${label} · ${display}` : label} className={cn(inputFieldClass, 'flex items-center gap-2 text-start', className)}>
+          {!dropdown && <Search aria-hidden className="h-4 w-4 shrink-0 text-[var(--fg-subtle)]" />}
+          <span className="min-w-0 flex-1 truncate">
+            {dropdown && selected && <span className="block text-sm font-semibold" data-select-label>{label}</span>}
+            {display}
+          </span>
+          {dropdown && <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-[var(--fg-subtle)]" />}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
