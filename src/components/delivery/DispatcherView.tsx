@@ -151,6 +151,70 @@ function routeStatusTone(status: DeliveryRoute['status']): 'neutral' | 'success'
 }
 
 
+function streetWithoutCity(address: string | null | undefined, city: string) {
+  return (address ?? '').split(',').filter(part => !city || deliveryCityKey(part) !== deliveryCityKey(city)).join(',').trim();
+}
+
+function queueAddress(order: Order, t: Translator) {
+  return formatDeliveryAddress({
+    address: order.delivery_address, city: order.delivery_city, floor: order.delivery_floor,
+    apt: order.delivery_apt, entryCode: order.delivery_entry_code,
+  }, t);
+}
+
+function QueueTable({ orders, picked, inspectedId, onToggle, onToggleAll, onInspect, onEdit, onInsert, t }: {
+  orders: Order[];
+  picked: ReadonlySet<number>;
+  inspectedId?: number;
+  onToggle: (id: number) => void;
+  onToggleAll: () => void;
+  onInspect: (id: number) => void;
+  onEdit?: (id: number) => void;
+  onInsert?: (order: Order) => void;
+  t: Translator;
+}) {
+  const selectedCount = orders.filter(order => picked.has(order.id)).length;
+  const hasInsert = Boolean(onInsert);
+  return <table className={board.queueTable} data-insert={hasInsert}>
+    <caption className="sr-only">{t('dispatchQueue')}</caption>
+    <thead><tr>
+      <th scope="col"><Checkbox aria-label={t('selectAll')} onCheckedChange={onToggleAll}
+        checked={selectedCount === orders.length || (selectedCount > 0 && 'indeterminate')} /></th>
+      <th scope="col">{t('customer')}</th>
+      <th scope="col">{t('address')}</th>
+      <th scope="col" className={board.queueStatusCol}>{t('status')}</th>
+      <th scope="col"><span className="sr-only">{t('actions')}</span></th>
+    </tr></thead>
+    <tbody>{orders.map(order => {
+      const name = order.customer_name?.trim();
+      const city = order.delivery_city?.trim() ?? '';
+      const street = streetWithoutCity(order.delivery_address, city);
+      const address = street || city || queueAddress(order, t)?.line1 || t('noAddress');
+      const status = <span className={board.queueStatus} data-ready={order.status === 'ready_for_delivery'}>{localizeStatus(order.status, t)}</span>;
+      const inspected = inspectedId === order.id;
+      return <tr key={order.id} data-queue-id={order.id} data-inspected={inspected} onClick={() => onInspect(order.id)}>
+        <td onClick={event => event.stopPropagation()}>
+          <Checkbox aria-label={`${t('customer')} ${name || '#' + order.id}`} checked={picked.has(order.id)} onCheckedChange={() => onToggle(order.id)} />
+        </td>
+        <td>
+          <button type="button" className={board.queueCustomer} aria-pressed={inspected} title={name}>
+            {name && <bdi>{name}</bdi>}
+            <span className={board.queueMeta}><bdi dir="ltr">#{order.id}</bdi><span className={board.smallStatus}>{status}</span></span>
+          </button>
+        </td>
+        <td><bdi className={board.queueStreet} title={address}>{address}</bdi>
+          {street && city && <bdi className={board.queueCity} title={city}>{city}</bdi>}
+        </td>
+        <td className={board.queueStatusCol}>{status}</td>
+        <td onClick={event => event.stopPropagation()}><div className={board.rowActions}>
+          {onInsert && <button type="button" aria-label={t('deliveryInsertTitle')} title={t('deliveryInsertTitle')} onClick={() => onInsert(order)}><ListPlusIcon /></button>}
+          <button type="button" aria-label={`${t('correctAddress')} #${order.id}`} title={t('correctAddress')} disabled={!onEdit} onClick={() => onEdit?.(order.id)}><PencilIcon /></button>
+        </div></td>
+      </tr>;
+    })}</tbody>
+  </table>;
+}
+
 type RouteTableProps = {
   route: DeliveryRoute;
   number: number;
@@ -172,7 +236,7 @@ function RouteTable({ route, number, courier, locale, shownStops, selectedStopId
             <tbody>{shownStops.map(stop => {
               const window = isPendingDeliveryStop(stop) ? deliveryEtaWindow(route, stop, locale) : null;
               const city = stop.city?.trim() || '';
-              const street = (stop.address || '').split(',').filter(part => !city || deliveryCityKey(part) !== deliveryCityKey(city)).join(',').trim();
+              const street = streetWithoutCity(stop.address, city);
               const selected = stop.id === selectedStopId;
               return <tr key={stop.id} data-stop-id={stop.id} data-selected={selected} onClick={() => onSelectStop(stop.id)}
                 className={board.row}>
@@ -346,6 +410,8 @@ function DispatchBoard({ rid }: { rid: number }) {
   useEffect(() => { setShowMap(window.matchMedia('(min-width: 1024px)').matches); }, []);
   const [workFilter, setWorkFilter] = useState<'route' | 'queue' | 'address' | null>(null);
   const [queueQuery, setQueueQuery] = useState('');
+  const [inspectedId, setInspectedId] = useState<number | null>(null);
+  const queueScroller = useRef<HTMLDivElement>(null);
   const [routeQuery, setRouteQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [openRoutes, setOpenRoutes] = useState<DeliveryRoute[]>([]);
@@ -866,6 +932,7 @@ function DispatchBoard({ rid }: { rid: number }) {
   const assignedCount = dayOpenRoutes.reduce((count, route) => count + route.stops.filter(isPendingDeliveryStop).length, 0);
   const addressCount = dayOpenRoutes.reduce((count, route) => count + route.stops.filter(stop => needsAddressReview(route, stop)).length, 0);
   const selectFilter = (next: typeof workFilter) => {
+    setInspectedId(null);
     setWorkFilter(next);
     setTableRoute(null);
     setSelectedStopId(undefined);
@@ -905,6 +972,7 @@ function DispatchBoard({ rid }: { rid: number }) {
     url.searchParams.set('date', day);
     url.searchParams.delete('series_key');
     window.history.replaceState(null, '', url);
+    setInspectedId(null);
     ++loadRequestId.current;
     ++editorRequest.current;
     setEditingOrder(null);
@@ -959,6 +1027,7 @@ function DispatchBoard({ rid }: { rid: number }) {
         : selectedOrders.length > 0 && selectedOrders.every((order) => Boolean(manualCouriers.get(order.id)))
   );
   const addDelivery = () => {
+    setInspectedId(null);
     setWorkFilter('queue');
     setSelectedStopId(null);
     setQueueQuery('');
@@ -966,6 +1035,24 @@ function DispatchBoard({ rid }: { rid: number }) {
   };
   const queueMap = visibleOrders.flatMap(order => typeof order.delivery_latitude === 'number' && typeof order.delivery_longitude === 'number'
     ? [{ id: order.id, lat: order.delivery_latitude, lng: order.delivery_longitude }] : []);
+
+  const inspectedOrder = filter === 'queue' ? visibleOrders.find(order => order.id === inspectedId) : undefined;
+  const inspectedAddress = inspectedOrder ? queueAddress(inspectedOrder, t) : null;
+  const inspectFromMap = (id: number) => {
+    setInspectedId(id);
+    const list = queueScroller.current;
+    const row = list?.querySelector<HTMLTableRowElement>(`[data-queue-id="${id}"]`);
+    if (!list || !row || !window.matchMedia('(min-width: 1024px)').matches) return;
+    const bounds = list.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    const top = bounds.top + (list.querySelector('thead')?.offsetHeight ?? 0);
+    if (item.top < top) list.scrollTop += item.top - top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+  };
+  const insertOrder = (order: Order) => {
+    setInserted('');
+    setInsertingOrder(order);
+  };
 
   const dayFormatter = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   const dayLabel = dayFormatter.format(new Date((planningDate || today) + 'T12:00:00Z'));
@@ -978,7 +1065,7 @@ function DispatchBoard({ rid }: { rid: number }) {
   const mapTitle = filter === 'queue' ? t('dispatchQueue') : visibleRoutes.length === 1 ? t('dispatchMapFor').replace('{courier}', courierName(visibleRoutes[0].route)) : t('mapsAllRoutes');
 
   return (
-    <div className={board.content} aria-busy={view === 'open' ? loading : archive.id === null ? archive.listState === 'loading' : archive.detailState === 'loading'}>
+    <div className={board.content} data-queue={filter === 'queue'} aria-busy={view === 'open' ? loading : archive.id === null ? archive.listState === 'loading' : archive.detailState === 'loading'}>
       {view === 'open' && loadFailures.length > 0 && <div role="alert" className="flex items-center justify-between gap-3 p-3"><span>{t('couldNotLoad')} · {loadFailures.map(key => t(key)).join(', ')}</span><Button variant="secondary" onClick={() => void load()}>{t('retry')}</Button></div>}
       {view === 'open' && error && (
         <div
@@ -996,7 +1083,7 @@ function DispatchBoard({ rid }: { rid: number }) {
       )}
 
       <div className={board.pageHead}>
-        <div className="min-w-0">
+        <div className={board.pageIntro}>
           {view === 'open' && <div className={board.dayControls}>
             <label className={board.date}>
               <span>{dayLabel}</span><CalendarDaysIcon size={15} aria-hidden />
@@ -1060,77 +1147,27 @@ function DispatchBoard({ rid }: { rid: number }) {
       </nav>}
       <div className={board.grid} data-map={showMap}>
         <section className={board.panel} aria-label={t(filter === 'queue' ? 'dispatchQueue' : view === 'history' ? 'deliveryPlanHistory' : 'deliveryPlanRoutes')}>
-          {filter === 'queue' ? <div className={board.queueHead}>
-            <Checkbox checked={allPicked || (visibleOrders.some(order => picked.has(order.id)) ? 'indeterminate' : false)} disabled={!visibleOrders.length} onCheckedChange={toggleAll} aria-label={t('selectAll')} />
-            <div><h2>{t('deliveryPlanUnplanned').replace('{count}', String(unplannedOrders.length))}</h2>
-              <span className={board.routeSummary}>{t('deliveryPlanAvailableCount').replace('{selected}', String(picked.size)).replace('{available}', String(unplannedOrders.length))}</span></div>
-          </div> : routes.length === 1 ? routeHeading(routes[0], 1) : <h2 className={board.groupHeading}>{t(view === 'history' ? 'deliveryPlanHistory' : 'deliveryPlanRoutes')}</h2>}
+          {filter === 'queue' ? <h2 className="sr-only">{t('deliveryPlanUnplanned').replace('{count}', String(unplannedOrders.length))}</h2> : routes.length === 1 ? routeHeading(routes[0], 1) : <h2 className={board.groupHeading}>{t(view === 'history' ? 'deliveryPlanHistory' : 'deliveryPlanRoutes')}</h2>}
           <div className={board.toolbar}>
             <input type="search" aria-label={t(filter === 'queue' ? 'deliveryQueueSearch' : 'deliveryRouteSearch')} placeholder={t('dispatchSearch')}
               value={filter === 'queue' ? queueQuery : routeQuery}
-              onChange={event => { (filter === 'queue' ? setQueueQuery : setRouteQuery)(event.target.value); setSelectedStopId(null); setSelectedRoute(null); setSelectedCourier(null); }} />
+              onChange={event => { (filter === 'queue' ? setQueueQuery : setRouteQuery)(event.target.value); setInspectedId(null); setSelectedStopId(null); setSelectedRoute(null); setSelectedCourier(null); }} />
             <button type="button" aria-pressed={showMap} onClick={() => setShowMap(current => !current)}>{t(showMap ? 'dispatchHideMap' : 'deliveryPlanShowMap')}</button>
           </div>
           {filter === 'queue' && <>
-            <div className={board.scroller}>
-              {!visibleOrders.length && <EmptyState icon={<ListPlusIcon />} title={t(loadFailures.length ? 'couldNotLoad' : queueQuery ? 'noResults' : 'dispatchQueueEmpty')} action={queueQuery ? <Button variant="ghost" onClick={() => setQueueQuery('')}>{t('deliveryFiltersClear')}</Button> : undefined} />}
-              {visibleOrders.map((order) => {
-                const address = formatDeliveryAddress({
-                  address: order.delivery_address,
-                  city: order.delivery_city,
-                  floor: order.delivery_floor,
-                  apt: order.delivery_apt,
-                  entryCode: order.delivery_entry_code,
-                }, t);
-                const selected = picked.has(order.id);
-                return (
-                  <div
-                    key={order.id}
-                    onClick={() => toggleOrder(order.id)}
-                    className={`flex w-full cursor-pointer items-start gap-3 border-b border-[var(--line)] px-3 py-3 text-start transition-colors last:border-b-0 hover:bg-[var(--surface-2)] ${
-                      selected ? 'bg-[var(--selection)]' : 'bg-[var(--surface)]'
-                    }`}
-                  >
-                    <Checkbox
-                      checked={selected}
-                      onCheckedChange={() => toggleOrder(order.id)}
-                      onClick={(event) => event.stopPropagation()}
-                      aria-label={`${t('customer')} ${order.customer_name}`}
-                      className="mt-0.5"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-start justify-between gap-2">
-                        <span className="truncate text-fs-sm font-semibold text-[var(--fg)]">{order.customer_name}</span>
-                        <span className="shrink-0 text-[10px] font-medium text-[var(--fg-subtle)]">#{order.id}</span>
-                      </span>
-                      <span className="mt-1 block text-fs-xs leading-snug text-[var(--fg-muted)]">
-                        {address?.line1 || t('noAddress')}
-                      </span>
-                      <Badge className="mt-2" tone={order.status === 'ready_for_delivery' ? 'success' : 'warning'}>
-                        {localizeStatus(order.status, t)}
-                      </Badge>
-                      <span className="mt-2 flex flex-wrap items-center gap-1" onClick={event => event.stopPropagation()}>
-                        {insertRoutes.length > 0 && <Button size="sm" variant="secondary" disabled={loading}
-                          onClick={() => { setInserted(''); setInsertingOrder(order); }}>
-                          <ListPlusIcon />{t('deliveryInsertTitle')}
-                        </Button>}
-                        <Button size="sm" variant="ghost" disabled={addressEditorLoading} onClick={() => void openAddressEditor(order.id)}
-                          aria-label={`${t('correctAddress')} #${order.id}`} title={t('correctAddress')}>
-                          <PencilIcon /><span>{t('correctAddress')}</span>
-                        </Button>
-                      </span>
-                    </span>
-                  </div>
-                );
-              })}
+            <div className={board.scroller} ref={queueScroller}>
+              {visibleOrders.length ? <QueueTable orders={visibleOrders} picked={picked} inspectedId={inspectedOrder?.id} t={t}
+                onToggle={toggleOrder} onToggleAll={toggleAll} onInspect={setInspectedId}
+                onInsert={insertRoutes.length && !loading ? insertOrder : undefined}
+                onEdit={addressEditorLoading ? undefined : id => void openAddressEditor(id)} />
+                : <EmptyState icon={<ListPlusIcon />} title={t(loadFailures.length ? 'couldNotLoad' : queueQuery ? 'noResults' : 'dispatchQueueEmpty')} action={queueQuery ? <Button variant="ghost" onClick={() => setQueueQuery('')}>{t('deliveryFiltersClear')}</Button> : undefined} />}
             </div>
-
-            <div className="shrink-0 border-t border-[var(--line)] p-3">
-              <Button className="w-full" disabled={picked.size === 0} onClick={() => setPlannerOpen(true)}>
-                <SparklesIcon />
-                {t('deliveryPlanStepTwo')}
-              </Button>
-            </div>
+            <footer className={board.queueFooter}>
+              <span role="status">{t('deliveryPlanAvailableCount').replace('{selected}', String(picked.size)).replace('{available}', String(unplannedOrders.length))}
+                {queueQuery && <small>{t('dispatchDisplayedCount').replace('{count}', String(visibleOrders.length))}</small>}
+              </span>
+              <Button size="sm" disabled={!picked.size || loading} onClick={() => setPlannerOpen(true)}><SparklesIcon />{t('deliveryPlanStepTwo')}</Button>
+            </footer>
           </>}
           {filter !== 'queue' && <div key={focusedId ?? archive.id ?? 'all'} className={board.scroller}>
             {view === 'open' && loadFailures.includes('mapsRoute') ? <p role="status" className="p-4">{t('couldNotLoad')}</p> : routes.length === 0 ? (
@@ -1143,22 +1180,14 @@ function DispatchBoard({ rid }: { rid: number }) {
                 onSelectStop={id => { setSelectedStopId(id); setSelectedRoute(route.id); setSelectedCourier(route.courier_id); setMoveTarget(null); }} />
             </div>)}
           </div>}
-          <footer className={board.footer}><span>{t('dispatchDisplayedCount').replace('{count}', String(displayedCount))}</span><span>{zoneLabel}</span></footer>
+          {filter !== 'queue' && <footer className={board.footer}><span>{t('dispatchDisplayedCount').replace('{count}', String(displayedCount))}</span><span>{zoneLabel}</span></footer>}
         </section>
-        {(showMap || selectedEntry) && <aside aria-label={t('dispatchMapDetail')} className={showMap ? board.mapPanel : board.floatingPanel}>
+        {(showMap || inspectedOrder || (filter !== 'queue' && selectedEntry)) && <aside aria-label={t('dispatchMapDetail')} className={showMap ? board.mapPanel : board.floatingPanel}>
           {showMap && <DispatchRouteMap title={mapTitle} initialRouteId={focusedId ?? selectedEntry?.route.id ?? selectedRoute}
             initialStopId={selectedStopId} tours={filter === 'queue' ? [] : matchingRoutes.map(item => ({ ...item, courier: courierName(item.route) }))}
             overview={{
               restaurantId: rid, routes: mapLayers, queueOrders: filter === 'queue' ? queueMap : undefined,
-              onQueueClick: orderId => {
-                const order = visibleOrders.find(item => item.id === orderId);
-                if (!order) return;
-                if (insertRoutes.length) setInsertingOrder(order);
-                else {
-                  setQueueQuery(String(order.id));
-                  setPicked(new Set([order.id]));
-                }
-              },
+              onQueueClick: inspectFromMap, selectedQueueOrderId: inspectedOrder?.id,
               selectedStopId: selectedEntry?.stop.id ?? null,
               couriers: view === 'history' || filter === 'queue' || filter === 'address' ? [] : courierMarkers.filter(marker => visibleRoutes.some(({ route }) => route.courier_id === marker.courierId)),
               highlightCourierId: selectedCourier, highlightRouteId: selectedRoute, onRouteSelect: chooseRoute,
@@ -1174,7 +1203,23 @@ function DispatchBoard({ rid }: { rid: number }) {
               },
             }} />}
 
-          {selectedEntry && editingOrder === null && (
+          {inspectedOrder && editingOrder === null && <div role="region" aria-label={`${t('dispatchOrder')} #${inspectedOrder.id}`} className={board.detail}>
+            <div className={board.detailHead}>
+              <div className="min-w-0">
+                <p className={board.context}><bdi dir="ltr">#{inspectedOrder.id}</bdi> · {localizeStatus(inspectedOrder.status, t)}</p>
+                <h3><bdi>{inspectedOrder.customer_name?.trim() || t('dispatchOrder')}</bdi></h3>
+                <p><bdi>{inspectedAddress?.line1 || t('noAddress')}</bdi></p>
+                {inspectedAddress?.line2 && <p className={board.contact}><bdi>{inspectedAddress.line2}</bdi></p>}
+                {inspectedOrder.delivery_notes?.trim() && <p className={board.contact}>{t('deliveryNotes')} · <bdi>{inspectedOrder.delivery_notes}</bdi></p>}
+              </div>
+              <button type="button" onClick={() => setInspectedId(null)} aria-label={t('close')}>✕</button>
+            </div>
+            <div className={board.detailActions}>
+              <Button size="sm" variant="secondary" disabled={addressEditorLoading} onClick={() => void openAddressEditor(inspectedOrder.id)}><PencilIcon />{t('correctAddress')}</Button>
+              {insertRoutes.length > 0 && <Button size="sm" disabled={loading} onClick={() => insertOrder(inspectedOrder)}><ListPlusIcon />{t('deliveryInsertTitle')}</Button>}
+            </div>
+          </div>}
+          {filter !== 'queue' && selectedEntry && editingOrder === null && (
             <div role="region" aria-label={t('dispatchStopDetail')} className={board.detail}>
               <div className={board.detailHead}>
                 <div className="min-w-0">
