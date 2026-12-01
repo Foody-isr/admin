@@ -280,7 +280,7 @@ export default function StaffPage() {
         {successMsg && <p role="status" className={`mt-6 rounded-lg p-4 ${successTone === 'success' ? 'bg-[var(--success-50)] text-[var(--success-500)]' : 'bg-[var(--warning-50)] text-[var(--warning-500)]'}`}>{successMsg}</p>}
         {actionError && <p role="alert" className="mt-6 text-[var(--danger-500)]">{actionError}</p>}
         {canManage && selectedMember.role !== 'owner' && <div className="mt-8 flex flex-wrap gap-3">
-          <Button variant="secondary" disabled={actionLoading !== null} onClick={() => void handleResendInvite(selectedMember)}>{t('resendSetupInvite')}</Button>
+          {selectedMember.invite_status !== 'delivery_link' && <Button variant="secondary" disabled={actionLoading !== null} onClick={() => void handleResendInvite(selectedMember)}>{t('resendSetupInvite')}</Button>}
           <Button variant="danger" disabled={actionLoading !== null} onClick={() => setRemoveTarget(selectedMember)}>{t('remove')}</Button>
         </div>}
       </Drawer>}

@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { reportLocation, type CourierLocationDTO } from '@/lib/delivery';
+import type { CourierRouteAccess } from '@/lib/courier-route-access';
+import type { CourierLocationDTO } from '@/lib/delivery';
 
 export type LocationReporterStatus = 'inactive' | 'locating' | 'sharing' | 'denied' | 'unavailable' | 'send-error';
 
 /** Reports GPS only during the courier's own active route, preserving the latest throttled reading. */
-export function useLocationReporter(rid: number, active: boolean, intervalMs = 10000) {
+export function useLocationReporter(sendLocation: CourierRouteAccess['sendLocation'], active: boolean, intervalMs = 10000) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{ status: LocationReporterStatus; location: CourierLocationDTO | null }>({ status: 'inactive', location: null });
   const retry = useCallback(() => setAttempt(value => value + 1), []);
@@ -47,7 +48,7 @@ export function useLocationReporter(rid: number, active: boolean, intervalMs = 1
       lastAttempt = Date.now();
       const { latitude, longitude, heading, speed, accuracy } = reading.coords;
       try {
-        const location = await reportLocation(rid, {
+        const location = await sendLocation({
           lat: latitude, lng: longitude, heading: heading ?? undefined,
           speed: speed ?? undefined, accuracy: accuracy ?? undefined,
         });
@@ -87,7 +88,7 @@ export function useLocationReporter(rid: number, active: boolean, intervalMs = 1
       navigator.geolocation.clearWatch(watchId);
       document.removeEventListener('visibilitychange', resume);
     };
-  }, [rid, active, intervalMs, attempt, retry]);
+  }, [sendLocation, active, intervalMs, attempt, retry]);
 
   return { ...state, retry };
 }

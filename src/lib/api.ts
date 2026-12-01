@@ -1115,7 +1115,7 @@ export interface StaffMember {
   role_id?: number;
   role_name?: string;
   is_default_courier?: boolean;
-  invite_status?: 'pending' | 'expired' | 'active' | 'not_invited';
+  invite_status?: 'pending' | 'expired' | 'active' | 'not_invited' | 'delivery_link';
   pos_pin_configured?: boolean;
   pos_pin_required?: boolean;
   table_assignment_eligible: boolean;
@@ -6572,6 +6572,15 @@ export function isCourier(staff: Pick<StaffMember, 'role' | 'role_name'>): boole
 export async function listCouriers(restaurantId: number): Promise<StaffMember[]> {
   const staff = await listStaff(restaurantId);
   return staff.filter(isCourier);
+}
+
+/** Add an assignment contact that opens routes through shared links. */
+export async function createDeliveryCourier(restaurantId: number, name: string, phone: string): Promise<StaffMember> {
+  const result = await apiFetch<{ staff_member: StaffMember }>(
+    `/api/v1/delivery/courier-profiles?restaurant_id=${restaurantId}`, restaurantId,
+    { method: 'POST', body: JSON.stringify({ name, phone }) },
+  );
+  return result.staff_member;
 }
 
 /** Outcome of the invite-email send, reported by the server. */

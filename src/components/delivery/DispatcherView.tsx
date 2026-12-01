@@ -2,6 +2,8 @@
 
 import board from './DispatchWorkspace.module.css';
 import { DispatchRouteMap } from './DispatchRouteMap';
+import { RouteShareDialog } from './RouteShareDialog';
+import { CreateCourierProfile } from './CreateCourierProfile';
 import { DeliveryHistory, useDeliveryHistory } from './DeliveryHistory';
 import { DeliveryWhatsAppDrawer } from '@/components/delivery/DeliveryWhatsAppDrawer';
 import { DeliveryDuration } from '@/components/delivery/DeliveryDuration';
@@ -198,7 +200,8 @@ function RouteTable({ route, number, courier, locale, shownStops, selectedStopId
   </table>;
 }
 
-function RouteHeading({ route, number, courier, locale, history, onSelect, t }: {
+function RouteHeading({ rid, route, number, courier, locale, history, onSelect, t }: {
+  rid: number;
   route: DeliveryRoute; number: number; courier: string; locale: string; history: boolean;
   onSelect: () => void; t: Translator;
 }) {
@@ -215,6 +218,8 @@ function RouteHeading({ route, number, courier, locale, history, onSelect, t }: 
       </span>
     </button>
     <Badge tone={routeStatusTone(status)}>{t(status === 'draft' ? 'courierDeparturePending' : status === 'completed' ? 'routeStatusCompleted' : status === 'cancelled' ? 'cancelled' : 'routeStatusActive')}</Badge>
+    {!history && isOpenDeliveryRoute(route) && route.stops.some(isPendingDeliveryStop) &&
+      <RouteShareDialog key={route.courier_id} rid={rid} routeId={route.id} courier={courier} date={route.date} />}
   </div>;
 }
 
@@ -967,7 +972,7 @@ function DispatchBoard({ rid }: { rid: number }) {
   const zoneLabel = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: 'longGeneric' }).formatToParts(nowTick).find(part => part.type === 'timeZoneName')?.value ?? timeZone;
   const directoryName = (id: number) => courierById.get(id)?.full_name || `${t('courier')} #${id}`;
   const courierName = (route: DeliveryRoute) => (view === 'history' && archive.page.couriers?.find(item => item.id === route.courier_id)?.name) || directoryName(route.courier_id);
-  const routeHeading = (route: DeliveryRoute, number: number) => <RouteHeading route={route} number={number} locale={locale} history={view === 'history'} courier={courierName(route)} t={t}
+  const routeHeading = (route: DeliveryRoute, number: number) => <RouteHeading rid={rid} route={route} number={number} locale={locale} history={view === 'history'} courier={courierName(route)} t={t}
     onSelect={() => chooseRoute(selectedRoute === route.id ? null : route.id)} />;
   const displayedCount = filter === 'queue' ? visibleOrders.length : visibleRoutes.reduce((n, item) => n + item.shownStops.length, 0);
   const mapTitle = filter === 'queue' ? t('dispatchQueue') : visibleRoutes.length === 1 ? t('dispatchMapFor').replace('{courier}', courierName(visibleRoutes[0].route)) : t('mapsAllRoutes');
@@ -1300,6 +1305,10 @@ function DispatchBoard({ rid }: { rid: number }) {
             </div>
           </div>
 
+          <CreateCourierProfile rid={rid} onCreated={member => {
+            setCouriers(current => current.some(courier => courier.id === member.id) ? current : [...current, member]);
+            setPlannerCouriers(current => new Set(current).add(member.id));
+          }} />
           {distributionMode === 'smart' && (
             <div>
               <label className="mb-2 block text-fs-xs font-semibold text-[var(--fg-muted)]">{t('deliveryPlanCouriers')}</label>
