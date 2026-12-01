@@ -82,10 +82,11 @@ test('employee invitation retains failed input and reports the actual email resu
   await editor.getByLabel('Email', { exact: true }).fill('new@foody.test');
   await page.screenshot({path: info.outputPath('employee-profile-fr.png'), animations:'disabled'});
   await editor.getByRole('button', {name:'Suivant'}).click();
-  await editor.getByLabel('Poste principal').selectOption('1');
+  await editor.getByRole('combobox', { name: 'Poste principal' }).click();
+  await page.getByRole('option', { name: 'Accueil' }).click();
   await editor.getByRole('button', {name:'Suivant'}).click();
   await editor.getByRole('button', {name:'Ensemble d’autorisations', exact:true}).click();
-  await editor.getByRole('button', {name:/Équipe événementielle/}).click();
+  await page.getByRole('option', {name:/Équipe événementielle/}).click();
   await expect(editor.getByText(/Facultative pour ce rôle/)).toBeVisible();
   await editor.locator('summary').click();
   await expect(editor.locator('details li')).toHaveCount(1);
@@ -106,6 +107,59 @@ test('employee invitation retains failed input and reports the actual email resu
   await expect(editor).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: /new@foody.test/ })).toBeVisible();
   expect(fixture.staff.at(-1)).toMatchObject({full_name:'Camille Démo', job_ids:[1], role_id:2});
+});
+
+test('editing a selected permission set returns to the same employee invitation', async ({ page }, info) => {
+  const fixture = await install(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/1/staff');
+  await page.getByRole('button', { name: 'Ajouter un employé', exact: true }).click();
+  let invitation = page.getByRole('dialog', { name: 'Profil', exact: true });
+  await invitation.getByLabel('Prénom d’usage').fill('Camille');
+  await invitation.getByLabel('Email', { exact: true }).fill('camille@foody.test');
+  await invitation.getByRole('button', { name: 'Suivant' }).click();
+  invitation = page.getByRole('dialog', { name: 'Postes', exact: true });
+  await invitation.getByRole('combobox', { name: 'Poste principal' }).click();
+  await page.getByRole('option', { name: 'Accueil' }).click();
+  await invitation.getByRole('button', { name: 'Suivant' }).click();
+
+  const access = page.getByRole('dialog', { name: 'Accès', exact: true });
+  await access.getByRole('button', { name: 'Ensemble d’autorisations', exact: true }).click();
+  const filter = page.getByRole('combobox', { name: 'Filtrer les ensembles d’autorisations' });
+  await expect(filter).toBeFocused();
+  const option = page.getByRole('option', { name: /Équipe événementielle/ });
+  const row = await option.boundingBox();
+  const metadata = await option.getByText('Droits accordés · 1', { exact: true }).boundingBox();
+  expect(row && metadata && metadata.y + metadata.height <= row.y + row.height).toBe(true);
+  await page.screenshot({ path: info.outputPath('invite-permission-picker-mobile.png'), animations: 'disabled' });
+  await filter.fill('événementielle');
+  await expect(page.getByRole('option')).toHaveCount(1);
+  await filter.press('Enter');
+  const edit = access.getByRole('button', { name: 'Modifier Équipe événementielle — coordination', exact: true });
+  await edit.click();
+  const roleEditor = page.getByRole('dialog', { name: 'Équipe événementielle — coordination', exact: true });
+  await expect(roleEditor.getByRole('textbox', { name: 'Nom', exact: true })).toHaveValue('Équipe événementielle — coordination');
+  await roleEditor.getByRole('button', { name: 'Fermer', exact: true }).click();
+  await expect(edit).toBeFocused();
+  expect(fixture.writes).toEqual([]);
+
+  await edit.click();
+  await roleEditor.getByRole('textbox', { name: 'Nom', exact: true }).fill('Équipe salle');
+  await roleEditor.getByRole('navigation').getByRole('button', { name: /Personnel/ }).click();
+  await roleEditor.getByRole('checkbox', { name: 'Voir le personnel', exact: true }).check();
+  await roleEditor.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(access.getByRole('button', { name: 'Modifier Équipe salle', exact: true })).toBeVisible();
+  expect(fixture.writes).toEqual(['/api/v1/restaurants/1/roles/2']);
+  expect(fixture.roles[1].permissions.map(p => p.permission)).toContain('staff.view');
+  await page.screenshot({ path: info.outputPath('invite-access-mobile.png'), animations: 'disabled' });
+  await access.getByRole('button', { name: 'Suivant' }).click();
+  const review = page.getByRole('dialog', { name: 'Passer en revue' });
+  await expect(review.getByRole('button', { name: /Profil.*Camille.*camille@foody.test/ })).toBeVisible();
+  await expect(review.getByRole('button', { name: /Postes.*Accueil/ })).toBeVisible();
+  await expect(review.getByRole('button', { name: /Accès.*Équipe salle/ })).toBeVisible();
+  await review.getByRole('button', { name: 'Envoyer l’invitation' }).click();
+  await expect(review).toHaveCount(0);
+  expect(fixture.staff.at(-1)).toMatchObject({ full_name: 'Camille', job_ids: [1], role_id: 2 });
 });
 
 test('permissions use the Square banner and searchable table; PIN manager only reads setup', async ({ page }, info) => {
@@ -164,7 +218,7 @@ test('restaurant role MFA persists and protected roles keep their mandatory rule
   await editor.getByRole('button', {name:'Suivant'}).click();
   await editor.getByRole('button', {name:'Suivant'}).click();
   await editor.getByRole('button', {name:'Ensemble d’autorisations', exact:true}).click();
-  await editor.getByRole('button', {name:/Équipe événementielle/}).click();
+  await page.getByRole('option', {name:/Équipe événementielle/}).click();
   await expect(editor.getByText(/Imposée par le restaurant/)).toBeVisible();
 });
 
@@ -220,6 +274,17 @@ test('staff managers can inspect permission sets without editing permissions', a
   await page.getByRole('button', { name: 'Gérant', exact: true }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Enregistrer', exact: true })).toHaveCount(0);
   for (const checkbox of await page.getByRole('dialog').getByRole('checkbox').all()) await expect(checkbox).toBeDisabled();
+  await page.goto('/1/staff');
+  await page.getByRole('button', { name: 'Ajouter un employé' }).click();
+  const invitation = page.getByRole('dialog');
+  await invitation.getByLabel('Prénom d’usage').fill('Alex');
+  await invitation.getByLabel('Email', { exact: true }).fill('alex@foody.test');
+  await invitation.getByRole('button', { name: 'Suivant' }).click();
+  await invitation.getByRole('button', { name: 'Suivant' }).click();
+  await invitation.getByRole('button', { name: 'Ensemble d’autorisations', exact: true }).click();
+  await page.getByRole('option', { name: /Gérant/ }).click();
+  await expect(invitation.getByRole('button', { name: 'Modifier Gérant', exact: true })).toHaveCount(0);
+  await expect(invitation.getByRole('button', { name: 'Créer un ensemble d’autorisations', exact: true })).toHaveCount(0);
   expect(fixture.writes).toEqual([]);
 });
 
@@ -261,20 +326,21 @@ test('an invitation can create a second job and a permission set, then edit its 
   await dialog.getByLabel('Prénom d’usage').fill('Alex');
   await dialog.getByLabel('Email', {exact:true}).fill('alex@example.test');
   await dialog.getByRole('button', {name:'Suivant'}).click();
-  await dialog.getByLabel('Poste principal').selectOption('1');
+  await dialog.getByRole('combobox', {name:'Poste principal'}).click();
+  await page.getByRole('option', {name:'Accueil'}).click();
   await dialog.getByRole('button', {name:'Ajouter un autre poste'}).click();
-  await dialog.getByLabel('Poste supplémentaire').selectOption('new');
+  await dialog.getByRole('combobox', {name:'Poste supplémentaire'}).click();
+  await page.getByRole('option', {name:'Créer un poste'}).click();
   const job = page.getByRole('dialog', {name:'Créer un poste'});
   await job.getByLabel('Intitulé du poste').fill('Terrasse');
   await job.getByRole('button', {name:'Enregistrer'}).click();
-  await expect(dialog.getByLabel('Poste supplémentaire')).toHaveValue('2');
+  await expect(dialog.getByRole('combobox', {name:'Poste supplémentaire'})).toContainText('Terrasse');
   await dialog.getByRole('button', {name:'Suivant'}).click();
-  await dialog.getByRole('button', {name:'Ensemble d’autorisations',exact:true}).click();
   await dialog.getByRole('button', {name:'Créer un ensemble d’autorisations'}).click();
   dialog = page.getByRole('dialog');
   await dialog.getByRole('textbox', { name:'Nom', exact:true }).fill('Service terrasse');
   await dialog.getByRole('button', {name:'Enregistrer'}).click();
-  await expect(dialog.getByRole('button',{name:'Service terrasse'})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:/Ensemble d’autorisations.*Service terrasse/})).toBeVisible();
   await dialog.getByRole('button',{name:'Suivant'}).click();
   await dialog.getByRole('button',{name:/Profil.*Alex/}).click();
   await expect(dialog.getByLabel('Email',{exact:true})).toHaveValue('alex@example.test');

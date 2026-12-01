@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight, Pencil, Plus } from 'lucide-react';
 import { Button, ConfirmDialog } from '@/components/ds';
 import { LicenceDenied } from '@/components/billing/Entitlements';
-import { TeamEditor, TeamSearch } from './TeamWorkspace';
+import SearchableSelect from '@/components/SearchableSelect';
+import { TeamEditor } from './TeamWorkspace';
 import { StaffJobsFields } from './StaffJobsFields';
 import { PermissionSetEditor } from './PermissionSetEditor';
 import { ApiError, getRestaurant, inviteStaff, listPermissions, type InviteEmailStatus, type PermissionGroup, type RestaurantRole, type StaffJob } from '@/lib/api';
@@ -31,11 +32,11 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
   const [ids, setIds] = useState<number[]>([]);
   const [roleId, setRoleId] = useState<number | null>(null);
   const [step, setStep] = useState(0), [reviewEdit, setReviewEdit] = useState(false);
-  const [selectOpen, setSelectOpen] = useState(false), [query, setQuery] = useState('');
   const [groups, setGroups] = useState<PermissionGroup[] | null>(null);
-  const [loadingRights, setLoadingRights] = useState(false), [createSet, setCreateSet] = useState(false);
+  const [setEditor, setSetEditor] = useState<{ role?: RestaurantRole } | null>(null);
   const [discard, setDiscard] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [restaurantName, setRestaurantName] = useState('');
+  const editorTrigger = useRef<HTMLButtonElement | null>(null);
   const alive = useRef(true), lock = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -43,6 +44,21 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
     getRestaurant(rid).then(r => { if (active) setRestaurantName(r.name); }).catch(() => { /* The request and displayed identifier still refer to this restaurant. */ });
     return () => { alive.current = false; active = false; };
   }, [rid]);
+  useEffect(() => {
+    if (!setEditor || groups || !canManageRoles) return;
+    let active = true;
+    listPermissions().then(result => {
+      if (active) setGroups(result);
+    }).catch(() => {
+      if (active) {
+        setSetEditor(null);
+        setError(t('couldNotLoad'));
+      }
+    });
+    return () => { active = false; };
+  }, [canManageRoles, groups, setEditor, t]);
+  const requestedEditor = canManageRoles ? setEditor : null;
+  const loadingRights = Boolean(requestedEditor && !groups);
   const role = roles.find(r => r.id === roleId);
   const roleName = role ? roleDisplayName(t, role.name, role.is_system_default) : '';
   const roleKeys = role?.permissions.map(p => p.permission) ?? [];
@@ -52,29 +68,25 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
   const steps = ['teamProfile', 'teamJobs', 'teamAccess', 'teamReview'].map(t);
   const descriptions = ['teamProfileHint', 'teamJobsHint', 'teamAccessHint', 'teamReviewHint'];
   const selectedJobs = ids.filter(Boolean);
-  const sortedRoles = roles.filter(r => roleDisplayName(t, r.name, r.is_system_default).toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)))
-    .sort((a, b) => roleDisplayName(t, a.name, a.is_system_default).localeCompare(roleDisplayName(t, b.name, b.is_system_default), locale));
+  const countLabel = (n: number) => t('teamRightCount').replace('{count}', String(n));
+  const roleOptions = roles.map(r => ({ value: String(r.id), label: roleDisplayName(t, r.name, r.is_system_default), sublabel: countLabel(r.permissions.length) }))
+    .sort((a, b) => a.label.localeCompare(b.label, locale));
   const update = (key: keyof typeof profile, value: string) => setProfile(previous => ({ ...previous, [key]: value }));
-  function go(n: number) { setError(''); setSelectOpen(false); setQuery(''); setStep(n); }
+  function go(n: number) { setError(''); setSetEditor(null); setStep(n); }
   function close() {
     if (lock.current) return;
+    setSetEditor(null);
     if (Object.values(profile).some(Boolean) || selectedJobs.length || roleId) setDiscard(true);
     else onClose();
   }
-  async function newSet() {
-    if (!canManageRoles || loadingRights) return;
-    setError(''); setSelectOpen(false);
-    if (groups) { setCreateSet(true); return; }
-    setLoadingRights(true);
-    try {
-      const result = await listPermissions();
-      if (alive.current) { setGroups(result); setCreateSet(true); }
-    } catch { if (alive.current) setError(t('couldNotLoad')); }
-    finally { if (alive.current) setLoadingRights(false); }
+  function openSetEditor(trigger: HTMLButtonElement, editedRole?: RestaurantRole) {
+    editorTrigger.current = trigger;
+    setError('');
+    setSetEditor({ role: editedRole });
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (lock.current) return;
+    if (lock.current || requestedEditor) return;
     setError('');
     if (!profile.first.trim() || fullName.length > 120) { go(0); setError(t('staffProfileInvalid')); return; }
     if (step === 1 && ids.some((id, i) => !id && (i > 0 || ids.length > 1))) { setError(t('teamIncompleteJob')); return; }
@@ -93,14 +105,11 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
   const reviewLine = (index: number, title: string, detail: string) => <button type="button" className="team-review-line" disabled={busy} onClick={() => { setReviewEdit(true); go(index); }}>
     <span><strong>{title}</strong><small dir="auto">{detail}</small></span><ChevronRight aria-hidden className="rtl:rotate-180" />
   </button>;
-  const countLabel = (n: number) => t('teamRightCount').replace('{count}', String(n));
   return <>
-    {createSet && groups ? <PermissionSetEditor rid={rid} groups={groups} canManage={canManageRoles} fiscalOnly={fiscalOnly} onClose={() => setCreateSet(false)}
-      onSaved={saved => { onRoleSaved(saved); setRoleId(saved.id); setCreateSet(false); }} />
-    : <TeamEditor title={steps[step]} description={t(descriptions[step])} steps={steps} step={step} busy={busy} onClose={close}
+    <TeamEditor title={steps[step]} description={t(descriptions[step])} steps={steps} step={step} busy={busy} onClose={close}
       onBack={step ? () => { go(reviewEdit ? 3 : step - 1); setReviewEdit(false); } : undefined}
       actions={<Button type="submit" form="invite-team-member" disabled={busy || loadingRights}>{t(step === 3 ? busy ? 'inviting' : 'teamSendInvitation' : reviewEdit ? 'teamReturnReview' : 'next')}</Button>}>
-      <form id="invite-team-member" onSubmit={event => void submit(event)} className="team-form">
+      <form id="invite-team-member" onSubmit={event => void submit(event)} className="team-form team-invite-form">
         {step === 0 && <div className="team-form-fields">
           <label className="team-field"><span>{t('teamPreferredName')}</span><input required autoComplete="given-name" maxLength={120} value={profile.first} onChange={e => update('first', e.target.value)} /></label>
           <label className="team-field"><span>{t('teamFamilyName')}</span><input autoComplete="family-name" maxLength={120} value={profile.last} onChange={e => update('last', e.target.value)} /></label>
@@ -110,16 +119,17 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
         </div>}
         {step === 1 && <StaffJobsFields rid={rid} jobs={jobs} ids={ids} onChange={setIds} onJobSaved={onJobSaved} />}
         {step === 2 && <>
-          <section className="team-set-selection">
-            <h2>{t('teamAssignSet')}</h2>
-            <button type="button" className="team-set-trigger" aria-expanded={selectOpen} onClick={() => { setSelectOpen(!selectOpen); setQuery(''); }}>
-              <span>{roleName || t('teamPermissionSet')}</span><ChevronDown aria-hidden /></button>
-            {selectOpen && <div className="team-set-menu">
-              <TeamSearch label={t('teamFilterPermissions')} value={query} onChange={setQuery} />
-              {sortedRoles.map(r => <button key={r.id} type="button" aria-pressed={roleId === r.id} onClick={() => { setRoleId(r.id); setSelectOpen(false); setError(''); }}>
-                <strong>{roleDisplayName(t, r.name, r.is_system_default)}</strong><small>{countLabel(r.permissions.length)}</small></button>)}
-              {!sortedRoles.length && <p>{t('listNoMatches')}</p>}
-              {canManageRoles && <button type="button" className="team-text-action" disabled={loadingRights} onClick={() => void newSet()}>{t('teamCreatePermissions')}</button>}
+          <section className="team-set-selection" aria-label={t('teamAssignSet')} aria-busy={loadingRights}>
+            <SearchableSelect value={role ? String(role.id) : ''} options={roleOptions} placeholder={t('teamPermissionSet')}
+              searchLabel={t('teamFilterPermissions')} emptyLabel={t('listNoMatches')} className="team-set-picker" disabled={loadingRights}
+              onChange={selected => { setRoleId(Number(selected)); setError(''); }} />
+            {canManageRoles && <div className="team-set-actions">
+              {role && <Button type="button" variant="secondary" disabled={loadingRights} onClick={event => openSetEditor(event.currentTarget, role)}>
+                <Pencil aria-hidden /><span>{t('editRole').replace('{name}', roleName)}</span>
+              </Button>}
+              <Button type="button" variant="ghost" disabled={loadingRights} onClick={event => openSetEditor(event.currentTarget)}>
+                <Plus aria-hidden /><span>{t('teamCreatePermissions')}</span>
+              </Button>
             </div>}
             {role && <div className="team-access-summary">
               {role.description && <p>{roleDisplayDescription(t, role.name, role.description, role.is_system_default)}</p>}
@@ -137,7 +147,13 @@ export function EmployeeInvitation({ rid, roles, jobs, canManageRoles, onRoleSav
         </div>}
         {error === 'foody_licence_required' ? <LicenceDenied rid={rid} /> : error && <p className="team-error" role="alert">{error}</p>}
       </form>
-    </TeamEditor>}
+    </TeamEditor>
+    {requestedEditor && groups && <PermissionSetEditor rid={rid} role={requestedEditor.role} groups={groups} canManage={canManageRoles} returnFocusRef={editorTrigger}
+      fiscalOnly={fiscalOnly} onClose={() => setSetEditor(null)} onSaved={saved => {
+        onRoleSaved(saved);
+        if (!requestedEditor.role) setRoleId(saved.id);
+        setSetEditor(null);
+      }} />}
     <ConfirmDialog open={discard} onOpenChange={setDiscard} title={t('discardUnsavedChanges')} description={t('discardUnsavedChanges')} confirmLabel={t('discardChanges')} cancelLabel={t('cancel')} onConfirm={onClose} />
   </>;
 }

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "30d72ae48b935ab9e4fce9a390db230bb1573351",
-  "documentationRevision": "96935828152d82e8de08e7f8b7468b86ddc1d4504acb0d8023ecd26e8cbbc1f0",
+  "documentationRef": "33b527643c4cf93a6f44684fd59094f9078819a7",
+  "documentationRevision": "3c841ceac1940fddfbde9cd3da775d394ab8be8e40d1107e808e1c469aa0fcf6",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -12,15 +12,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/first-login.mdx",
-          "sha256": "53539c4d70767a12d2d2da834dc42cbce0d845eb187550d035623feb573096f9"
+          "sha256": "7c0aaaafe6df23ed2460bc4ca0e0f9683893af3ba7f83250cccc72cb27f12274"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/first-login.mdx",
-          "sha256": "b240f6e43db57816e4e1af40f8eab30f445bd61242c93d6162ec57e45553cc88"
+          "sha256": "7daf01ab9994cce571ca4530c4f09db0334da8e152d093a05496de441806fa83"
         },
         "he": {
           "path": "src/content/help/he/getting-started/first-login.mdx",
-          "sha256": "b9602c7de6110be181ae49f5031b15998be25577d46daeaa8416ed8995e21b95"
+          "sha256": "9a487d77c2267fa8c41b8ad2326178f2a8d11422c5ef8aa1c26b6fddbdd4a0f3"
         }
       }
     },
@@ -50,15 +50,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/invite-staff.mdx",
-          "sha256": "dfa29e49720da0681e0b83c47a85b2d762adf2a7ed025916c3e624c2fcee9b30"
+          "sha256": "6ac80f67bb9cc5d9afa516de4404495567de811d6809b49d18f4f08c2755f984"
         },
         "fr": {
           "path": "src/content/help/fr/staff/invite-staff.mdx",
-          "sha256": "4f56888e466e493739f5fb15df2566b98c60a873a84d1c41ecc2c866d9089b3f"
+          "sha256": "6a6683df08dee24e96bd8fbbe50fe19163d5b4abdff7226d63f575441d13eede"
         },
         "he": {
           "path": "src/content/help/he/staff/invite-staff.mdx",
-          "sha256": "a8fbae672ae2041719608477da47b87e826e0e5b011532d0bf4f989fc19b6949"
+          "sha256": "4542e965f0a50614191fdb94753a3c2c8abc93a5382a5ca67a73ca37b2f9d4a4"
         }
       }
     },
@@ -69,15 +69,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/roles-and-permissions.mdx",
-          "sha256": "7a1d6b099ce2fd01d581623045c7a166e3a90b36766ddf04ea986aed6e9e1f89"
+          "sha256": "674cc6dca7f6bcab2b7b51b814dec0f20cf207861d2f67fb0635c3b116766aae"
         },
         "fr": {
           "path": "src/content/help/fr/staff/roles-and-permissions.mdx",
-          "sha256": "3d83ba1219ef69e3237cdeb870284222c4a70742015a423a75e76b62990eda2f"
+          "sha256": "1cd7976925b4d7af2fe0943d7825d97bbc1f71a78f2fe89c3944ebd4dfa18641"
         },
         "he": {
           "path": "src/content/help/he/staff/roles-and-permissions.mdx",
-          "sha256": "7f4f24526152249903e08f7dbf158c9ed7c479a052621fb6bbfb8cc8f0cad7bb"
+          "sha256": "9f99f4c33e9dc36fc999b04a27ce2f18494a60f4b52cbfad51d62d45f9edff40"
         }
       }
     },
@@ -3857,7 +3857,7 @@
       ]
     },
     "src/app/setup-account/page.tsx": {
-      "sha256": "4ab5942925fe881316bd0e96c5279e8de3c60497f933440b29ff796ca4fbe839",
+      "sha256": "9cdcb9c0c5f95f060277ead707c8c72f91d8987a5bbe5f415a8ba1ec419ce794",
       "features": [
         "account-access"
       ]
@@ -3975,7 +3975,7 @@
       ]
     },
     "src/components/SearchableSelect.tsx": {
-      "sha256": "2d1eaf276287ae5a07bfa5ba424cd783c430251b469b5515c451936072b0b106",
+      "sha256": "9a7388bb9c434d2b846b5998d03009a6b4767ea8fa024622593f4983d47edaf4",
       "features": [
         "shared-runtime"
       ]
@@ -6149,20 +6149,21 @@
       ]
     },
     "src/components/team/EmployeeInvitation.tsx": {
-      "sha256": "2e0389fdc37a966a13cbd9a96796e600865d3831e17fdcad017c61101b7f31cf",
+      "sha256": "ee899da62d340063f0ec98b0c7cf4c3e33b76113e6e3aac51c7c3c3ccb02f6ca",
       "features": [
-        "staff-invitations"
+        "staff-invitations",
+        "staff-roles"
       ]
     },
     "src/components/team/PermissionSetEditor.tsx": {
-      "sha256": "b8d34f5fef7035aaf0a8ec37fda7eb01d4e17079d41337204d5b6cbbadf8d7f4",
+      "sha256": "67d0f59acca5ad4ae4dc9a4ba76aabe7b12e2c41c31e04f32ade854cd5fd9b26",
       "features": [
         "staff-invitations",
         "staff-roles"
       ]
     },
     "src/components/team/StaffJobsFields.tsx": {
-      "sha256": "8b908236350ad5e3ebc854dc4fad59fbc303ecae9393f0d9c2c290d5a6ef2fac",
+      "sha256": "f3635c7fc5b598c25fd2093efef7a726ff801b2370182076c00523757ad6ba46",
       "features": [
         "staff-invitations"
       ]
@@ -6174,13 +6175,13 @@
       ]
     },
     "src/components/team/TeamWorkspace.tsx": {
-      "sha256": "ea04bc3091080b70db9dda27b952cde493cad3ed2568ef21bfd48c066009fc2b",
+      "sha256": "19d7dc815a1ec9c92e9cf00d45008551194f637af85ba0481bc87da75ffe9e1a",
       "features": [
         "staff-invitations"
       ]
     },
     "src/components/team/team.css": {
-      "sha256": "66f19a8a2bdfbfba2f5519ae43c790405e2dc3171aaeba4b7f5d33654dc4b2b7",
+      "sha256": "5ab18e337994e69950ae09e97b8aa66531264f5338ff2aae5849dedbc7121be4",
       "features": [
         "staff-invitations"
       ]
@@ -15569,6 +15570,7 @@
         "settingUp",
         "setupComplete",
         "setupRestaurantInfo",
+        "signIn",
         "stepPOS",
         "stepPOSCode",
         "stepPassword",
@@ -22950,13 +22952,15 @@
       "source": "src/components/team/EmployeeInvitation.tsx",
       "line": 1,
       "features": [
-        "staff-invitations"
+        "staff-invitations",
+        "staff-roles"
       ],
       "labels": [
         "cancel",
         "couldNotLoad",
         "discardChanges",
         "discardUnsavedChanges",
+        "editRole",
         "email",
         "failedToInvite",
         "listNoMatches",
@@ -22982,6 +22986,8 @@
       ],
       "actions": [
         "close",
+        "loadingRights",
+        "openSetEditor",
         "submit",
         "update"
       ]

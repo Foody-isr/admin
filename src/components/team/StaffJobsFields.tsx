@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ds';
 import Modal from '@/components/Modal';
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ApiError, saveStaffJob, type StaffJob } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 
@@ -13,7 +14,8 @@ interface Props {
 
 /** Ordered job assignments and a restaurant-scoped catalogue editor. */
 export function StaffJobsFields({ rid, jobs, ids, disabled, onChange, onJobSaved }: Props) {
-  const { t, locale } = useI18n();
+  const { t, locale, direction } = useI18n();
+  const jobFieldId = useId();
   const [edit, setEdit] = useState<{ index: number; id?: number } | null>(null);
   const [name, setName] = useState(''), [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -37,20 +39,28 @@ export function StaffJobsFields({ rid, jobs, ids, disabled, onChange, onJobSaved
   }
   return <div className="team-jobs">
     {rows.map((id, index) => <div className="team-job" key={index}>
-      <label className="team-field"><span>{t(index === 0 ? 'teamPrimaryJob' : 'teamAdditionalJob')}</span>
-        <select value={id || ''} disabled={disabled} onChange={e => {
-          if (e.target.value === 'new') open(index);
-          else replace(index, Number(e.target.value));
+      <div className="team-job-field">
+        <label htmlFor={`${jobFieldId}-${index}`}>{t(index === 0 ? 'teamPrimaryJob' : 'teamAdditionalJob')}</label>
+        <Select dir={direction} value={String(id)} disabled={disabled} onValueChange={value => {
+          if (value === 'new') open(index);
+          // The hidden form select can emit an empty value while adding a new option.
+          else if (value !== '') replace(index, Number(value));
         }}>
-          <option value="">{t('teamChooseJob')}</option>
-          {options.map(job => <option key={job.id} value={job.id} disabled={id !== job.id && ids.includes(job.id)}>{job.name}</option>)}
-          <option value="new">{t('teamCreateJob')}</option>
-        </select>
-      </label>
-      <div className="team-job-actions">
+          <SelectTrigger id={`${jobFieldId}-${index}`} className="team-job-trigger">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent className="team-job-options">
+            <SelectItem value="0">{t('teamChooseJob')}</SelectItem>
+            {options.map(job => <SelectItem key={job.id} value={String(job.id)} disabled={id !== job.id && ids.includes(job.id)}>{job.name}</SelectItem>)}
+            <SelectSeparator />
+            <SelectItem value="new" className="font-semibold">{t('teamCreateJob')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {(id > 0 || index > 0) && <div className="team-job-actions">
         {id > 0 && <button type="button" disabled={disabled} onClick={() => open(index, jobs.find(j => j.id === id))}>{t('teamEditJob')}</button>}
         {index > 0 && <button type="button" disabled={disabled} onClick={() => onChange(ids.filter((_, i) => i !== index))}>{t('remove')}</button>}
-      </div>
+      </div>}
     </div>)}
     {ids.length > 0 && ids.length < 32 && ids.every(Boolean) && <button className="team-text-action" type="button" disabled={disabled} onClick={() => onChange([...ids, 0])}>{t('teamAddJob')}</button>}
     {edit && <Modal size="xl" onClose={() => setEdit(null)} closeDisabled={busy} title={t(edit.id ? 'teamEditJob' : 'teamCreateJob')}>
