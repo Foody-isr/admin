@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createFixture } from './fixtures.mjs';
 
-async function install(page: Page, requiresPIN: boolean, locale = 'fr') {
+async function install(page: Page, requiresPIN: boolean, locale = 'fr', restaurantLocale?: string) {
   const fixture = createFixture();
   const payloads: Record<string, unknown>[] = [];
   await page.addInitScript(locale => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('foody-admin-locale', locale); }, locale);
@@ -9,7 +9,8 @@ async function install(page: Page, requiresPIN: boolean, locale = 'fr') {
     const request = route.request();
     const result = fixture.response(request.url(), request.method(), request.postDataJSON() ?? {});
     if (new URL(request.url()).pathname === '/api/v1/auth/validate-invite') {
-      return route.fulfill({ json: { ...result.json, kind: 'staff_setup', pos_pin_required: requiresPIN } });
+      const restaurant = { id: 1, name: 'Bistrot du Parc', default_locale: restaurantLocale };
+      return route.fulfill({ json: { ...result.json, restaurant, kind: 'staff_setup', pos_pin_required: requiresPIN } });
     }
     if (new URL(request.url()).pathname === '/api/v1/auth/setup-account') payloads.push(request.postDataJSON());
     await route.fulfill({ status: result.status ?? 200, json: result.json ?? {} });
@@ -41,6 +42,38 @@ for (const locale of ['fr', 'he', 'en'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   });
 }
+
+test('restaurant language follows the invitation and can be changed without losing the draft', async ({ page }, testInfo) => {
+  await install(page, true, 'en', 'he');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/setup-account?token=staff-demo&lang=en');
+  await expect(page.locator('.setup-shell')).toHaveAttribute('lang', 'he');
+  await expect(page.locator('.setup-shell')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('#setup-password')).toBeVisible();
+  await expect(page.locator('header').getByRole('img', { name: 'Foody' })).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath('activation-mobile-he.png'), style: 'nextjs-portal { display: none; }' });
+
+  await page.locator('#setup-password').fill('synthetic-password');
+  await page.locator('#setup-language').selectOption('fr');
+  await expect(page.getByRole('heading', { name: 'Créez votre mot de passe' })).toBeVisible();
+  await expect(page.locator('#setup-password')).toHaveValue('synthetic-password');
+  expect(await page.evaluate(() => localStorage.getItem('foody-admin-locale'))).toBe('en');
+});
+
+test('link language is available before verification and a service failure can be retried', async ({ page }, testInfo) => {
+  await install(page, true, 'en', 'fr');
+  let fail = true;
+  await page.route('**/api/v1/auth/validate-invite*', route => fail ? route.fulfill({ status: 503, json: { error: 'temporarily unavailable' } }) : route.fallback());
+  await page.goto('/setup-account?token=staff-demo&lang=fr');
+  await expect(page.getByRole('heading', { name: 'Vérification de l’invitation indisponible' })).toBeVisible();
+  fail = false;
+  await page.getByRole('button', { name: 'Réessayer', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Créez votre mot de passe' })).toBeVisible();
+  await expect(page.locator('.setup-shell')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('form button[type="submit"]')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+  await expect(page.locator('.setup-steps li[aria-current="step"]')).toContainText('Mot de passe');
+  await page.screenshot({ path: testInfo.outputPath('activation-desktop-fr.png'), style: 'nextjs-portal { display: none; }' });
+});
 
 test('cashier keeps PIN validation and can retry a duplicate code on the same invitation', async ({ page }) => {
   const { payloads } = await install(page, true);

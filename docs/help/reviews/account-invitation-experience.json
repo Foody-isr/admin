@@ -1,0 +1,54 @@
+{
+  "feature": "Account invitation and activation",
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "502f13b1fce8e10772b725a6556211da9843ca1a7c46b374d5a917e251c74c69",
+      "baseSha256": "ffd91fa5af354bcfb29420612c8f7ef4feb0bd63a402348da1642345aaceccd6",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The TypeScript change adds an optional restaurant language to the existing invite-validation response. Other API requests and client response types use their existing fields."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "7a902fff6bd83d133b8070ab5f7ce833c947ae590c89d84abc1d6086beb3a627",
+      "baseSha256": "dac12a9a2bb8c9e4504f36e956007cb1789b1bb866fd21d79131883f4f5bc60b",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new strings describe account setup and the invitation language setting. The scoped locale is used by the setup route only. Existing features still use the original language selection and currency formatting."
+    }
+  ]
+}

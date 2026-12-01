@@ -1,29 +1,19 @@
 'use client';
 
-import { useMFA } from '@/components/MFAChallenge';
-
-import { PasswordField } from '@/components/PasswordField';
-import { Tablet, Monitor, LayoutGrid } from 'lucide-react';
-
-import AccessShell from '@/components/brand/AccessShell';
-
-import FoodyAdminBrand from '@/components/brand/FoodyAdminBrand';
-
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  validateInviteToken,
-  setupAccount,
-  getPosDownloads,
-  logout,
-  ValidateInviteResponse,
-  POSDownloads,
-  ApiError,
-} from '@/lib/api';
-import { useI18n } from '@/lib/i18n';
+import { useSearchParams } from 'next/navigation';
+import { ArrowLeft, Check, CircleAlert, Download, LayoutGrid, LoaderCircle, Monitor, Tablet } from 'lucide-react';
+import { Button, Input } from '@/components/ds';
+import { PasswordField } from '@/components/PasswordField';
+import { useMFA } from '@/components/MFAChallenge';
+import { ApiError, getPosDownloads, logout, setupAccount, validateInviteToken, type POSDownloads, type ValidateInviteResponse } from '@/lib/api';
+import { ScopedLocale, SUPPORTED_LOCALES, useI18n, type Locale } from '@/lib/i18n';
+import { SetupCard, SetupLayout } from './SetupLayout';
 
 type PosPlatform = 'ipad' | 'macos' | 'both';
+type SetupStep = 'stepPassword' | 'stepYourInfo' | 'stepPOSCode' | 'stepRestaurant' | 'stepPOS';
+type InviteState = { data: ValidateInviteResponse } | { error: string; retry?: boolean };
 
 function setupErrorKey(error: unknown): string | undefined {
   const codes: Record<string, string> = {
@@ -36,523 +26,284 @@ function setupErrorKey(error: unknown): string | undefined {
     setup_pos_pin_in_use: 'setupPOSCodeInUse',
     setup_permissions_changed: 'setupPermissionsChanged',
     setup_password_too_long: 'setupPasswordTooLong',
-    'account setup failed': 'accountSetupFailed',
     'POS code must contain 4 to 6 digits': 'setupPOSCodeInvalid',
     'this POS code is already used in the restaurant': 'setupPOSCodeInUse',
+    'Sign-in cancelled': 'mfaSetupResume',
   };
   if (!(error instanceof Error)) return undefined;
   return codes[error.message] ?? (error instanceof ApiError && error.details ? codes[error.details] : undefined);
 }
 
-export default function SetupAccountPage() {
-  const { t } = useI18n();
-  return (
-    <Suspense fallback={
-      <AccessShell>
-        <div className="text-center" role="status">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500 mx-auto mb-4" />
-          <p className="text-sm text-fg-secondary">{t('loading')}</p>
-        </div>
-      </AccessShell>
-    }>
-      <SetupAccountContent />
-    </Suspense>
-  );
+function supportedLocale(value?: string | null) {
+  return SUPPORTED_LOCALES.find(locale => locale === value);
 }
 
-function SetupAccountContent() {
-  const mfa = useMFA();
+function SetupStatus({ error, retry }: { error?: string; retry?: () => void }) {
   const { t } = useI18n();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const token = searchParams.get('token') || '';
+  return <SetupCard>
+    {error ? <>
+      <div className="setup-state-icon" data-error aria-hidden><CircleAlert size={22} /></div>
+      <h1 className="setup-title">{t(retry ? 'setupCouldNotVerify' : 'invalidInvitation')}</h1>
+      <p className="setup-hint" role="alert">{t(error)}</p>
+      <div className="setup-actions">
+        {retry && <Button className="setup-action" onClick={retry}>{t('retry')}</Button>}
+        <Button asChild variant={retry ? 'secondary' : 'primary'} className={retry ? undefined : 'setup-action'}>
+          <Link href="/login">{t('goToLogin')}</Link>
+        </Button>
+      </div>
+    </> : <div role="status" className="setup-loading">
+      <LoaderCircle className="animate-spin" size={20} aria-hidden />{t('validatingInvitation')}
+    </div>}
+  </SetupCard>;
+}
 
-  const [inviteData, setInviteData] = useState<ValidateInviteResponse | null>(null);
-  const [validating, setValidating] = useState(true);
-  const [tokenError, setTokenError] = useState('');
-  const [currentStep, setCurrentStep] = useState(0);
+/** Activates an invitation with the restaurant context returned by the API. */
+export default function SetupAccountPage() {
+  return <Suspense fallback={<SetupLayout><SetupStatus /></SetupLayout>}><SetupAccountLink /></Suspense>;
+}
 
-  // Step 1: Password
+function SetupAccountLink() {
+  const params = useSearchParams();
+  const token = params.get('token') || '';
+  return <SetupInvitation key={token} token={token} linkLocale={supportedLocale(params.get('lang'))} />;
+}
+
+function SetupInvitation({ token, linkLocale }: { token: string; linkLocale?: Locale }) {
+  const [checked, setChecked] = useState<InviteState | null>(null);
+  const [choice, setChoice] = useState<Locale>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    validateInviteToken(token).then(data => {
+      if (active) setChecked(data.valid ? { data } : { error: 'invalidOrExpiredInvitation' });
+    }).catch(error => {
+      if (!active) return;
+      const key = setupErrorKey(error);
+      const retry = !key && (!(error instanceof ApiError) || error.status >= 500);
+      setChecked({ error: key ?? (retry ? 'setupVerifyRetry' : 'invalidOrExpiredInvitation'), retry });
+    });
+    return () => { active = false; };
+  }, [token, attempt]);
+  const invite = checked && 'data' in checked ? checked.data : undefined;
+  const statusError = !token ? 'noInvitationToken' : checked && 'error' in checked ? checked.error : undefined;
+  const retry = checked && 'retry' in checked && checked.retry ? () => { setChecked(null); setAttempt(count => count + 1); } : undefined;
+  return <ScopedLocale locale={choice ?? supportedLocale(invite?.restaurant?.default_locale) ?? linkLocale} onLocaleChange={setChoice}>
+    <SetupLayout>
+      {invite ? <ActivationForm token={token} invite={invite} /> : <SetupStatus error={statusError} retry={retry} />}
+    </SetupLayout>
+  </ScopedLocale>;
+}
+
+function ActivationForm({ token, invite }: { token: string; invite: ValidateInviteResponse }) {
+  const { t } = useI18n();
+  const mfa = useMFA();
+  const lock = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusAfterNavigation = useRef(false);
+  const [current, setCurrent] = useState(0);
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-
-  // Step 2: Your Info
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-
-  // Staff choose their private restaurant-specific POS code during setup.
-  const [posPin, setPosPin] = useState('');
-  const [confirmPosPin, setConfirmPosPin] = useState('');
-
-  // Step 3: Restaurant
-  const [restaurantName, setRestaurantName] = useState('');
-  const [restaurantSlug, setRestaurantSlug] = useState('');
-  const [restaurantAddress, setRestaurantAddress] = useState('');
-  const [restaurantPhone, setRestaurantPhone] = useState('');
-
-  // Step 4: POS
-  const [posPlatform, setPosPlatform] = useState<PosPlatform>('ipad');
-
+  const [confirmation, setConfirmation] = useState('');
+  const [fullName, setFullName] = useState(invite.user.full_name || '');
+  const [phone, setPhone] = useState(invite.user.phone || '');
+  const [pin, setPin] = useState('');
+  const [pinConfirmation, setPinConfirmation] = useState('');
+  const [restaurantName, setRestaurantName] = useState(invite.restaurant?.name === 'My Restaurant' ? '' : invite.restaurant?.name || '');
+  const [restaurantSlug, setRestaurantSlug] = useState(invite.restaurant?.slug || '');
+  const [restaurantAddress, setRestaurantAddress] = useState(invite.restaurant?.address || '');
+  const [restaurantPhone, setRestaurantPhone] = useState(invite.restaurant?.phone || '');
+  const [posPlatform, setPosPlatform] = useState<PosPlatform>(
+    invite.restaurant?.pos_platform === 'macos' || invite.restaurant?.pos_platform === 'both' ? invite.restaurant.pos_platform : 'ipad',
+  );
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [dashboardUrl, setDashboardUrl] = useState('/login');
-  const [posDownloads, setPosDownloads] = useState<POSDownloads>({});
+  const [downloads, setDownloads] = useState<POSDownloads>({});
   const [downloadsLoading, setDownloadsLoading] = useState(false);
 
-  // Staff only set a password + their info — they must not configure the
-  // restaurant or POS (that's the owner's). Owners keep the full 4-step wizard.
-  // Branch on the invite's explicit `kind`; a staff member may already own a
-  // restaurant elsewhere, so the presence of `restaurant` is not reliable.
-  // Fall back to the legacy heuristic for older servers that omit `kind`.
-  const isStaff = !!inviteData && (inviteData.kind ? inviteData.kind === 'staff_setup' : !inviteData.restaurant);
-  const modularInvite = inviteData?.kind === 'modular_onboarding';
-  const requiresPOSCode = isStaff && inviteData?.pos_pin_required !== false;
-  const STEPS = isStaff
-    ? [t('stepPassword'), t('stepYourInfo'), ...(requiresPOSCode ? [t('stepPOSCode')] : [])]
-    : modularInvite ? [t('stepPassword'), t('stepYourInfo')] : [t('stepPassword'), t('stepYourInfo'), t('stepRestaurant'), t('stepPOS')];
+  // Older API versions lack an explicit invite kind.
+  const isStaff = invite.kind ? invite.kind === 'staff_setup' : !invite.restaurant;
+  const modularInvite = invite.kind === 'modular_onboarding';
+  const requiresPIN = isStaff && invite.pos_pin_required !== false;
+  const steps: SetupStep[] = ['stepPassword', 'stepYourInfo'];
+  if (requiresPIN) steps.push('stepPOSCode');
+  if (!isStaff && !modularInvite) steps.push('stepRestaurant', 'stepPOS');
+  const step = steps[current];
+  const last = current === steps.length - 1;
+  const passwordTooLong = new TextEncoder().encode(password).length > 72;
+  const eligible = {
+    stepPassword: Array.from(password).length >= 8 && password === confirmation && !passwordTooLong,
+    stepYourInfo: Boolean(fullName.trim()),
+    stepPOSCode: /^\d{4,6}$/.test(pin) && pin === pinConfirmation,
+    stepRestaurant: Boolean(restaurantName.trim()),
+    stepPOS: Boolean(posPlatform),
+  }[step];
+  const headingKey = {
+    stepPassword: 'createYourPassword', stepYourInfo: 'yourInformation', stepPOSCode: 'createPOSCode',
+    stepRestaurant: 'restaurantDetails', stepPOS: 'chooseYourPOS',
+  }[step];
+  const hintKey = {
+    stepPassword: 'setupPasswordGuide', stepYourInfo: 'setupProfileGuide', stepPOSCode: 'posCodeSetupHint',
+    stepRestaurant: 'setupRestaurantInfo', stepPOS: 'whichDevice',
+  }[step];
 
-  // Validate token on mount
   useEffect(() => {
-    let active = true;
-    setValidating(true);
-    setTokenError('');
-    setInviteData(null);
-    setPassword('');
-    setConfirmPassword('');
-    setPosPin('');
-    setConfirmPosPin('');
-    setCurrentStep(0);
-    setSuccess(false);
+    if (!focusAfterNavigation.current) return;
+    focusAfterNavigation.current = false;
+    heading.current?.focus();
+  }, [current, success]);
+
+  function go(index: number) {
     setError('');
-    setFullName('');
-    setPhone('');
-    setRestaurantName('');
-    setRestaurantSlug('');
-    setRestaurantAddress('');
-    setRestaurantPhone('');
-    setPosPlatform('ipad');
-    setPosDownloads({});
-    if (!token) {
-      setTokenError('noInvitationToken');
-      setValidating(false);
-      return;
-    }
-
-    validateInviteToken(token)
-      .then((data) => {
-        if (!active) return;
-        if (!data.valid) throw new Error('invalidOrExpiredInvitation');
-        setInviteData(data);
-        setFullName(data.user.full_name || '');
-        setPhone(data.user.phone || '');
-        if (data.restaurant) {
-          setRestaurantName(data.restaurant.name === 'My Restaurant' ? '' : data.restaurant.name);
-          setRestaurantSlug(data.restaurant.slug || '');
-          setRestaurantAddress(data.restaurant.address || '');
-          setRestaurantPhone(data.restaurant.phone || '');
-          if (data.restaurant.pos_platform) {
-            setPosPlatform(data.restaurant.pos_platform as PosPlatform);
-          }
-        }
-      })
-      .catch((err) => {
-        if (active) setTokenError(setupErrorKey(err) ?? (err instanceof Error ? err.message : 'invalidOrExpiredInvitation'));
-      })
-      .finally(() => { if (active) setValidating(false); });
-    return () => { active = false; };
-  }, [token]);
-
-  // Auto-generate slug from restaurant name
-  useEffect(() => {
-    if (restaurantName) {
-      setRestaurantSlug(
-        restaurantName
-          .toLowerCase()
-          .replace(/[^a-z0-9\s-]/g, '')
-          .replace(/\s+/g, '-')
-          .replace(/-+/g, '-')
-          .trim()
-      );
-    }
-  }, [restaurantName]);
-
-  function canProceed(): boolean {
-    if (requiresPOSCode && currentStep === 2) {
-      return /^\d{4,6}$/.test(posPin) && posPin === confirmPosPin;
-    }
-    switch (currentStep) {
-      case 0: return password.length >= 8 && password === confirmPassword;
-      case 1: return fullName.trim().length > 0;
-      case 2: return restaurantName.trim().length > 0;
-      case 3: return !!posPlatform;
-      default: return false;
-    }
+    focusAfterNavigation.current = true;
+    setCurrent(index);
   }
 
-  async function handleComplete() {
-    if (loading || !canProceed()) return;
+  async function complete() {
+    lock.current = true;
     setError('');
     setLoading(true);
     try {
+      const ownerSetup = !isStaff && !modularInvite;
       const result = await setupAccount({
-        token,
-        password,
-        full_name: fullName || undefined,
-        phone: phone || undefined,
-        // Staff invites carry no restaurant/POS setup — only owners do.
-        restaurant_name: isStaff || modularInvite ? undefined : restaurantName || undefined,
-        restaurant_slug: isStaff || modularInvite ? undefined : restaurantSlug || undefined,
-        restaurant_address: isStaff || modularInvite ? undefined : restaurantAddress || undefined,
-        restaurant_phone: isStaff || modularInvite ? undefined : restaurantPhone || undefined,
-        pos_platform: isStaff || modularInvite ? undefined : posPlatform,
-        pos_pin: requiresPOSCode ? posPin : undefined,
+        token, password,
+        full_name: fullName.trim() || undefined,
+        phone: phone.trim() || undefined,
+        restaurant_name: ownerSetup ? restaurantName : undefined,
+        restaurant_slug: ownerSetup ? restaurantSlug || undefined : undefined,
+        restaurant_address: ownerSetup ? restaurantAddress || undefined : undefined,
+        restaurant_phone: ownerSetup ? restaurantPhone || undefined : undefined,
+        pos_platform: ownerSetup ? posPlatform : undefined,
+        pos_pin: requiresPIN ? pin : undefined,
       }, mfa.prompt);
 
       if (modularInvite) {
-        const rid = inviteData?.restaurant?.id;
+        const rid = invite.restaurant?.id;
         window.location.replace(rid && result.restaurant_ids.includes(rid) ? `/${rid}/billing` : '/select-restaurant');
         return;
       }
-
-      // Determine where to redirect when user clicks "Go to Dashboard"
-      if (result.restaurant_ids.length === 1) {
-        setDashboardUrl(`/${result.restaurant_ids[0]}/dashboard`);
-      } else if (result.restaurant_ids.length > 1) {
-        setDashboardUrl('/select-restaurant');
-      }
-
       if (isStaff) {
-        // Account setup returns a token, but invited floor staff should not
-        // remain signed in to the administration portal on this browser.
         logout();
       } else {
-        setDownloadsLoading(true);
-        getPosDownloads().then(setPosDownloads).catch(() => { setPosDownloads({}); }).finally(() => setDownloadsLoading(false));
+        const [rid] = result.restaurant_ids;
+        if (result.restaurant_ids.length === 1) setDashboardUrl(`/${rid}/dashboard`);
+        else if (result.restaurant_ids.length > 1) setDashboardUrl('/select-restaurant');
+        if (posPlatform !== 'ipad') {
+          setDownloadsLoading(true);
+          getPosDownloads().then(setDownloads).catch(() => setDownloads({})).finally(() => setDownloadsLoading(false));
+        }
       }
-
+      setPassword('');
+      setConfirmation('');
+      setPin('');
+      setPinConfirmation('');
+      focusAfterNavigation.current = true;
       setSuccess(true);
-    } catch (err: unknown) {
-      const key = setupErrorKey(err);
-      if (err instanceof Error && err.message === 'Sign-in cancelled') { setError(t('mfaSetupResume')); return; }
-      setError(key ? t(key === 'setupPOSCodeInvalid' && !requiresPOSCode ? 'setupPermissionsChanged' : key) : err instanceof Error ? err.message : t('accountSetupFailed'));
+    } catch (error) {
+      const key = setupErrorKey(error);
+      setError(key === 'setupPOSCodeInvalid' && !requiresPIN ? 'setupPermissionsChanged' : key ?? 'accountSetupFailed');
     } finally {
+      lock.current = false;
       setLoading(false);
     }
   }
 
-  function handleNext() {
-    if (loading || !canProceed()) return;
-    setError('');
-    if (currentStep < STEPS.length - 1) {
-      setCurrentStep(currentStep + 1);
-    } else {
-      handleComplete();
-    }
-  }
-
-  // Loading state
-  if (validating) {
-    return (
-      <AccessShell>
-        <div className="text-center" role="status">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-500 mx-auto mb-4" />
-          <p className="text-sm text-fg-secondary">{t('validatingInvitation')}</p>
-        </div>
-      </AccessShell>
-    );
-  }
-
-  // Token error state
-  if (tokenError) {
-    return (
-      <AccessShell>
-        <div className="w-full max-w-sm">
-          <div className="flex justify-center mb-8">
-            <FoodyAdminBrand subtitle={t('restaurantPortal')} />
-          </div>
-
-          <div className="card text-center">
-            <div className="w-12 h-12 mx-auto mb-4 bg-[var(--danger-50)] rounded-full flex items-center justify-center">
-              <svg className="w-6 h-6 text-[var(--danger-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </div>
-            <h1 className="text-lg font-semibold text-fg-primary mb-2">{t('invalidInvitation')}</h1>
-            <p className="text-sm text-fg-secondary mb-6" role="alert">{t(tokenError)}</p>
-            <Link href="/login" className="text-sm text-[var(--brand-ink)] hover:underline font-medium">
-              {t('goToLogin')}
-            </Link>
-          </div>
-        </div>
-      </AccessShell>
-    );
-  }
-
-  // Success state — show POS download instructions
+  const context = { restaurant: isStaff || modularInvite ? invite.restaurant?.name : restaurantName, email: invite.user.email };
   if (success) {
-    return (
-      <AccessShell>
-        <div className="w-full max-w-lg">
-          <div className="flex justify-center mb-6">
-            <FoodyAdminBrand subtitle={t('setupComplete')} />
-          </div>
-
-          <div className="card">
-            <div className="text-center mb-6" role="status">
-              <div className="w-12 h-12 mx-auto mb-4 bg-[var(--success-50)] rounded-full flex items-center justify-center">
-                <svg className="w-6 h-6 text-[var(--success-500)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <h1 className="text-lg font-semibold text-fg-primary mb-1">{t('youreAllSet')}</h1>
-              <p className="text-sm text-fg-secondary">
-				{isStaff
-				  ? t(requiresPOSCode ? 'staffSetupReady' : 'staffSetupAccountReady')
-				  : <>{t('yourAccountAnd')} <strong>{restaurantName}</strong> {t('areReady')}</>}
-              </p>
-            </div>
-
-            {!isStaff && (posPlatform === 'macos' || posPlatform === 'both') && <p role="status" className="mb-4 text-sm text-fg-secondary">{downloadsLoading ? t('loading') : !posDownloads.macos ? t('posDownloadUnavailable') : ''}</p>}
-            <div className="space-y-3 empty:hidden mb-6">
-              {(posPlatform === 'macos' || posPlatform === 'both') && posDownloads.macos && (
-                <a
-                  href={posDownloads.macos.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-4 p-4 rounded-r-lg border-2 border-[var(--line)] hover:border-[var(--brand-ink)] transition"
-                >
-                  <div className="w-11 h-11 bg-[var(--summary-bg)] rounded-r-lg flex items-center justify-center flex-shrink-0">
-                    <svg className="w-6 h-6 text-[var(--summary-fg)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-fg-primary">{t('downloadMacOS')}</p>
-                    <p className="text-xs text-fg-secondary">
-                      {posDownloads.macos.name}{posDownloads.macos.version ? ` v${posDownloads.macos.version}` : ''}
-                    </p>
-                  </div>
-                  <svg className="w-5 h-5 text-fg-secondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                  </svg>
-                </a>
-              )}
-            </div>
-
-            {isStaff && <Link href="/login" className="btn-primary w-full justify-center">{t('signIn')}</Link>}
-			{!isStaff && (
-			  <button
-				type="button"
-				onClick={() => router.push(dashboardUrl)}
-				className="btn-primary w-full justify-center"
-			  >
-				{t('goToDashboard')}
-			  </button>
-			)}
-          </div>
-        </div>
-      </AccessShell>
-    );
+    const mac = downloads.macos;
+    return <SetupCard {...context}>
+      <div role="status">
+        <div className="setup-state-icon" aria-hidden><Check size={23} strokeWidth={2.1} /></div>
+        <h1 ref={heading} tabIndex={-1} className="setup-title">{t('youreAllSet')}</h1>
+        <p className="setup-hint">{isStaff
+          ? t(requiresPIN ? 'staffSetupReady' : 'staffSetupAccountReady')
+          : <>{t('yourAccountAnd')} <bdi>{restaurantName}</bdi> {t('areReady')}</>}
+        </p>
+      </div>
+      {!isStaff && posPlatform !== 'ipad' && (mac
+        ? <a className="setup-download" href={mac.url} target="_blank" rel="noopener noreferrer"><Download size={19} aria-hidden />
+          <span><strong>{t('downloadMacOS')}</strong><span className="block text-sm text-[var(--fg-muted)]">{mac.name}{mac.version ? ` v${mac.version}` : ''}</span></span>
+        </a>
+        : <p className="setup-hint" role="status">{t(downloadsLoading ? 'loading' : 'posDownloadUnavailable')}</p>)}
+      <div className="setup-actions">
+        <Button asChild className="setup-action"><Link href={isStaff ? '/login' : dashboardUrl}>{t(isStaff ? 'signIn' : 'goToDashboard')}</Link></Button>
+      </div>
+    </SetupCard>;
   }
 
-  // ─── Wizard ────────────────────────────────────────────────────────
-  return (
-    <AccessShell>
-      {mfa.view}
-      <div className="w-full max-w-lg">
-        {/* Logo */}
-        <div className="flex justify-center mb-6">
-          <FoodyAdminBrand subtitle={t('completeYourSetup')} />
-        </div>
-
-        {/* Step indicator */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-8" aria-label={t('completeYourSetup')}>
-          {STEPS.map((label, idx) => (
-            <div key={label} aria-current={idx === currentStep ? 'step' : undefined} className="flex items-center gap-2">
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold transition ${
-                  idx < currentStep
-                    ? 'bg-[var(--action)] text-[var(--action-fg)]'
-                    : idx === currentStep
-                    ? 'bg-[var(--action)] text-[var(--action-fg)] ring-2 ring-[var(--line-strong)]'
-                    : 'bg-[var(--surface-2)] text-fg-secondary'
-                }`}
-              >
-                {idx < currentStep ? (
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                  </svg>
-                ) : (
-                  idx + 1
-                )}
-              </div>
-              <span className={`text-xs sr-only sm:not-sr-only ${idx <= currentStep ? 'text-fg-primary' : 'text-fg-secondary'}`}>
-                {label}
-              </span>
-              {idx < STEPS.length - 1 && (
-                <div className={`w-6 h-0.5 ${idx < currentStep ? 'bg-brand-500' : 'bg-[var(--line)]'}`} />
-              )}
-            </div>
-          ))}
-        </div>
-
-        {error && (
-          <div role="alert" className="mb-4 p-3 bg-[var(--danger-50)] rounded-r-md text-sm text-[var(--danger-500)]">
-            {error}
+  return <>
+    {mfa.view}
+    <SetupCard {...context} steps={steps} current={current}>
+      <form onSubmit={event => {
+        event.preventDefault();
+        if (lock.current || !eligible) return;
+        if (last) void complete();
+        else go(current + 1);
+      }} aria-busy={loading}>
+        <h1 ref={heading} tabIndex={-1} className="setup-title">{t(headingKey)}</h1>
+        <p className="setup-hint" id="setup-step-hint">{t(hintKey)}</p>
+        {error && <div role="alert" className="setup-alert">
+          <p>{t(error)}</p>
+          {error === 'mfaSetupResume' && <Link href="/login">{t('signIn')}</Link>}
+        </div>}
+        {step === 'stepPassword' && <div className="setup-fields">
+          <PasswordField id="setup-password" label={t('passwordRequired')} name="password" autoComplete="new-password" required
+            aria-describedby="setup-step-hint" value={password} onChange={event => setPassword(event.target.value)} disabled={loading}
+            error={passwordTooLong ? t('setupPasswordTooLong') : undefined} />
+          <PasswordField id="setup-confirmPassword" label={t('confirmPasswordRequired')} name="confirmPassword" autoComplete="new-password" required
+            value={confirmation} onChange={event => setConfirmation(event.target.value)} disabled={loading}
+            error={confirmation && password !== confirmation ? t('passwordsMismatch') : undefined} />
+        </div>}
+        {step === 'stepYourInfo' && <div className="setup-fields">
+          <div><label htmlFor="setup-fullName" className="mb-2 block text-sm font-medium">{t('fullNameRequired')}</label>
+            <Input id="setup-fullName" name="fullName" autoComplete="name" required value={fullName} disabled={loading} onChange={event => setFullName(event.target.value)} />
           </div>
-        )}
-
-        <form className="card" onSubmit={event => { event.preventDefault(); handleNext(); }} aria-busy={loading}>
-          {/* Step 1: Password */}
-          {currentStep === 0 && (
-            <div>
-              <h1 className="text-lg font-semibold text-fg-primary mb-1">{t('createYourPassword')}</h1>
-              <p className="text-sm text-fg-secondary mb-6">
-                {t('welcomeSetPassword')} <bdi className="font-semibold break-all">{inviteData?.user.email}</bdi>
-              </p>
-              <div className="space-y-4">
-                <PasswordField id="setup-password" label={t('passwordRequired')} value={password} onChange={event => setPassword(event.target.value)} name="password" autoComplete="new-password" required minLength={8} autoFocus placeholder={t('minCharsPlaceholder')} disabled={loading} />
-                <PasswordField id="setup-confirmPassword" label={t('confirmPasswordRequired')} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} name="confirmPassword" autoComplete="new-password" required minLength={8} placeholder={t('reenterPassword')} error={confirmPassword && password !== confirmPassword ? t('passwordsMismatch') : undefined} disabled={loading} />
-              </div>
-            </div>
-          )}
-
-          {/* Step 2: Your Info */}
-          {currentStep === 1 && (
-            <div>
-              <h1 className="text-lg font-semibold text-fg-primary mb-1">{t('yourInformation')}</h1>
-              <p className="text-sm text-fg-secondary mb-6">{t('tellUsAboutYourself')}</p>
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="setup-fullName" className="block text-sm font-medium text-fg-secondary mb-1">{t('fullNameRequired')}</label>
-                  <input
-                    type="text"
-                    id="setup-fullName" name="fullName" autoComplete="name" value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="input"
-                    placeholder={t('yourFullName')}
-                    autoFocus
-                  />
-                </div>
-                <div>
-                  <label htmlFor="setup-phone" className="block text-sm font-medium text-fg-secondary mb-1">{t('phone')}</label>
-                  <input
-                    type="tel"
-                    id="setup-phone" name="phone" autoComplete="tel" dir="ltr" value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="input"
-                    placeholder={t('phonePlaceholder')}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-		  {/* Staff step 3: private POS code */}
-		  {requiresPOSCode && currentStep === 2 && (
-			<div>
-			  <h1 className="text-lg font-semibold text-fg-primary mb-1">{t('createPOSCode')}</h1>
-			  <p className="text-sm text-fg-secondary mb-6">{t('posCodeSetupHint')}</p>
-			  <div className="space-y-4">
-				<PasswordField id="setup-posPin" label={t('posCode')} value={posPin} onChange={event => setPosPin(event.target.value.replace(/\D/g, '').slice(0, 6))} name="posPin" inputMode="numeric" pattern="[0-9]*" minLength={4} maxLength={6} autoComplete="new-password" autoFocus className="text-center text-2xl tracking-[0.35em]" disabled={loading} />
-				<PasswordField id="setup-confirmPosPin" label={t('confirmPOSCode')} value={confirmPosPin} onChange={event => setConfirmPosPin(event.target.value.replace(/\D/g, '').slice(0, 6))} name="confirmPosPin" inputMode="numeric" pattern="[0-9]*" minLength={4} maxLength={6} autoComplete="new-password" className="text-center text-2xl tracking-[0.35em]" error={confirmPosPin && posPin !== confirmPosPin ? t('posCodesMismatch') : undefined} disabled={loading} />
-			  </div>
-			</div>
-		  )}
-
-          {/* Owner step 3: Restaurant */}
-          {!isStaff && currentStep === 2 && (
-            <div>
-              <h1 className="text-lg font-semibold text-fg-primary mb-1">{t('restaurantDetails')}</h1>
-              <p className="text-sm text-fg-secondary mb-6">{t('setupRestaurantInfo')}</p>
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="setup-restaurantName" className="block text-sm font-medium text-fg-secondary mb-1">{t('restaurantNameRequired')}</label>
-                  <input
-                    type="text"
-                    id="setup-restaurantName" name="restaurantName" autoComplete="organization" value={restaurantName}
-                    onChange={(e) => setRestaurantName(e.target.value)}
-                    className="input"
-                    placeholder={t('restaurantNamePlaceholder')}
-                    autoFocus
-                  />
-                </div>
-                <div>
-                  <label htmlFor="setup-restaurantAddress" className="block text-sm font-medium text-fg-secondary mb-1">{t('address')}</label>
-                  <input
-                    type="text"
-                    id="setup-restaurantAddress" name="restaurantAddress" autoComplete="street-address" value={restaurantAddress}
-                    onChange={(e) => setRestaurantAddress(e.target.value)}
-                    className="input"
-                    placeholder={t('addressPlaceholder')}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="setup-restaurantPhone" className="block text-sm font-medium text-fg-secondary mb-1">{t('restaurantPhone')}</label>
-                  <input
-                    type="tel"
-                    id="setup-restaurantPhone" name="restaurantPhone" autoComplete="tel" dir="ltr" value={restaurantPhone}
-                    onChange={(e) => setRestaurantPhone(e.target.value)}
-                    className="input"
-                    placeholder={t('phonePlaceholder')}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Step 4: POS Platform */}
-          {!isStaff && currentStep === 3 && (
-            <div>
-              <h1 className="text-lg font-semibold text-fg-primary mb-1">{t('chooseYourPOS')}</h1>
-              <p className="text-sm text-fg-secondary mb-6">
-                {t('whichDevice')}
-              </p>
-              <fieldset className="space-y-3" disabled={loading}>
-                <legend className="sr-only">{t('chooseYourPOS')}</legend>
-                {([
-                  { value: 'ipad', title: 'ipad', description: 'iosApp', Icon: Tablet },
-                  { value: 'macos', title: 'macos', description: 'desktopApp', Icon: Monitor },
-                  { value: 'both', title: 'both', description: 'multiStation', Icon: LayoutGrid },
-                ] as const).map(({ value, title, description, Icon }) => (
-                  <label key={value} className={[`flex min-h-20 cursor-pointer items-center gap-4 rounded-r-lg border p-4 ${posPlatform === value ? 'border-[var(--brand-ink)] bg-[var(--brand-soft)]' : 'border-[var(--line-strong)] hover:bg-[var(--surface-2)]'}`, "selection-row"].filter(Boolean).join(" ")}>
-                    <input type="radio" name="pos-platform" value={value} checked={posPlatform === value} onChange={() => setPosPlatform(value)} className="size-4 shrink-0 accent-[var(--action)]" />
-                    <Icon aria-hidden className="size-6 shrink-0 text-[var(--brand-ink)]" />
-                    <span><span className="block text-sm font-semibold">{t(title)}</span><span className="block text-xs text-fg-secondary">{t(description)}</span></span>
-                  </label>
-                ))}
-              </fieldset>
-            </div>
-          )}
-
-          {/* Navigation */}
-          <div className="flex justify-between mt-6 pt-4 border-t border-[var(--line)]">
-            {currentStep > 0 ? (
-              <button
-                type="button"
-                disabled={loading} onClick={() => setCurrentStep(currentStep - 1)}
-                className="min-h-12 px-4 py-2 text-sm font-medium text-fg-secondary hover:text-fg-primary transition disabled:opacity-50"
-              >
-                {t('back')}
-              </button>
-            ) : (
-              <div />
-            )}
-            <button
-              type="submit"
-              disabled={!canProceed() || loading}
-              className="btn-primary disabled:opacity-50"
-            >
-              {loading
-                ? t('settingUp')
-                : currentStep === STEPS.length - 1
-                ? t('completeSetup')
-                : t('continue')}
-            </button>
+          <div><label htmlFor="setup-phone" className="mb-2 block text-sm font-medium">{t('phoneOptional')}</label>
+            <Input type="tel" id="setup-phone" name="phone" autoComplete="tel" dir="ltr" value={phone} disabled={loading} onChange={event => setPhone(event.target.value)} />
           </div>
-        </form>
-      </div>
-    </AccessShell>
-  );
+        </div>}
+        {step === 'stepPOSCode' && <div className="setup-fields">
+          <PasswordField id="setup-posPin" label={t('posCode')} name="posPin" inputMode="numeric" pattern="[0-9]*" dir="ltr" autoComplete="off" required maxLength={6}
+            aria-describedby="setup-step-hint" className="text-center tracking-[0.25em]" value={pin} disabled={loading}
+            onChange={event => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} />
+          <PasswordField id="setup-confirmPosPin" label={t('confirmPOSCode')} name="confirmPosPin" inputMode="numeric" pattern="[0-9]*" dir="ltr" autoComplete="off" required maxLength={6}
+            className="text-center tracking-[0.25em]" value={pinConfirmation} disabled={loading}
+            onChange={event => setPinConfirmation(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            error={pinConfirmation && pin !== pinConfirmation ? t('posCodesMismatch') : undefined} />
+        </div>}
+        {step === 'stepRestaurant' && <div className="setup-fields">
+          <div><label htmlFor="setup-restaurantName" className="mb-2 block text-sm font-medium">{t('restaurantNameRequired')}</label>
+            <Input id="setup-restaurantName" name="restaurantName" autoComplete="organization" required value={restaurantName} disabled={loading} onChange={event => {
+              const name = event.target.value;
+              setRestaurantName(name);
+              setRestaurantSlug(name.toLowerCase().replace(/[^a-z0-9\s-]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-'));
+            }} />
+          </div>
+          <div><label htmlFor="setup-restaurantAddress" className="mb-2 block text-sm font-medium">{t('address')}</label>
+            <Input id="setup-restaurantAddress" name="restaurantAddress" autoComplete="street-address" value={restaurantAddress} disabled={loading} onChange={event => setRestaurantAddress(event.target.value)} />
+          </div>
+          <div><label htmlFor="setup-restaurantPhone" className="mb-2 block text-sm font-medium">{t('restaurantPhone')}</label>
+            <Input type="tel" id="setup-restaurantPhone" name="restaurantPhone" autoComplete="tel" dir="ltr" value={restaurantPhone} disabled={loading} onChange={event => setRestaurantPhone(event.target.value)} />
+          </div>
+        </div>}
+        {step === 'stepPOS' && <fieldset className="setup-fields setup-choices" disabled={loading}>
+          <legend className="sr-only">{t('chooseYourPOS')}</legend>
+          {([
+            { value: 'ipad', title: 'ipad', description: 'iosApp', Icon: Tablet },
+            { value: 'macos', title: 'macos', description: 'desktopApp', Icon: Monitor },
+            { value: 'both', title: 'both', description: 'multiStation', Icon: LayoutGrid },
+          ] as const).map(({ value, title, description, Icon }) => <label key={value} className="setup-choice">
+            <input type="radio" name="pos-platform" value={value} checked={posPlatform === value} onChange={() => setPosPlatform(value)} />
+            <Icon size={22} aria-hidden />
+            <span><strong className="block text-sm">{t(title)}</strong><span className="block text-xs text-[var(--fg-muted)]">{t(description)}</span></span>
+          </label>)}
+        </fieldset>}
+        <div className="setup-navigation">
+          {current > 0 && <Button type="button" variant="ghost" disabled={loading} onClick={() => go(current - 1)}><ArrowLeft className="rtl:rotate-180" aria-hidden />{t('back')}</Button>}
+          <Button type="submit" className="setup-action" disabled={!eligible || loading || error === 'mfaSetupResume'}>{t(loading ? 'settingUp' : last ? 'completeSetup' : 'continue')}</Button>
+        </div>
+      </form>
+    </SetupCard>
+  </>;
 }
