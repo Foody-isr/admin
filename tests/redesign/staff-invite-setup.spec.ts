@@ -34,7 +34,7 @@ for (const locale of ['fr', 'he', 'en'] as const) {
     await page.locator('form button[type="submit"]').click();
     await expect(page.locator('form')).toHaveCount(0);
     await expect(page.locator('#setup-posPin')).toHaveCount(0);
-    await expect(page.locator('.card a[href="/login"]')).toBeVisible();
+    await expect(page.getByRole('link', { name: { fr: 'Se connecter', he: 'התחברות', en: 'Sign in' }[locale], exact: true })).toHaveAttribute('href', '/login');
     await expect(page.getByRole('status')).toContainText({ fr: 'Votre compte est prêt', he: 'החשבון שלך מוכן', en: 'Your account is ready' }[locale]!);
     expect(payloads).toEqual([{ token: 'staff-demo', password: 'synthetic-password', full_name: 'Équipe démo' }]);
     expect(await page.evaluate(() => localStorage.getItem('foody_restaurant_portal_session'))).toBeNull();
@@ -63,6 +63,9 @@ test('cashier keeps PIN validation and can retry a duplicate code on the same in
   await page.locator('form button[type="submit"]').click();
   await expect(page.locator('form')).toHaveCount(0);
   expect(payloads).toEqual([{ token: 'staff-demo', password: 'synthetic-password', full_name: 'Équipe démo', pos_pin: '5932' }]);
+  await page.getByRole('link', { name: 'Se connecter', exact: true }).click();
+  await expect(page).toHaveURL('/login');
+  await expect(page.getByRole('textbox', { name: 'Email', exact: true })).toBeVisible();
 });
 
 for (const [code, message] of [

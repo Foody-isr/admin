@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button, ConfirmDialog } from '@/components/ds';
 import { LicenceDenied } from '@/components/billing/Entitlements';
 import { TeamEditor, TeamSearch } from './TeamWorkspace';
@@ -18,13 +18,14 @@ interface Props {
   groups: PermissionGroup[];
   canManage: boolean;
   fiscalOnly: boolean;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onSaved: (role: RestaurantRole) => void;
   onDeleted?: (id: number) => void;
 }
 
 /** Shared editor for the permission-set directory and the employee invitation. */
-export function PermissionSetEditor({ rid, role, groups, canManage, fiscalOnly, onClose, onSaved, onDeleted }: Props) {
+export function PermissionSetEditor({ rid, role, groups, canManage, fiscalOnly, returnFocusRef, onClose, onSaved, onDeleted }: Props) {
   const { t, locale } = useI18n();
   const keys = groups.flatMap(g => g.permissions.map(p => p.key));
   const operationalKeys = keys.filter(key => key !== fiscalPermission);
@@ -92,7 +93,7 @@ export function PermissionSetEditor({ rid, role, groups, canManage, fiscalOnly, 
   const activeKeys = completeGroup?.permissions.map(p => p.key) ?? [];
   const heading = points ? t('teamAccessPoints') : role ? roleDisplayName(t, role.name, role.is_system_default) : t(customize ? 'teamCustomizePermissions' : 'teamCreatePermissions');
   return <>
-    <TeamEditor title={heading} onClose={close} onBack={goBack} busy={busy} wide={customize} actions={canManage && <>
+    <TeamEditor title={heading} onClose={close} onBack={goBack} busy={busy} wide={customize} returnFocusRef={returnFocusRef} actions={canManage && <>
       {!customize && <Button variant="secondary" onClick={() => setCustomize(true)}>{t('teamCustomize')}</Button>}
       {customize && !role && !points ? <Button onClick={() => {
         if (selected.size) { setError(''); setPoints(true); } else setError(t('selectAtLeastOnePermission'));

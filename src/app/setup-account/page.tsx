@@ -314,7 +314,7 @@ function SetupAccountContent() {
             </div>
 
             {!isStaff && (posPlatform === 'macos' || posPlatform === 'both') && <p role="status" className="mb-4 text-sm text-fg-secondary">{downloadsLoading ? t('loading') : !posDownloads.macos ? t('posDownloadUnavailable') : ''}</p>}
-            <div className="space-y-3 mb-6">
+            <div className="space-y-3 empty:hidden mb-6">
               {(posPlatform === 'macos' || posPlatform === 'both') && posDownloads.macos && (
                 <a
                   href={posDownloads.macos.url}
@@ -340,7 +340,7 @@ function SetupAccountContent() {
               )}
             </div>
 
-			{isStaff && !requiresPOSCode && <Link href="/login" className="btn-primary w-full justify-center">{t('goToLogin')}</Link>}
+            {isStaff && <Link href="/login" className="btn-primary w-full justify-center">{t('signIn')}</Link>}
 			{!isStaff && (
 			  <button
 				type="button"
