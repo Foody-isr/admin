@@ -5,15 +5,9 @@ import dynamic from 'next/dynamic';
 import { useI18n, useCurrency } from '@/lib/i18n';
 import { ApiError } from '@/lib/api';
 import { useWs } from '@/lib/ws-context';
+import { courierRouteAccess, type CourierRouteAccess } from '@/lib/courier-route-access';
 import {
-  beginStopNavigation,
   deliveryIssueLabels,
-  getMyRoutes,
-  checkMyRouteNavigation,
-  startRoute,
-  markArrived,
-  markStopDelivered,
-  reportStopIssue,
   type DeliveryIssueReason,
   type DeliveryRoute,
   type CourierLocationDTO,
@@ -214,7 +208,7 @@ function OpenStopCard({
 
 function CourierRouteView({
   rid,
-  courierId,
+  access,
   assignedRoute,
   onReload,
   canStart,
@@ -223,7 +217,7 @@ function CourierRouteView({
   visible,
 }: {
   rid: number;
-  courierId?: number;
+  access: CourierRouteAccess;
   assignedRoute: DeliveryRoute;
   onReload: () => Promise<void>;
   canStart: boolean;
@@ -250,10 +244,7 @@ function CourierRouteView({
   const [startNavigationStop, setStartNavigationStop] = useState<RouteStop | null>(null);
   const [issueStopId, setIssueStopId] = useState<number | null>(null);
   const [issueReason, setIssueReason] = useState<DeliveryIssueReason | ''>('');
-  const reporter = useLocationReporter(
-    rid,
-    reportLocation && route.status === 'active'
-  );
+  const reporter = useLocationReporter(access.sendLocation, reportLocation && route.status === 'active');
   const { lastEvent } = useWs();
   const [location, setLocation] = useState<CourierLocationDTO | null>(() => {
     const saved = assignedRoute.last_location;
@@ -297,7 +288,7 @@ function CourierRouteView({
   useEffect(() => {
     const controller = new AbortController();
     setNavigationLoading(true);
-    checkMyRouteNavigation(rid, route.id, controller.signal, courierId)
+    access.check(route.id, controller.signal)
       .then((checks) => {
         if (!controller.signal.aborted) {
           setNavigationChecks({
@@ -317,7 +308,7 @@ function CourierRouteView({
         if (!controller.signal.aborted) setNavigationLoading(false);
       });
     return () => controller.abort();
-  }, [rid, courierId, route.id, navigationKey, navigationRetry]);
+  }, [access, route.id, navigationKey, navigationRetry]);
   const stops = useMemo(
     () =>
       route.stops
@@ -374,7 +365,7 @@ function CourierRouteView({
 
   const startNow = (stop: RouteStop | null) =>
     withBusy(async () => {
-      setRoute(await startRoute(rid, route.id, courierId));
+      setRoute(await access.start(route.id));
       if (stop) {
         await navigateToStop(stop, 'waze');
         return;
@@ -390,7 +381,7 @@ function CourierRouteView({
 
   const onOpenStop = (stop: RouteStop) =>
     withBusy(async () => {
-      setRoute(await beginStopNavigation(rid, route.id, stop.id, courierId));
+      setRoute(await access.navigate(route.id, stop.id));
       setSearchOpen(false);
       setQuery('');
       if (plannedRef.current) plannedRef.current.open = false;
@@ -398,7 +389,7 @@ function CourierRouteView({
     }, 'courierNavigationFailed');
 
   async function navigateToStop(previous: RouteStop, app: NavigationApp) {
-    const current = await beginStopNavigation(rid, route.id, previous.id, courierId);
+    const current = await access.navigate(route.id, previous.id);
     setRoute(current);
     const stop = current.stops.find(item => item.id === previous.id);
     if (!stop || current.status !== 'active' || stop.destination_locked || stop.status === 'delivered' || stop.status === 'skipped') {
@@ -410,7 +401,7 @@ function CourierRouteView({
     // Verify the revealed point when it has no saved confirmation of its own.
     let verified = stop.navigation_verified;
     if (verified === undefined && previous.destination_locked) {
-      const checks = await checkMyRouteNavigation(rid, current.id, undefined, courierId);
+      const checks = await access.check(current.id);
       verified = checks.some(check => check.stop_id === stop.id && check.verified);
     }
     verified ??= sameDestination && current.calculation_revision === route.calculation_revision && previous.navigation_verified === true;
@@ -425,13 +416,13 @@ function CourierRouteView({
   const onArrived = (stop: RouteStop) =>
     withBusy(async () => {
       if (!route) return;
-      setRoute(await markArrived(rid, route.id, stop.id, courierId));
+      setRoute(await access.arrive(route.id, stop.id));
     });
 
   const onDelivered = (stop: RouteStop) =>
     withBusy(async () => {
       if (!route) return;
-      const updated = await markStopDelivered(rid, route.id, stop.id, courierId);
+      const updated = await access.deliver(route.id, stop.id);
       setRoute(updated);
       setSelectedStopId(null);
       if (updated.status === 'completed') onCompleted(updated);
@@ -441,7 +432,7 @@ function CourierRouteView({
   const onReportIssue = () => {
     if (!reportingStop || !issueReason) return;
     void withBusy(async () => {
-      const updated = await reportStopIssue(rid, route.id, reportingStop.id, issueReason, courierId);
+      const updated = await access.issue(route.id, reportingStop.id, issueReason);
       setIssueStopId(null);
       setRoute(updated);
       setSelectedStopId(null);
@@ -912,29 +903,41 @@ function CourierRouteView({
 }
 
 /** Map and timeline for every assigned route, retaining the active location reporter across selections. */
-export default function CourierItineraryView({ rid, courierId }: { rid: number; courierId?: number }) {
+export default function CourierItineraryView({ rid, courierId, shareToken }: { rid: number; courierId?: number; shareToken?: string }) {
+  const access = useMemo(() => courierRouteAccess(rid, courierId, shareToken), [rid, courierId, shareToken]);
   const { t, locale } = useI18n();
   const { lastEvent } = useWs();
   const [routes, setRoutes] = useState<DeliveryRoute[] | null>(null);
   const [completedDestination, setCompletedDestination] = useState<DeliveryRoute | null>(null);
+  const completed = useRef(false);
   const [error, setError] = useState(false);
+  const [expired, setExpired] = useState(false);
   const requestId = useRef(0);
   const load = useCallback(async () => {
     const id = ++requestId.current;
     try {
-      const next = await getMyRoutes(rid, courierId);
+      const next = await access.load();
       if (id === requestId.current) {
         setRoutes(next);
         setError(false);
       }
-    } catch {
-      if (id === requestId.current) setError(true);
+    } catch (e) {
+      if (id !== requestId.current) return;
+      if (shareToken && e instanceof ApiError && e.status === 410) {
+        setRoutes([]);
+        setExpired(!completed.current);
+        setError(false);
+      } else {
+        setError(true);
+      }
     }
-  }, [rid, courierId]);
+  }, [access, shareToken]);
   useEffect(() => {
     const requests = requestId;
     setRoutes(null);
     setError(false);
+    setExpired(false);
+    completed.current = false;
     setSelectedRouteId(null);
     setCompletedDestination(null);
     void load();
@@ -950,8 +953,14 @@ export default function CourierItineraryView({ rid, courierId }: { rid: number; 
       if (document.visibilityState === 'visible') void load();
     };
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [load]);
+    window.addEventListener('pageshow', onVisible);
+    const timer = shareToken && !expired ? window.setInterval(onVisible, 15000) : undefined;
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('pageshow', onVisible);
+      window.clearInterval(timer);
+    };
+  }, [load, shareToken, expired]);
   const [selectedRouteId, setSelectedRouteId] = useState<number | null>(null);
   const selectedRoute =
     routes?.find((route) => route.id === selectedRouteId) ??
@@ -1015,7 +1024,9 @@ export default function CourierItineraryView({ rid, courierId }: { rid: number; 
           </section>
         </div>
       )}
-      {routes?.length === 0 && <NoStopsCard t={t} />}
+      {routes?.length === 0 && (expired
+        ? <p role="alert" className={styles.empty}>{t('deliveryShareExpired')}</p>
+        : <NoStopsCard t={t} />)}
       {routes?.map((route) => (
         <section
           className={styles.route}
@@ -1026,13 +1037,14 @@ export default function CourierItineraryView({ rid, courierId }: { rid: number; 
         >
           <CourierRouteView
             rid={rid}
-            courierId={courierId}
+            access={access}
             assignedRoute={route}
             onReload={load}
             visible={route.id === selectedRoute?.id}
             canStart={!routes.some((other) => other.status === 'active' && other.id !== route.id)}
             reportLocation={courierId === undefined && route.id === routes.find((other) => other.status === 'active')?.id}
             onCompleted={(finished) => {
+              completed.current = true;
               if (finished.end_address) setCompletedDestination(finished);
             }}
           />

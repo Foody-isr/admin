@@ -182,6 +182,23 @@ export function remindRouteCourier(restaurantId: number, routeId: number): Promi
   );
 }
 
+export interface RouteShareLink {
+  token: string;
+  expires_at: string;
+}
+
+/** Reuse the current link or replace it for the assigned courier. */
+export function prepareRouteShare(restaurantId: number, routeId: number, replace: boolean) {
+  return apiFetch<RouteShareLink>(`/api/v1/delivery/routes/${routeId}/share?${q(restaurantId)}`, restaurantId, {
+    method: replace ? 'POST' : 'PUT',
+  });
+}
+
+/** Invalidate a shared link. */
+export function revokeRouteShare(restaurantId: number, routeId: number) {
+  return apiFetch<void>(`/api/v1/delivery/routes/${routeId}/share?${q(restaurantId)}`, restaurantId, { method: 'DELETE' });
+}
+
 /** Record arrival on the current or owner- or superadmin-selected courier’s route. */
 export async function markArrived(restaurantId: number, routeId: number, stopId: number, courierId?: number): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(

@@ -1023,6 +1023,60 @@ test('dispatch workspace isolates a missing entrance and preserves all stops whe
   expect(state.writes).toEqual([]);
 });
 
+test('a dispatcher shares one run and the courier opens the existing itinerary without a session', async ({ page, browser }) => {
+  const state = await install(page);
+  state.routes = [route(1, [stop(1)]), route(2, [stop(2)])];
+  const original = 'synthetic-link-first';
+  const replacement = 'synthetic-link-replacement';
+  let issued = original;
+  await page.route('**/api/v1/delivery/routes/1/share?**', request => {
+    if (request.request().method() === 'POST') issued = replacement;
+    return request.fulfill({ json: { token: issued, expires_at: `${day}T22:00:00+03:00` } });
+  });
+  await page.goto('/1/orders/deliveries');
+  await page.getByRole('button', { name: 'Partager la tournée' }).first().click();
+  const share = page.getByRole('dialog', { name: 'Partager la tournée' });
+  const input = share.getByRole('textbox', { name: 'Lien du livreur' });
+  await expect(input).toHaveValue(new RegExp('/courier-route#' + original));
+  const link = await input.inputValue();
+
+  const guestContext = await browser.newContext({ locale: 'fr-FR', viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true });
+  try {
+    const guest = await guestContext.newPage();
+    await guest.clock.install({ time: new Date(`${day}T08:00:00+03:00`) });
+    await guest.route('**/api/v1/public/delivery/map-config?**', request => request.fulfill({ json: { provider: 'google', tile_url: '/api/v1/public/delivery/map/google/{z}/{x}/{y}.png?restaurant_id=1' } }));
+    await guest.route('**/api/v1/public/delivery/map/google/**', request => request.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' }));
+    let selected = { ...state.routes[0], status: 'active' as const };
+    await guest.route('**/api/v1/public/delivery/shared-route**', request => {
+      expect(request.request().headers()['x-restaurant-id']).toBeUndefined();
+      expect(request.request().headers()['cookie']).toBeUndefined();
+      if (request.request().headers().authorization !== `Bearer ${issued}`) {
+        return request.fulfill({ status: 410, json: { error: 'delivery_share_expired' } });
+      }
+      const path = new URL(request.request().url()).pathname;
+      if (path.endsWith('/navigation-check')) return request.fulfill({ json: { checks: [{ stop_id: 1, verified: true, reason: 'verified' }] } });
+      if (path.endsWith('/stops/1/navigate')) {
+        selected = { ...selected, stops: [{ ...stop(1), navigation_started_at: `${day}T08:00:00+03:00` }] };
+      }
+      if (path.endsWith('/location')) return request.fulfill({ status: 204 });
+      return request.fulfill({ json: { restaurant_id: 1, timezone: 'Asia/Jerusalem', route: selected } });
+    });
+    await guest.goto(link);
+    await expect(guest.locator('[data-route-id]')).toHaveCount(1);
+    await expect(guest.locator('[data-route-id="1"]')).toBeVisible();
+    expect(await guest.evaluate(() => localStorage.getItem('foody_restaurant_portal_session'))).toBeNull();
+    expect(await guest.locator('[data-route-id="2"]').count()).toBe(0);
+    await guest.reload();
+    await expect(guest.locator('[data-route-id="1"]')).toBeVisible();
+    await share.getByRole('button', { name: 'Remplacer le lien' }).click();
+    await expect(input).toHaveValue(new RegExp('/courier-route#' + replacement));
+    await guest.reload();
+    await expect(guest.getByText(/^Ce lien a expiré/)).toBeVisible();
+  } finally {
+    await guestContext.close();
+  }
+});
+
 test('desktop dispatch shares the Admin sidebar and keeps the table beside the map', async ({ page }, info) => {
   const state = await install(page);
   await demoTiles(page);

@@ -9,7 +9,7 @@ import { useIdleTimeout } from '@/lib/use-idle-timeout';
 export function AdminSessionTimeout() {
   const pathname = usePathname();
   const [session, setSession] = useState<ReturnType<typeof adminSessionClock>>(null);
-  useEffect(() => { setSession(pathname === '/login' ? null : adminSessionClock()); }, [pathname]);
+  useEffect(() => { setSession(pathname === '/login' || pathname === '/courier-route' ? null : adminSessionClock()); }, [pathname]);
   useIdleTimeout(session?.id, session?.endsAt);
   return null;
 }

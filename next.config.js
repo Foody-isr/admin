@@ -32,7 +32,13 @@ const nextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }, ...loginHeaders];
+    return [{ source: "/:path*", headers: securityHeaders }, ...loginHeaders, {
+      source: '/courier-route',
+      headers: [
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+      ],
+    }];
   },
 };
 
