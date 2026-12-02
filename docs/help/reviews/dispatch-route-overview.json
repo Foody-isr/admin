@@ -1,0 +1,32 @@
+{
+  "reviewedAt": "2026-12-02",
+  "files": [
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "14171921f03ccc904747b9b30e3a444da1a9a158e05e5b584c742af05073e2a1",
+      "sha256": "c3bfbc54541a8c12352defaf74af967ea463a8dca74570d33b393f2947f8d621",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Two translated labels identify the estimate column and partial estimates in the delivery route comparison. The other matched features use their existing strings and procedures."
+    }
+  ]
+}

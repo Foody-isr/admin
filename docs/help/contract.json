@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "6b2612d31948eebf0b8b010d0bb59b8ef4d06093",
-  "documentationRevision": "ad54b7bf9a65f53ae3dd081b1c63d553bd001f9609b7ba1cc9fc74ad8b63ec7e",
+  "documentationRef": "8c868d04982ad56437342d01a61d71d7a681aa0b",
+  "documentationRevision": "1ce63197e3aac94c67e4fb8726ae8b714c2c18cbfbbc71339ce8e69eb189082c",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -791,15 +791,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/dispatch-and-routes.mdx",
-          "sha256": "d10f35b45b8cff4826c850dd28d144578dd40ca29a3ed3e9f1c87cac0553cb07"
+          "sha256": "f62d59c744bfaa810f944e8d84adf5f58b9c22979307a6be6bb97abc0de9f5c4"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/dispatch-and-routes.mdx",
-          "sha256": "3b657983b19ccaec1410724e1da0990d4c3fd8fe57022458638ff6bc6be6575d"
+          "sha256": "360e54a395081d718708702ed19fe665548903c33a4f6611b5c40b8d3c47bff1"
         },
         "he": {
           "path": "src/content/help/he/delivery/dispatch-and-routes.mdx",
-          "sha256": "c8baac7b12cb2e518e30cb8c7424977bcb937a57bec1072c863f42da05f9fe02"
+          "sha256": "d3ad7c39f3d819a49682d5df4898a6a1d35935f6715653b17b45c1296881e26c"
         }
       }
     },
@@ -2244,6 +2244,25 @@
         "he": {
           "path": "docs/help/internal/he/foody-online-background-printing.md",
           "sha256": "877800854b8844743e787df1ba790f64931df8353aa7a465636bfddeb3ffe891"
+        }
+      }
+    },
+    "delivery/compare-routes": {
+      "feature": "delivery-route-overview",
+      "audience": "public",
+      "status": "available",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/delivery/compare-routes.mdx",
+          "sha256": "be2c6c43b978cbbd7020b60f9c508ae14e5bcd11be02dcd02ebf5325c0fc08e5"
+        },
+        "fr": {
+          "path": "src/content/help/fr/delivery/compare-routes.mdx",
+          "sha256": "78868dd343ac5c7fc84680df4415b3c76296759c505b27d9f9fe61a0e98c8050"
+        },
+        "he": {
+          "path": "src/content/help/he/delivery/compare-routes.mdx",
+          "sha256": "588971dca2699ffb2df1e9b00b4b89fcf18669291489990720e35a75ee0bcf7a"
         }
       }
     }
@@ -4355,7 +4374,7 @@
       ]
     },
     "src/components/delivery/DeliveryMap.tsx": {
-      "sha256": "15cd8a32b733b01b0231342fa9c4bf171df74813820d387c61df7fca7ee7cd0a",
+      "sha256": "baee2771bb56499280deeef89ce12de21897a839a555d2484987c06f614d7393",
       "features": [
         "delivery-dispatch"
       ]
@@ -4392,15 +4411,16 @@
       ]
     },
     "src/components/delivery/DispatchWorkspace.module.css": {
-      "sha256": "0897a701a4cc29a1b07bcabc4fd780eef763f1c9915ac9b1e59acc6941d6ae2e",
+      "sha256": "920d719f569c0561e7505a2a2a9688ccf1ba1e7ae4c80f5f34a00d5aa64f97c0",
       "features": [
         "delivery-dispatch"
       ]
     },
     "src/components/delivery/DispatcherView.tsx": {
-      "sha256": "fb342f5adb3eddd3cf9a6fb7e23be014c295dbfee1a1414e155ab3137e364a7f",
+      "sha256": "d5497fe3a6436ef2d4e4c97f2a99f6eabb0e6ec5a4a204e0f97ebaad18044f65",
       "features": [
-        "delivery-dispatch"
+        "delivery-dispatch",
+        "delivery-route-overview"
       ]
     },
     "src/components/delivery/InsertDeliveryDrawer.tsx": {
@@ -7231,7 +7251,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "14171921f03ccc904747b9b30e3a444da1a9a158e05e5b584c742af05073e2a1",
+      "sha256": "c3bfbc54541a8c12352defaf74af967ea463a8dca74570d33b393f2947f8d621",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -17069,7 +17089,8 @@
       "source": "src/components/delivery/DispatcherView.tsx",
       "line": 1,
       "features": [
-        "delivery-dispatch"
+        "delivery-dispatch",
+        "delivery-route-overview"
       ],
       "labels": [
         "actions",
@@ -17138,11 +17159,14 @@
         "deliveryUpdateAction",
         "deliveryWhatsAppTitle",
         "dispatchAddDelivery",
+        "dispatchAddresses",
         "dispatchChooseRoute",
         "dispatchDisplayedCount",
+        "dispatchEstimate",
         "dispatchMapDetail",
         "dispatchMapFor",
         "dispatchOrder",
+        "dispatchPartialEstimate",
         "dispatchQueue",
         "dispatchRouteFor",
         "dispatchRouteSettings",
@@ -17172,6 +17196,7 @@
         "today"
       ],
       "actions": [
+        "cancelRoute",
         "confirmUndo",
         "createPlan",
         "load",
