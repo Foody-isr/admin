@@ -16,10 +16,11 @@ import { deliveryCityKey, matchesDeliverySearch } from '@/lib/route-address';
 import { RouteAddressField } from '@/components/delivery/RouteAddressField';
 import { StopServiceField, validStopServiceMinutes } from '@/components/delivery/StopServiceField';
 import { OrderWindowField } from '@/components/delivery/OrderWindowField';
+import { CourierPreviewField } from '@/components/delivery/CourierPreviewField';
 
 import { ChoiceRow } from '@/components/ds/Selection';
 import ActionMenu, { type ActionMenuEntry } from '@/components/common/ActionMenu';
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useId } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { RestaurantTimezone } from '@/lib/restaurant-timezone-context';
 import Link from 'next/link';
@@ -31,6 +32,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   EllipsisIcon,
+  GripVerticalIcon,
   SearchIcon,
   MapPinIcon,
   MessageCircleIcon,
@@ -71,10 +73,12 @@ import {
   listOpenDeliveryRoutes,
   optimizeRoute,
   planDeliveryRoutes,
+  reorderStops,
   resetRouteDeparture,
   transferRouteStop,
   unassignRouteStop,
   updateRouteSettings,
+  updateCourierPreview,
   type DeliveryRoute,
   type CourierLocationDTO,
   type RouteSettingsInput,
@@ -241,24 +245,125 @@ type RouteTableProps = {
   shownStops: RouteStop[];
   selectedStopId: number | null;
   onSelectStop: (stopId: number) => void;
+  onReorder?: (next: number[], previous: number[]) => Promise<boolean>;
+  reorderBusy?: boolean;
   t: Translator;
 };
 
-function RouteTable({ route, number, courier, locale, shownStops, selectedStopId, onSelectStop, t }: RouteTableProps) {
-  return <table className={board.table}>
+function RouteTable({ route, number, courier, locale, shownStops, selectedStopId, onSelectStop, onReorder, reorderBusy, t }: RouteTableProps) {
+  const table = useRef<HTMLTableElement>(null);
+  const drag = useRef<{ id: number; pointer: number; y: number; moved: boolean; order: number[] } | null>(null);
+  const frame = useRef(0);
+  const target = useRef<{ id: number; after: boolean } | null>(null);
+  const [dropTarget, setDropTarget] = useState<typeof target.current>(null);
+  const [pending, setPending] = useState<number[] | null>(null);
+  const [saved, setSaved] = useState(false);
+  const hint = useId();
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const busy = reorderBusy || pending !== null;
+  const order = route.stops.map(stop => stop.id);
+  const display = pending ? pending.flatMap((id, index) => {
+    const stop = shownStops.find(stop => stop.id === id);
+    return stop ? [{ ...stop, sequence: index + 1 }] : [];
+  }) : shownStops;
+
+  const move = async (id: number, to: NonNullable<typeof target.current>, previous: number[]) => {
+    if (!onReorder || busy || id === to.id) return;
+    const next = previous.filter(stopId => stopId !== id);
+    const at = next.indexOf(to.id);
+    if (at < 0) return;
+    next.splice(at + Number(to.after), 0, id);
+    if (next.every((stopId, index) => previous[index] === stopId)) return;
+    setSaved(false);
+    setPending(next);
+    try {
+      setSaved(await onReorder(next, previous));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  const updateTarget = (x: number, y: number) => {
+    const grabbed = drag.current;
+    if (!grabbed || !table.current) return;
+    if (!grabbed.moved && Math.abs(y - grabbed.y) < 4) return;
+    grabbed.moved = true;
+    const row = document.elementFromPoint(x, y)?.closest<HTMLTableRowElement>('tr[data-stop-id]');
+    const id = Number(row?.dataset.stopId);
+    const bounds = row?.getBoundingClientRect();
+    const next = row && bounds && id !== grabbed.id && table.current.contains(row)
+      ? { id, after: y > (bounds.top + bounds.bottom) / 2 } : null;
+    target.current = next;
+    setDropTarget(current => current?.id === next?.id && current?.after === next?.after ? current : next);
+    const scroller = table.current.closest<HTMLElement>(`.${board.scroller}`);
+    const panel = scroller?.getBoundingClientRect();
+    if (scroller && panel && x >= panel.left && x <= panel.right && y >= panel.top - 16 && y <= panel.bottom + 16) {
+      const speed = y < panel.top + 30 ? -9 : y > panel.bottom - 30 ? 9 : 0;
+      const previousTop = scroller.scrollTop;
+      if (speed) scroller.scrollTop += speed;
+      if (previousTop !== scroller.scrollTop) frame.current = requestAnimationFrame(() => updateTarget(x, y));
+    }
+  };
+
+  const finishDrag = (commit: boolean) => {
+    const grabbed = drag.current;
+    const next = target.current;
+    cancelAnimationFrame(frame.current);
+    drag.current = null;
+    target.current = null;
+    setDropTarget(null);
+    if (commit && grabbed && next) void move(grabbed.id, next, grabbed.order);
+  };
+
+  return <>
+    {onReorder && <span id={hint} className="sr-only">{t('deliveryReorderHint')}</span>}
+    {onReorder && <span role="status" className="sr-only">{pending ? t('deliveryReorderSaving') : saved ? t('deliveryReorderSaved') : ''}</span>}
+    <table ref={table} className={board.table} aria-busy={pending !== null}>
     <caption className="sr-only">{t('mapsRoute')} {number} · {courier}</caption>
     <thead><tr>
       <th scope="col">{t('dispatchStop')}</th><th scope="col">{t('customer')}</th>
       <th scope="col">{t('address')}</th><th scope="col">{t('dispatchWindow')}</th>
     </tr></thead>
-            <tbody>{shownStops.map(stop => {
-              const window = isPendingDeliveryStop(stop) ? deliveryEtaWindow(route, stop, locale) : null;
+            <tbody>{display.map((stop, index) => {
+              const window = !pending && isPendingDeliveryStop(stop) ? deliveryEtaWindow(route, stop, locale) : null;
               const city = stop.city?.trim() || '';
               const street = streetWithoutCity(stop.address, city);
               const selected = stop.id === selectedStopId;
-              return <tr key={stop.id} data-stop-id={stop.id} data-selected={selected} onClick={() => onSelectStop(stop.id)}
+              return <tr key={stop.id} data-stop-id={stop.id} data-selected={selected}
+                data-drop={dropTarget?.id === stop.id ? dropTarget.after ? 'after' : 'before' : undefined}
+                onClick={() => onSelectStop(stop.id)}
                 className={board.row}>
-                <td className={board.sequence}><bdi>{stop.sequence}</bdi></td>
+                <td className={board.sequence}>
+                  {onReorder ? <button type="button" className={board.dragHandle} aria-label={t('deliveryReorderStop').replace('{number}', String(stop.sequence))}
+                    aria-describedby={hint} aria-disabled={busy} title={t('deliveryReorderHint')} onClick={event => event.stopPropagation()}
+                    onPointerDown={event => {
+                      if (busy || event.button !== 0 || !event.isPrimary) return;
+                      drag.current = { id: stop.id, pointer: event.pointerId, y: event.clientY, moved: false, order };
+                      event.currentTarget.setPointerCapture(event.pointerId);
+                    }}
+                    onPointerMove={event => {
+                      if (drag.current?.pointer !== event.pointerId) return;
+                      cancelAnimationFrame(frame.current);
+                      updateTarget(event.clientX, event.clientY);
+                    }}
+                    onPointerUp={event => {
+                      if (drag.current?.pointer !== event.pointerId) return;
+                      cancelAnimationFrame(frame.current);
+                      updateTarget(event.clientX, event.clientY);
+                      finishDrag(true);
+                    }}
+                    onLostPointerCapture={event => { if (drag.current?.pointer === event.pointerId) finishDrag(false); }}
+                    onKeyDown={event => {
+                      if (event.key === 'Escape' && drag.current) { finishDrag(false); return; }
+                      if (busy || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+                      event.preventDefault();
+                      const down = event.key === 'ArrowDown';
+                      const neighbor = shownStops[index + (down ? 1 : -1)];
+                      if (neighbor) void move(stop.id, { id: neighbor.id, after: down }, order);
+                    }}>
+                    <GripVerticalIcon aria-hidden /><bdi>{stop.sequence}</bdi>
+                  </button> : <bdi>{stop.sequence}</bdi>}
+                </td>
                 <td>
                   {stop.customer_name?.trim() && <bdi className="block font-semibold">{stop.customer_name}</bdi>}
                   <span className={board.orderRef}><span className="sr-only">{t('dispatchOrder')} </span><bdi dir="ltr" className="num">#{stop.order_id}</bdi></span>
@@ -279,7 +384,7 @@ function RouteTable({ route, number, courier, locale, shownStops, selectedStopId
                 </td>
               </tr>;
             })}</tbody>
-  </table>;
+  </table></>;
 }
 
 function RouteHeading({ rid, route, number, courier, locale, history, onSelect, onChangeCourier, t }: {
@@ -369,6 +474,8 @@ interface RouteToolsProps {
   busy: boolean;
   history: boolean;
   onOptimize: () => void;
+  onReoptimize: () => void;
+  onPreviewChange: (full: boolean) => void;
   onSaveSettings: (input: RouteSettingsInput) => Promise<void>;
   onCancel: () => void;
   onResetDeparture: () => void;
@@ -378,7 +485,7 @@ interface RouteToolsProps {
   t: Translator;
 }
 
-function RouteTools({ route, title, locale, location, busy, history, onOptimize, onSaveSettings, onCancel, onResetDeparture, onRemind, onNotifyChange, reminder, t }: RouteToolsProps) {
+function RouteTools({ route, title, locale, location, busy, history, onOptimize, onReoptimize, onPreviewChange, onSaveSettings, onCancel, onResetDeparture, onRemind, onNotifyChange, reminder, t }: RouteToolsProps) {
   const delivered = route.stops.filter((stop) => stop.status === 'delivered').length;
   const pending = route.stops.filter(isPendingDeliveryStop);
   const unresolved = pending.filter(stop => needsAddressReview(route, stop)).length;
@@ -398,6 +505,9 @@ function RouteTools({ route, title, locale, location, busy, history, onOptimize,
         </Button>}
         <details className="mb-2 rounded-r-md border border-[var(--line)] px-3">
           <summary className="cursor-pointer py-2.5 text-fs-sm font-medium"><Settings2Icon aria-hidden className="me-2 inline size-4" />{t('dispatchRouteSettings')}</summary>
+          {!history && isOpenDeliveryRoute(route) && <div className="mb-3">
+            <CourierPreviewField full={route.courier_full_preview ?? false} onChange={onPreviewChange} disabled={busy} t={t} />
+          </div>}
           <RouteSettingsEditor
             route={route}
             locale={locale}
@@ -418,6 +528,9 @@ function RouteTools({ route, title, locale, location, busy, history, onOptimize,
             >
               <RefreshCwIcon className={busy ? 'animate-spin' : undefined} />
               {t('deliveryPlanRecalculate')}
+            </Button>}
+            {route.status === 'draft' && <Button type="button" variant="ghost" onClick={onReoptimize} disabled={busy || route.stops.length === 0}>
+              <SparklesIcon />{t('deliveryReoptimize')}
             </Button>}
             {route.status === 'draft' && <Button
               type="button"
@@ -503,6 +616,7 @@ function DispatchBoard({ rid }: { rid: number }) {
   const [manualCouriers, setManualCouriers] = useState<Map<number, number>>(new Map());
   const [customerWindow, setCustomerWindow] = useState('1:30');
   const [respectOrderWindows, setRespectOrderWindows] = useState(false);
+  const [courierFullPreview, setCourierFullPreview] = useState(true);
   const [resolvingEndpoints, setResolvingEndpoints] = useState<Set<string>>(new Set());
   const [courierEndpoints, setCourierEndpoints] = useState<Record<number, { start_address: string; end_address: string }>>({});
   const [departure, setDeparture] = useState(() => defaultDepartureValue(timeZone, linkedDay));
@@ -887,10 +1001,12 @@ function DispatchBoard({ rid }: { rid: number }) {
         parseCustomerWindowMinutes(customerWindow)!,
         selectedCourierIds.filter(id => courierEndpoints[id]).map(courier_id => ({ courier_id, ...courierEndpoints[courier_id] })),
         respectOrderWindows,
+        courierFullPreview,
       );
       setPicked(new Set());
       resetPlannerCouriers();
       setRespectOrderWindows(false);
+      setCourierFullPreview(true);
       setPlannerOpen(false);
       await load();
     } catch (cause) {
@@ -915,13 +1031,44 @@ function DispatchBoard({ rid }: { rid: number }) {
     }
   };
 
-  const recalculateRoute = async (routeId: number) => {
+  const recalculateRoute = async (routeId: number, preserveOrder = true) => {
     setRouteBusy(routeId);
     try {
-      await optimizeRoute(rid, routeId);
+      await optimizeRoute(rid, routeId, undefined, preserveOrder);
       await load();
     } catch (cause) {
       setError(deliveryRoutingError(cause,t) ?? t('deliveryPlanRecalculateFailed'));
+    } finally {
+      setRouteBusy(null);
+    }
+  };
+
+  const saveStopOrder = async (routeId: number, next: number[], previous: number[]) => {
+    setRouteBusy(routeId);
+    setError(null);
+    try {
+      const updated = await reorderStops(rid, routeId, next, previous);
+      setRoutes(current => current.map(route => route.id === routeId ? updated : route));
+      setOpenRoutes(current => current.map(route => route.id === routeId ? updated : route));
+      return true;
+    } catch (cause) {
+      await load();
+      setError(deliveryRoutingError(cause, t) ?? t('deliveryReorderFailed'));
+      return false;
+    } finally {
+      setRouteBusy(null);
+    }
+  };
+
+  const saveCourierPreview = async (routeId: number, full: boolean) => {
+    setRouteBusy(routeId);
+    setError(null);
+    try {
+      const updated = await updateCourierPreview(rid, routeId, full);
+      setRoutes(current => current.map(route => route.id === routeId ? updated : route));
+      setOpenRoutes(current => current.map(route => route.id === routeId ? updated : route));
+    } catch {
+      setError(t('courierPreviewSaveFailed'));
     } finally {
       setRouteBusy(null);
     }
@@ -1189,6 +1336,7 @@ function DispatchBoard({ rid }: { rid: number }) {
       actions.push({ label: t('deliveryPlanResetDeparture'), icon: <Undo2Icon />, disabled: busy, onClick: () => resetDeparture(route) });
     }
     if (route.status === 'draft') {
+      actions.push({ label: t('deliveryReoptimize'), icon: <SparklesIcon />, disabled: busy || !route.stops.length, onClick: () => void recalculateRoute(route.id, false) });
       actions.push({ label: t('deliveryPlanUnassignRoute'), icon: <Undo2Icon />, disabled: busy, variant: 'danger', onClick: () => cancelRoute(route) });
     }
     return <div className={board.compactRouteHeading}>
@@ -1340,6 +1488,8 @@ function DispatchBoard({ rid }: { rid: number }) {
             ) : visibleRoutes.map(({ route, number, shownStops }) => <div key={route.id}>
               {routes.length > 1 && !focusedRoute && routeHeading(route, number)}
               <RouteTable route={route} number={number} shownStops={shownStops} courier={courierName(route)} locale={locale} selectedStopId={selectedEntry?.stop.id ?? null} t={t}
+                onReorder={view === 'open' && route.status === 'draft' ? (next, previous) => saveStopOrder(route.id, next, previous) : undefined}
+                reorderBusy={loading || routeBusy != null}
                 onSelectStop={id => { setSelectedStopId(id); setSelectedRoute(route.id); setSelectedCourier(route.courier_id); setMoveTarget(null); }} />
             </div>)}
           </div>}
@@ -1469,6 +1619,8 @@ function DispatchBoard({ rid }: { rid: number }) {
         {visibleRoutes.map(({ route }) => <RouteTools key={route.id} route={route} title={t('dispatchRouteFor').replace('{courier}', courierName(route))}
           locale={locale} t={t} location={livePositions.get(route.courier_id)} busy={loading || routeBusy === route.id} history={view === 'history'}
           onOptimize={() => void recalculateRoute(route.id)} onSaveSettings={input => saveRouteSettings(route.id, input)}
+          onReoptimize={() => void recalculateRoute(route.id, false)}
+          onPreviewChange={full => void saveCourierPreview(route.id, full)}
           onCancel={() => cancelRoute(route)}
           onResetDeparture={() => resetDeparture(route)}
           onRemind={() => void sendCourierReminder(route.id)} onNotifyChange={() => setUpdateTarget({ routeId: route.id })}
@@ -1494,6 +1646,10 @@ function DispatchBoard({ rid }: { rid: number }) {
           <RouteSettingsEditor route={settingsRoute} locale={locale} t={t}
             disabled={loading || routeBusy === settingsRoute.id || settingsRoute.status !== 'draft'}
             onSave={input => saveRouteSettings(settingsRoute.id, input)} />
+          {isOpenDeliveryRoute(settingsRoute) && <div className="mt-3">
+            <CourierPreviewField full={settingsRoute.courier_full_preview ?? false} onChange={full => void saveCourierPreview(settingsRoute.id, full)}
+              disabled={loading || routeBusy === settingsRoute.id} t={t} />
+          </div>}
         </div>
       </Drawer>}
       <Drawer
@@ -1619,6 +1775,7 @@ function DispatchBoard({ rid }: { rid: number }) {
               <CustomerWindowField value={customerWindow} onChange={setCustomerWindow} disabled={planning} t={t} />
             </div>
             <OrderWindowField checked={respectOrderWindows} onChange={setRespectOrderWindows} disabled={planning} t={t} />
+            <CourierPreviewField full={courierFullPreview} onChange={setCourierFullPreview} disabled={planning} planning t={t} />
           </div>
         </div>
       </Drawer>

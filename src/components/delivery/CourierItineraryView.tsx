@@ -28,6 +28,7 @@ import { callUrl, navigationUrl, type NavigationApp, whatsappUrl, type Navigatio
 import { NavigationAppMenu } from '@/components/delivery/NavigationAppMenu';
 import { DeliveryDuration } from '@/components/delivery/DeliveryDuration';
 import { formatDeliveryAddress } from '@/lib/delivery-address';
+import { formatRouteAddress } from '@/lib/route-address';
 import { useLocationReporter } from '@/lib/useLocationReporter';
 import { CourierLocationStatus } from '@/components/delivery/CourierLocationStatus';
 import {
@@ -215,6 +216,7 @@ function CourierRouteView({
   reportLocation,
   onCompleted,
   visible,
+  shared,
 }: {
   rid: number;
   access: CourierRouteAccess;
@@ -223,10 +225,12 @@ function CourierRouteView({
   canStart: boolean;
   reportLocation: boolean;
   visible: boolean;
+  shared: boolean;
   onCompleted: (route: DeliveryRoute) => void;
 }) {
   const { t, locale } = useI18n();
   const [route, setRoute] = useState<DeliveryRoute>(assignedRoute);
+  const courierName = route.courier_name?.trim() || assignedRoute.courier_name?.trim();
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
@@ -329,7 +333,8 @@ function CourierRouteView({
     ? stops.find((stop) => isPendingDeliveryStop(stop) && stop.navigation_started_at)
     : undefined;
   const openStop = awaitingResult && !awaitingResult.destination_locked ? awaitingResult : undefined;
-  const mapStops = useMemo(() => openStop ? [openStop] : [], [openStop]);
+  const fullPreview = route.courier_full_preview === true;
+  const mapStops = useMemo(() => fullPreview ? stops : openStop ? [openStop] : [], [fullPreview, openStop, stops]);
   const reportingStop = openStop && openStop.id === issueStopId ? openStop : null;
   const currentStop = awaitingResult ?? stops.find(isPendingDeliveryStop) ?? null;
   const delivered = stops.filter((s) => s.status === 'delivered').length;
@@ -449,7 +454,8 @@ function CourierRouteView({
   const orderQuery = query.trim().replace(/^#/, '');
   const plannedStops = stops.filter((stop) => stop.id !== openStop?.id);
   const filteredStops = plannedStops.filter((stop) =>
-    String(stop.order_id).includes(orderQuery)
+    String(stop.order_id).includes(orderQuery) || (fullPreview &&
+      [stop.customer_name, stop.address, stop.city].some(value => value?.toLocaleLowerCase(locale).includes(orderQuery.toLocaleLowerCase(locale))))
   );
   const reference = route.eta_reference_at || route.started_at || route.planned_departure_at;
   const finishAt = reference
@@ -515,6 +521,7 @@ function CourierRouteView({
           <DeliveryMap
             restaurantId={rid}
             routingProvider={route.routing_provider}
+            geometry={fullPreview ? route.route_geometry : undefined}
             stops={mapStops}
             couriers={route.status === 'active' && location ? [{
               courierId: route.courier_id, color: '#245b8c', lat: location.lat, lng: location.lng,
@@ -531,7 +538,8 @@ function CourierRouteView({
                 : undefined
             }
             variant="courier"
-            selectedStopId={openStop?.id}
+            selectedStopId={fullPreview ? selectedId : openStop?.id}
+            focusedPoint={fullPreview ? selectedStopId ?? undefined : undefined}
             onStopClick={(stop) => selectStop(stop, true)}
             className="h-full w-full"
           />
@@ -585,7 +593,7 @@ function CourierRouteView({
         />
         <div className={styles.summary}>
           {route.status === 'draft' && <div className={styles.previewBar}>
-            <span><RouteIcon aria-hidden />{t('courierRoutePreview')}</span>
+            {!shared && <span><RouteIcon aria-hidden />{t('courierRoutePreview')}</span>}
             <Button variant="secondary" size="sm" aria-pressed={previewMap} onClick={() => setPreviewMap(value => !value)}>
               {t(previewMap ? 'deliveryPlanShowList' : 'deliveryPlanShowMap')}
             </Button>
@@ -594,11 +602,13 @@ function CourierRouteView({
             <div className={styles.summaryText}>
               <p>
                 <strong>
-                  {route.status === 'draft' ? serviceDay : finish
+                  {shared ? (courierName ? t('dispatchRouteFor').replace('{courier}', courierName) : t('courierRoutePreview'))
+                  : route.status === 'draft' ? serviceDay : finish
                     ? `${t('courierEstimatedFinish')} ${finish}`
                     : t('routeStatusActive')}
                 </strong>
               </p>
+              {shared && <p>{serviceDay}</p>}
               <p>
                 {route.status === 'draft' && departureTime && <>{t('courierPlannedDeparture')} <bdi>{departureTime}</bdi> · </>}{stops.length} {t('deliveryPlanStops')}
                 {route.status === 'draft' && finish && <> · {t('courierEstimatedFinish')} {finish}</>}
@@ -753,7 +763,7 @@ function CourierRouteView({
           {plannedStops.length > 0 && (
             <details className={styles.plannedStops} open={route.status === 'draft'} ref={plannedRef} data-testid="courier-planned-stops">
               <summary>
-                <LockKeyholeIcon aria-hidden="true" />
+                {fullPreview ? <RouteIcon aria-hidden="true" /> : <LockKeyholeIcon aria-hidden="true" />}
                 <span>{t('courierViewPlannedStops')}</span>
                 <span className={styles.plannedCount}>{plannedStops.length}</span>
                 <ChevronDownIcon className={styles.plannedChevron} aria-hidden="true" />
@@ -773,15 +783,17 @@ function CourierRouteView({
                         type="button"
                         className={styles.plannedRow}
                         aria-pressed={stop.id === selectedId}
-                        aria-label={`${t('courierSelectStop')} ${stop.sequence} · ${order}`}
+                        aria-label={`${t('courierSelectStop')} ${stop.sequence} · ${fullPreview && stop.customer_name ? stop.customer_name + ' · ' : ''}${order}`}
                         onClick={() => selectStop(stop)}
                       >
                         <span className={styles.sequence}>{String(stop.sequence).padStart(2, '0')}</span>
                         <span className={styles.plannedOrder}>
-                          {order}
+                          {fullPreview && stop.customer_name ? <bdi>{stop.customer_name}</bdi> : order}
+                          {fullPreview && (stop.address || stop.city) && <span><bdi>{formatRouteAddress(stop)}</bdi></span>}
+                          {fullPreview && stop.customer_name && <span>{order}</span>}
                           {status && <span>{status}</span>}
                         </span>
-                        {eta && <time dir="ltr">{eta.start}</time>}
+                        {eta && <time dir="ltr">{fullPreview ? eta.label : eta.start}</time>}
                       </button>
                     </li>
                   );
@@ -792,7 +804,7 @@ function CourierRouteView({
               )}
             </details>
           )}
-          {route.status === 'draft' && plannedStops.length > 0 && (
+          {route.status === 'draft' && !fullPreview && plannedStops.length > 0 && (
             <p className={styles.plannedHint}>{t('courierPlannedStopsHint')}</p>
           )}
           {stops.length === 0 && <NoStopsCard t={t} />}
@@ -968,7 +980,7 @@ export default function CourierItineraryView({ rid, courierId, shareToken }: { r
     routes?.[0];
   return (
     <div className={styles.workspace}>
-      {routes && routes.length > 0 && (
+      {!shareToken && routes && routes.length > 0 && (
         <div className={styles.routePicker}>
           <label className="sr-only" htmlFor={`courier-routes-${rid}`}>
             {t('courierSelectRoute')}
@@ -1039,6 +1051,7 @@ export default function CourierItineraryView({ rid, courierId, shareToken }: { r
             rid={rid}
             access={access}
             assignedRoute={route}
+            shared={Boolean(shareToken)}
             onReload={load}
             visible={route.id === selectedRoute?.id}
             canStart={!routes.some((other) => other.status === 'active' && other.id !== route.id)}

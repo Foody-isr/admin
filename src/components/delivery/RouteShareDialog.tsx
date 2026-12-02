@@ -17,8 +17,12 @@ export function RouteShareDialog({ rid, routeId, courier, date }: { rid: number;
   const [feedback, setFeedback] = useState<'copied' | 'revoked' | null>(null);
   const [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const url = link ? new URL(`/courier-route#${link.token}`, window.location.origin).href : '';
+  // Keep both the display slug and the credential in the client-side fragment.
+  const slug = courier.normalize('NFKD').toLowerCase().replace(new RegExp('\\p{M}', 'gu'), '')
+    .match(new RegExp('[\\p{L}\\p{N}]+', 'gu'))?.join('-') ?? '';
+  const url = link ? new URL(`/courier-route?lang=${locale}#${slug ? encodeURIComponent(slug) + '/' : ''}${link.token}`, window.location.origin).href : '';
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${date.slice(0, 10)}T12:00:00Z`));
+  const message = `${t('dispatchRouteFor').replace('{courier}', courier)} · ${day}\n${url}`;
 
   const handleShare = async (action: 'prepare' | 'replace' | 'revoke') => {
     setFailed(false);
@@ -70,7 +74,7 @@ export function RouteShareDialog({ rid, routeId, courier, date }: { rid: number;
             new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(link.expires_at)))}</p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={busy} onClick={() => void copy()}><CopyIcon aria-hidden />{t('deliveryShareCopy')}</Button>
-            {!busy && <Button variant="secondary" asChild><a href={`https://wa.me/?text=${encodeURIComponent(url)}`} target="_blank" rel="noreferrer">
+            {!busy && <Button variant="secondary" asChild><a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
               <MessageCircleIcon aria-hidden />{t('deliveryShareWhatsApp')}
             </a></Button>}
           </div>

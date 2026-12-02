@@ -17,7 +17,11 @@ export function SharedCourierPage() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const read = () => setToken(window.location.hash.slice(1));
+    const read = () => {
+      const fragment = window.location.hash.slice(1);
+      const separator = fragment.indexOf('/');
+      setToken(separator === -1 ? fragment : fragment.slice(separator + 1));
+    };
     read();
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
