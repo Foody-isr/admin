@@ -22,11 +22,11 @@ function subscribeDesktop(notify: () => void) {
 }
 
 type Tour = { route: DeliveryRoute; layer: RouteLayer; number: number; courier: string };
-type Selection = { tourId?: number; point?: RouteMapPoint };
+type Selection = { tourId: number | null; point?: RouteMapPoint };
 
 /** Displays the dispatch map and its desktop-only, read-only route walkthrough. */
-export function DispatchRouteMap({ title, overview, tours, initialRouteId, initialStopId }: {
-  title: string; overview: DeliveryMapProps; tours: Tour[]; initialRouteId: number | null; initialStopId?: number | null;
+export function DispatchRouteMap({ title, overview, tours, inlineRouteId, initialRouteId, initialStopId }: {
+  title: string; overview: DeliveryMapProps; tours: Tour[]; inlineRouteId: number | null; initialRouteId: number | null; initialStopId?: number | null;
 }) {
   const { t, locale, direction } = useI18n();
   const desktop = useSyncExternalStore(subscribeDesktop, () => window.matchMedia(desktopQuery).matches, () => false);
@@ -35,41 +35,46 @@ export function DispatchRouteMap({ title, overview, tours, initialRouteId, initi
   const surface = useRef<HTMLDivElement>(null);
   const previousButton = useRef<HTMLButtonElement>(null);
   const nextButton = useRef<HTMLButtonElement>(null);
-  const initialTour = tours.find(item => item.route.id === initialRouteId) ?? tours[0];
-  const tour = selection && (selection.tourId === undefined ? initialTour : tours.find(item => item.route.id === selection.tourId));
-  const open = desktop && selection !== null && (selection.tourId === undefined || !!tour);
+  const onlyTour = tours.length === 1 ? tours[0] : undefined;
+  const tour = selection ? tours.find(item => item.route.id === selection.tourId) ?? onlyTour : undefined;
+  const navigationTour = tour ?? (selection ? tours[0] : undefined);
+  const open = desktop && selection !== null;
+  const inlineRoutes = inlineRouteId === null ? overview.routes : overview.routes?.filter(layer => layer.routeId === inlineRouteId);
+  const inlineCouriers = inlineRouteId === null ? overview.couriers : overview.couriers?.filter(marker => inlineRoutes?.some(layer => layer.courierId === marker.courierId));
   useEffect(() => {
     if (!open && selection !== null) setSelection(null);
   }, [open, selection]);
 
   useEffect(() => {
     if (!open) return;
-    let native = document.fullscreenElement === surface.current;
+    let native = !!surface.current && document.fullscreenElement === surface.current;
     const onFullscreenChange = () => {
+      const element = surface.current;
       if (native && !document.fullscreenElement) setSelection(null);
-      native = document.fullscreenElement === surface.current;
+      native = !!element && document.fullscreenElement === element;
+      if (native && element && !element.contains(document.activeElement)) element.focus({ preventScroll: true });
     };
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
   }, [open]);
 
-  const stops = tour ? [...tour.route.stops].sort((a, b) => a.sequence - b.sequence || a.id - b.id) : [];
+  const stops = navigationTour ? [...navigationTour.route.stops].sort((a, b) => a.sequence - b.sequence || a.id - b.id) : [];
   const points: RouteMapPoint[] = stops.map(stop => stop.id);
-  if (tour?.layer.start) points.unshift('start');
-  if (tour?.layer.end) points.push('end');
+  if (navigationTour?.layer.start) points.unshift('start');
+  if (navigationTour?.layer.end) points.push('end');
   const index = selection?.point === undefined ? -1 : points.indexOf(selection.point);
   const current = points[index];
   const stop = stops.find(item => item.id === current);
   const arrival = tour && stop && isPendingDeliveryStop(stop) ? deliveryEtaWindow(tour.route, stop, locale) : null;
   const address = stop ? formatRouteAddress(stop) : current === 'start' ? tour?.route.start_address : current === 'end' ? tour?.route.end_address : undefined;
   const selectPoint = (point?: RouteMapPoint) => {
-    if (!tour) return;
+    if (!navigationTour) return;
     // Keep arrow keys in the dialog when the focused step button becomes disabled.
     if ((point === points[0] && document.activeElement === previousButton.current) ||
         (point === points[points.length - 1] && document.activeElement === nextButton.current)) {
       surface.current?.focus({ preventScroll: true });
     }
-    setSelection({ tourId: tour.route.id, point });
+    setSelection({ tourId: navigationTour.route.id, point });
   };
   const previousPoint = points[index < 0 ? points.length - 1 : index - 1];
   const nextPoint = points[index + 1];
@@ -88,10 +93,16 @@ export function DispatchRouteMap({ title, overview, tours, initialRouteId, initi
   };
   const openMap = (value: boolean) => {
     if (!value || !desktop) { setSelection(null); return; }
-    setSelection({ tourId: initialTour?.route.id, point: initialStopId ?? undefined });
+    const initialTour = tours.find(item => item.route.id === initialRouteId) ?? onlyTour;
+    setSelection({ tourId: initialTour?.route.id ?? null, point: initialTour ? initialStopId ?? undefined : undefined });
   };
-  const titleText = tour ? t('dispatchMapFor').replace('{courier}', tour.courier) : title;
-  let pointTitle = t('dispatchStopCount').replace('{count}', String(stops.length));
+  const chooseTour = (tourId: number | null, point?: RouteMapPoint) => {
+    setSelection({ tourId, point });
+    surface.current?.focus({ preventScroll: true });
+  };
+  const overviewTitle = tours.length ? t('mapsAllRoutes') : title;
+  const titleText = tour ? t('dispatchMapFor').replace('{courier}', tour.courier) : overviewTitle;
+  let pointTitle = tour ? t('dispatchStopCount').replace('{count}', String(stops.length)) : overviewTitle;
   if (current === 'start') pointTitle = t('routeSettingsStartAddress');
   if (current === 'end') pointTitle = t('routeSettingsEndAddress');
   if (stop) pointTitle = stop.customer_name?.trim() || '#' + stop.order_id;
@@ -102,7 +113,7 @@ export function DispatchRouteMap({ title, overview, tours, initialRouteId, initi
         {desktop && <Dialog.Trigger asChild><Button size="sm" variant="ghost" icon aria-label={t('dispatchFullscreenMap')} title={t('dispatchFullscreenMap')}><Maximize2Icon /></Button></Dialog.Trigger>}
       </div>
     </div>
-    {!open && <DeliveryMap {...overview} className={board.map} onPointCountChange={setCount} />}
+    {!open && <DeliveryMap {...overview} routes={inlineRoutes} couriers={inlineCouriers} className={board.map} onPointCountChange={setCount} />}
     <Dialog.Portal>
       <Dialog.Content ref={surface} tabIndex={-1} className={board.mapScreen} dir={direction} onKeyDownCapture={browse}
         aria-describedby={undefined}
@@ -118,10 +129,8 @@ export function DispatchRouteMap({ title, overview, tours, initialRouteId, initi
             <Dialog.Title>{titleText}</Dialog.Title>
           </div>
           {tours.length > 1 && <Select className={board.tourSelect} aria-label={t('dispatchChooseRoute')} value={tour?.route.id ?? ''}
-            onChange={event => {
-              setSelection({ tourId: Number(event.target.value) });
-              surface.current?.focus();
-            }}>
+            onChange={event => chooseTour(event.target.value ? Number(event.target.value) : null)}>
+            <option value="">{t('mapsAllRoutes')}</option>
             {tours.map(item => <option key={item.route.id} value={item.route.id}>{item.courier} · {t('mapsRoute')} {item.number}</option>)}
           </Select>}
           {tour && index >= 0 && <Button variant="ghost" className={board.overviewButton} onClick={() => selectPoint()}><ScanIcon />{t('courierFitRoute')}</Button>}
@@ -131,8 +140,15 @@ export function DispatchRouteMap({ title, overview, tours, initialRouteId, initi
           couriers={overview.couriers?.filter(marker => marker.courierId === tour.route.courier_id)}
           selectedStopId={stop?.id} focusedPoint={current} onEndpointClick={selectPoint}
           onStopClick={point => selectPoint(point.id)} className={board.screenMap} />
-          : <DeliveryMap {...overview} className={board.screenMap} onQueueClick={id => { setSelection(null); overview.onQueueClick?.(id); }} />}
-        {tour && points.length > 0 && <footer className={board.screenFoot}>
+          : <DeliveryMap {...overview} className={board.screenMap}
+            highlightCourierId={null} highlightRouteId={null} selectedStopId={null}
+            onRouteSelect={id => chooseTour(id)}
+            onStopClick={point => {
+              const item = tours.find(candidate => candidate.route.stops.some(stop => stop.id === point.id));
+              if (item) chooseTour(item.route.id, point.id);
+            }}
+            onQueueClick={id => { setSelection(null); overview.onQueueClick?.(id); }} />}
+        {points.length > 0 && <footer className={board.screenFoot}>
           <div className={board.pointDetail} aria-live="polite" aria-atomic="true">
             <span className={board.pointNumber}>{stop ? <><span className="sr-only">{t('dispatchStop')} </span><bdi>{stop.sequence}</bdi></>
               : index < 0 ? <RouteIcon aria-hidden="true" size={20} /> : <FlagIcon aria-hidden="true" size={20} />}</span>
