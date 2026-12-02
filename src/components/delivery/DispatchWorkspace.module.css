@@ -103,6 +103,13 @@
 .row { cursor: pointer; }
 .row:hover { background: var(--surface-2); }
 .row[data-selected="true"] { background: var(--selection); }
+.row[data-drop="before"] td { box-shadow: inset 0 2px var(--info-500); }
+.row[data-drop="after"] td { box-shadow: inset 0 -2px var(--info-500); }
+.dragHandle { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-height: 32px; min-width: 32px; touch-action: none; user-select: none; cursor: grab; border-radius: 4px; }
+.dragHandle svg { width: 14px; height: 14px; flex: none; }
+.dragHandle:active { cursor: grabbing; }
+.dragHandle[aria-disabled="true"] { cursor: default; opacity: .6; }
+@media (pointer: coarse) { .dragHandle { min-height: 44px; min-width: 38px; } }
 .address { display: flex; flex-direction: column; align-items: flex-start; width: 100%; text-align: start; border-radius: 3px; font-weight: 600; }
 .address bdi { display: block; }
 .orderRef { display: block; font-size: 12px; color: var(--fg-muted); }

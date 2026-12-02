@@ -1,0 +1,29 @@
+{
+  "files": [
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "c3bfbc54541a8c12352defaf74af967ea463a8dca74570d33b393f2947f8d621",
+      "sha256": "fc9c5f6efc636c311a62de66b4d84f868d4dc104031cdf81777d463364fc643a",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Reviewed the exact diff. The added behavior concerns delivery route sharing, preview visibility or stop sequence. Procedures for the listed features retain their existing behavior; the changed delivery procedures are reviewed in French, Hebrew and English."
+    }
+  ]
+}

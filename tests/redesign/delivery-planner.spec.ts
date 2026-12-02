@@ -536,6 +536,7 @@ test('three zones group bilingual city variants and send two complete allocation
   expect(submitted.postDataJSON().courier_ids).toEqual([1, 2]);
   expect(submitted.postDataJSON().customer_window_minutes).toBe(90);
   expect(submitted.postDataJSON().respect_order_windows).toBe(false);
+  expect(submitted.postDataJSON().courier_full_preview).toBe(true);
   expect(submitted.postDataJSON().endpoints).toEqual([{ courier_id: 1, start_address: 'Depot demo, Tel Aviv', end_address: 'Herzl 10, Netanya' }]);
 });
 
@@ -585,7 +586,7 @@ test('a changed active route offers recalculation without draft unassignment', a
   const state = await install(page);
   state.routes = [{ ...route(1, [stop(2), stop(3)], 'active'), needs_recalculation: true }];
   await page.goto('/1/orders/deliveries');
-  await expect(page.getByRole('button', { name: 'Recalculer', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Recalculer le trajet', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Désassigner', exact: true })).toHaveCount(0);
 });
 
@@ -661,7 +662,7 @@ test('routing quota failure keeps the route and explains the failure locally', a
   const state = await install(page);
   state.failRouting = true;
   await page.goto('/1/orders/deliveries');
-  await page.getByRole('button', { name: 'Recalculer', exact: true }).click();
+  await page.getByRole('button', { name: 'Recalculer le trajet', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Le quota du service de localisation est atteint' })).toBeVisible();
   await expect(page.getByText('1 sur 3 livrés', { exact: true })).toBeVisible();
   expect(state.routes[0].stops).toHaveLength(3);
@@ -1078,7 +1079,7 @@ test('dispatch workspace isolates a missing entrance and preserves all stops whe
   await expect(marker).toHaveCount(1);
   await marker.click();
   await expect(detail).toContainText('#1004');
-  await expect(page.locator('tr[data-stop-id="4"] button')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('tr[data-stop-id="4"] button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.foody-selected-pin')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('dispatch-linked-map.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Ajouter une livraison', exact: true }).click();
@@ -1105,7 +1106,7 @@ test('dispatch workspace isolates a missing entrance and preserves all stops whe
 
 test('a dispatcher shares one run and the courier opens the existing itinerary without a session', async ({ page, browser }) => {
   const state = await install(page);
-  state.routes = [route(1, [stop(1)]), route(2, [stop(2)])];
+  state.routes = [{ ...route(1, [stop(1), stop(3)]), courier_name: 'Livreur démo', courier_full_preview: true }, route(2, [stop(2)])];
   const original = 'synthetic-link-first';
   const replacement = 'synthetic-link-replacement';
   let issued = original;
@@ -1118,16 +1119,22 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
   await page.getByRole('button', { name: 'Partager la tournée' }).click();
   const share = page.getByRole('dialog', { name: 'Partager la tournée' });
   const input = share.getByRole('textbox', { name: 'Lien du livreur' });
-  await expect(input).toHaveValue(new RegExp('/courier-route#' + original));
+  await expect(input).toHaveValue(new RegExp('/courier-route\\?lang=fr#livreur-demo/' + original));
   const link = await input.inputValue();
+  const message = new URL((await share.getByRole('link', { name: 'Ouvrir WhatsApp' }).getAttribute('href'))!);
+  expect(message.searchParams.get('text')).toContain('Tournée de Livreur démo');
+  expect(message.searchParams.get('text')).toContain(link);
+  const meta = await page.request.get('/courier-route?lang=fr', { headers: { 'user-agent': 'WhatsApp/2.24' } });
+  expect(await meta.text()).toMatch(/property="og:image" content="[^"]*\/brand\/courier-route-card\.png"/);
 
   const guestContext = await browser.newContext({ locale: 'fr-FR', viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true });
   try {
     const guest = await guestContext.newPage();
-    await guest.clock.install({ time: new Date(`${day}T08:00:00+03:00`) });
+    await guest.clock.install({ time: new Date(Date.parse(`${day}T08:00:00+03:00`) - 86400000) });
     await guest.route('**/api/v1/public/delivery/map-config?**', request => request.fulfill({ json: { provider: 'google', tile_url: '/api/v1/public/delivery/map/google/{z}/{x}/{y}.png?restaurant_id=1' } }));
+    await guest.route('**/api/v1/public/delivery/map-viewport?**', request => request.fulfill({ json: { copyright: 'Synthetic map data' } }));
     await guest.route('**/api/v1/public/delivery/map/google/**', request => request.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' }));
-    let selected = { ...state.routes[0], status: 'active' as const };
+    let selected = { ...state.routes[0], stops: state.routes[0].stops.map(stop => ({ ...stop, destination_locked: true })) };
     await guest.route('**/api/v1/public/delivery/shared-route**', request => {
       expect(request.request().headers()['x-restaurant-id']).toBeUndefined();
       expect(request.request().headers()['cookie']).toBeUndefined();
@@ -1137,7 +1144,7 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
       const path = new URL(request.request().url()).pathname;
       if (path.endsWith('/navigation-check')) return request.fulfill({ json: { checks: [{ stop_id: 1, verified: true, reason: 'verified' }] } });
       if (path.endsWith('/stops/1/navigate')) {
-        selected = { ...selected, stops: [{ ...stop(1), navigation_started_at: `${day}T08:00:00+03:00` }] };
+        selected = { ...selected, stops: [{ ...stop(1), destination_locked: false, navigation_started_at: `${day}T08:00:00+03:00` }] };
       }
       if (path.endsWith('/location')) return request.fulfill({ status: 204 });
       return request.fulfill({ json: { restaurant_id: 1, timezone: 'Asia/Jerusalem', route: selected } });
@@ -1145,18 +1152,86 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
     await guest.goto(link);
     await expect(guest.locator('[data-route-id]')).toHaveCount(1);
     await expect(guest.locator('[data-route-id="1"]')).toBeVisible();
+    await expect(guest.getByText('Tournée de Livreur démo', { exact: true })).toBeVisible();
+    await expect(guest.getByRole('combobox')).toHaveCount(0);
+    await expect(guest.getByText('Client démo 1', { exact: true })).toBeVisible();
+    await guest.getByRole('button', { name: 'Carte', exact: true }).click();
+    await expect(guest.locator('.foody-courier-stop-pin')).toHaveCount(2);
+    await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(2);
+    await expect(guest.getByRole('button', { name: 'Démarrer la tournée', exact: true })).toBeDisabled();
+    await guest.setViewportSize({ width: 1366, height: 900 });
+    await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(2);
     expect(await guest.evaluate(() => localStorage.getItem('foody_restaurant_portal_session'))).toBeNull();
     expect(await guest.locator('[data-route-id="2"]').count()).toBe(0);
-    await guest.reload();
+    await guest.goto('/courier-route#' + original);
     await expect(guest.locator('[data-route-id="1"]')).toBeVisible();
+    selected = { ...selected, courier_full_preview: false, route_geometry: undefined,
+      stops: selected.stops.map(stop => ({ ...stop, customer_name: '', address: '', city: '', lat: undefined, lng: undefined })) };
+    await guest.reload();
+    await expect(guest.getByText('Commande #1001', { exact: true })).toBeVisible();
+    await expect(guest.locator('.foody-courier-stop-pin')).toHaveCount(0);
     await share.getByRole('button', { name: 'Remplacer le lien' }).click();
-    await expect(input).toHaveValue(new RegExp('/courier-route#' + replacement));
+    await expect(input).toHaveValue(new RegExp('/courier-route\\?lang=fr#livreur-demo/' + replacement));
     await guest.reload();
     await expect(guest.getByText(/^Ce lien a expiré/)).toBeVisible();
   } finally {
     await guestContext.close();
   }
 });
+
+for (const device of ['desktop', 'mobile'] as const) {
+  test(`direct ${device} drag saves the stop order and reverts a failed reorder`, async ({ page }) => {
+    const state = await install(page);
+    state.routes = [route(1, [stop(1), stop(2), stop(3)])];
+    let fail = false;
+    const orders: Array<{ stop_ids: number[]; previous_stop_ids: number[] }> = [];
+    await page.route('**/api/v1/delivery/routes/1/stops/reorder?**', request => {
+      const body = request.request().postDataJSON();
+      orders.push(body);
+      if (fail) return request.fulfill({ status: 409, json: { error: 'planned route or delivery changed' } });
+      const current = state.routes[0];
+      const stops = body.stop_ids.map((id: number, index: number) => ({
+        ...current.stops.find(stop => stop.id === id)!, sequence: index + 1, eta_seconds: 600 * (index + 1),
+      }));
+      const ordered = { ...current, stops, route_geometry: stops.flatMap((stop: RouteStop) =>
+        current.route_geometry?.filter(leg => leg.order_id === stop.order_id) ?? []) };
+      state.routes = [ordered];
+      return request.fulfill({ json: { route: ordered } });
+    });
+    if (device === 'mobile') await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/1/orders/deliveries');
+    const from = page.locator('tr[data-stop-id="1"]').getByRole('button', { name: 'Déplacer l’arrêt 1' });
+    const to = page.locator('tr[data-stop-id="2"]');
+    await expect(from).toBeVisible();
+    await to.scrollIntoViewIfNeeded();
+    const source = (await from.boundingBox())!;
+    const destination = (await to.boundingBox())!;
+    const x = source.x + source.width / 2;
+    const start = source.y + source.height / 2;
+    const finish = destination.y + destination.height * .8;
+    if (device === 'mobile') {
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: start }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: finish }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else {
+      await page.mouse.move(x, start);
+      await page.mouse.down();
+      await page.mouse.move(x, finish, { steps: 8 });
+      await page.mouse.up();
+    }
+    const rows = page.locator('tr[data-stop-id]');
+    await expect.poll(() => orders[0]).toEqual({ stop_ids: [2, 1, 3], previous_stop_ids: [1, 2, 3] });
+    await expect(rows.first()).toHaveAttribute('data-stop-id', '2');
+    await page.reload();
+    await expect(rows.first()).toHaveAttribute('data-stop-id', '2');
+    fail = true;
+    await page.locator('tr[data-stop-id="1"]').getByRole('button', { name: 'Déplacer l’arrêt 2' }).press('ArrowUp');
+    await expect(page.getByRole('alert').filter({ hasText: 'Vérifiez le plan actualisé' })).toBeVisible();
+    await expect(rows.first()).toHaveAttribute('data-stop-id', '2');
+  });
+}
 
 test('compact queue keeps the open map, bulk selection and planning action independent', async ({ page }) => {
   const state = await install(page);
@@ -1440,7 +1515,7 @@ test('full screen keeps separate runs, missing stops and the narrow-screen bound
   await page.goto('/1/orders/deliveries');
   const trigger = page.getByRole('button', { name: 'Carte en plein écran' });
   await page.getByRole('navigation', { name: 'Choisir une tournée' }).getByRole('button', { name: /Tournée 2$/ }).click();
-  await page.locator('tr[data-stop-id="4"] button').click();
+  await page.locator('tr[data-stop-id="4"] button[aria-pressed]').click();
   await trigger.click();
   const screen = page.getByRole('dialog');
   const selector = screen.getByRole('combobox', { name: 'Choisir une tournée' });
@@ -1464,7 +1539,7 @@ test('full screen keeps separate runs, missing stops and the narrow-screen bound
   const search = page.getByRole('searchbox', { name: /Rechercher un livreur/ });
   await search.fill('1004');
   await expect(page.locator('tr[data-stop-id]')).toHaveCount(1);
-  await page.locator('tr[data-stop-id="4"] button').click();
+  await page.locator('tr[data-stop-id="4"] button[aria-pressed]').click();
   await trigger.click();
   await page.keyboard.press('ArrowRight');
   await expect(screen.getByText('Client démo 6')).toBeVisible();
@@ -1479,7 +1554,7 @@ test('a basemap outage does not mark a saved stop as unlocated in full screen', 
   state.routes = [route(1, [{ ...stop(1), coordinate_provider: 'google' }])];
   await page.route('**/api/v1/public/delivery/map-config**', req => req.fulfill({ status: 503, json: {} }));
   await page.goto('/1/orders/deliveries');
-  await page.locator('tr[data-stop-id="1"] button').click();
+  await page.locator('tr[data-stop-id="1"] button[aria-pressed]').click();
   await page.getByRole('button', { name: 'Carte en plein écran' }).click();
   const screen = page.getByRole('dialog');
   await expect(screen.getByText('Client démo 1')).toBeVisible();
