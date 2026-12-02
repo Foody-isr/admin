@@ -14,8 +14,9 @@
 .archiveName small, .archiveMessage { color: var(--fg-muted); font-size: 13px; }
 .archiveMessage, .archiveMore { margin: 14px 18px; }
 .switcher { gap: 6px; padding: 8px; }
-.switcher button { min-height: 36px; padding: 6px 12px; border-radius: 5px; font-size: 14px; font-weight: 600; text-align: start; }
+.switcher button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px; border-radius: 5px; font-size: 14px; font-weight: 600; text-align: start; }
 .switcher button[aria-pressed="true"] { color: var(--action-fg); background: var(--action); }
+.switcher button[aria-pressed="true"] .routeSwatch { box-shadow: 0 0 0 1px var(--action-fg); }
 @media (max-width: 560px) {
   .archiveHead { align-items: stretch; flex-direction: column; }
   .archiveHead label { justify-content: space-between; }
@@ -65,6 +66,32 @@
 .toolbar input { min-width: 0; width: min(100%, 320px); padding: 8px 11px; height: 40px; border-radius: 5px; background: var(--surface); border: 1px solid var(--line-strong); font: inherit; font-size: 15px; }
 .toolbar button { flex-shrink: 0; min-height: 36px; padding: 4px; border-radius: 5px; font-size: 13px; font-weight: 600; }
 .scroller { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.routeSwatch { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); }
+.routeOverview { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: start; font-size: 13px; }
+.routeOverview :is(td, th) { padding: 10px; border-bottom: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
+.routeOverview th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); color: var(--fg-muted); font-size: 12px; font-weight: 600; }
+.routeOverview th:first-child { width: 33%; }
+.routeOverview th:nth-child(2) { width: 25%; }
+.routeOverview th:nth-child(3) { width: 23%; }
+.routeOverview td { height: 72px; }
+.routeOverview tbody tr:last-child td { border-bottom: 0; }
+.routeOverview strong, .routeOverview small { display: block; }
+.routeOverview small { margin-top: 2px; color: var(--fg-muted); font-size: 11px; }
+.overviewRouteButton { display: flex; align-items: center; gap: 8px; min-height: 38px; width: 100%; text-align: start; border-radius: 5px; }
+.overviewRouteButton > svg { flex-shrink: 0; width: 14px; margin-inline-start: auto; color: var(--fg-muted); }
+.overviewRouteButton:hover strong { text-decoration: underline; }
+.overviewIssues { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; min-height: 30px; border-radius: 5px; color: var(--warning-500); background: color-mix(in oklab, var(--warning-500) 9%, var(--surface)); font-weight: 650; }
+.overviewIssues:hover { background: color-mix(in oklab, var(--warning-500) 16%, var(--surface)); }
+.overviewIssues svg { width: 14px; height: 14px; }
+.noRouteIssues { color: var(--fg-muted); }
+.compactRouteHeading, .compactRouteActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.compactRouteHeading { justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.compactRouteHeading h2 { display: flex; align-items: center; gap: 8px; font-size: 18px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+.compactRouteActions { justify-content: flex-end; }
+.content[data-multi-route="true"] .toolbar { padding: 5px 12px; border-bottom: 1px solid var(--line); }
+.content[data-multi-route="true"] .toolbar input { height: 32px; padding-block: 3px; font-size: 14px; }
+.content[data-multi-route="true"] .table :is(th, td) { padding-block: 5px; }
+.content[data-multi-route="true"] .footer { min-height: 32px; padding-block: 5px; }
 .table { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 14px; line-height: 1.4; }
 .table th, .table td { padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: start; overflow-wrap: anywhere; }
 .table th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); color: var(--fg-muted); font-size: 12px; font-weight: 600; }
@@ -126,18 +153,21 @@
   .smallStatus .queueStatus::before { content: "· "; background: transparent; width: auto; height: auto; }
 }
 @media (min-width: 1024px) {
-  :global(#workspace-content):has(.content[data-queue="true"]) { display: flex; flex-direction: column; height: 100%; padding-block: 10px; }
-  :global(#workspace-content):has(.content[data-queue="true"]) > nav { flex-shrink: 0; margin-bottom: 8px; }
-  .content[data-queue="true"] { width: 100%; flex: 1; min-height: 320px; display: flex; flex-direction: column; }
-  .content[data-queue="true"] .pageIntro { display: flex; flex-wrap: wrap; flex-direction: row-reverse; align-items: center; justify-content: flex-end; column-gap: 16px; }
-  .content[data-queue="true"] .pageHead h1 { font-size: clamp(20px,1.8vw,28px); line-height: 1.2; }
-  .content[data-queue="true"] .date { font-size: 13px; }
-  .content[data-queue="true"] .primary { min-height: 34px; height: auto; font-size: 13px; }
-  .content[data-queue="true"] .filtersBar { padding-block: 6px 8px; }
-  .content[data-queue="true"] .filters button { min-height: 32px; padding: 5px 10px; font-size: 14px; }
-  .content[data-queue="true"] .grid { flex: 1; min-height: 220px; grid-template-rows: minmax(0,1fr); }
-  .content[data-queue="true"] .panel, .content[data-queue="true"] .mapPanel { height: auto; min-height: 0; }
-  .content[data-queue="true"] .mapHeading { min-height: 44px; padding: 4px 12px; }
+  :global(#workspace-content):has(.content:is([data-queue="true"], [data-multi-route="true"])) { display: flex; flex-direction: column; height: 100%; padding-block: 10px; }
+  :global(#workspace-content):has(.content:is([data-queue="true"], [data-multi-route="true"])) > nav { flex-shrink: 0; margin-bottom: 8px; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) { width: 100%; flex: 1; min-height: 320px; display: flex; flex-direction: column; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) .pageIntro { display: flex; flex-wrap: wrap; flex-direction: row-reverse; align-items: center; justify-content: flex-end; column-gap: 16px; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) .pageHead h1 { font-size: clamp(20px,1.8vw,28px); line-height: 1.2; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) .date { font-size: 13px; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) .primary { min-height: 34px; height: auto; font-size: 13px; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) .filtersBar { padding-block: 6px 8px; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) .filters button { min-height: 32px; padding: 5px 10px; font-size: 14px; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) .grid { flex: 1; min-height: 220px; grid-template-rows: minmax(0,1fr); }
+  .content:is([data-queue="true"], [data-multi-route="true"]) :is(.panel, .mapPanel) { height: auto; min-height: 0; }
+  .content:is([data-queue="true"], [data-multi-route="true"]) .mapHeading { min-height: 44px; padding: 4px 12px; }
+  .content[data-multi-route="true"] .switcher { flex-shrink: 0; padding: 3px; margin-bottom: 8px; }
+  .content[data-multi-route="true"] .switcher button { min-height: 32px; }
+  .panel[data-route-overview="true"] { align-self: start; max-height: 100%; }
 }
 @media (max-width: 720px) {
   .queueTable td { height: 52px; }

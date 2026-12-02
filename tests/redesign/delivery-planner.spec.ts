@@ -684,32 +684,35 @@ test('a road quota retains known positions and does not label pending lookups as
   expect(state.writes).toHaveLength(0);
 });
 
-test('legend highlights distinct routes assigned to the same courier', async ({ page }, info) => {
+test('the overview compares and selects distinct routes assigned to the same courier', async ({ page }, info) => {
   const state = await install(page);
   state.routes = [{ ...route(39, [stop(2)]), courier_id: 1 }, { ...route(40, [stop(3)]), courier_id: 1 }];
   await page.goto('/1/orders/deliveries');
   await openMap(page);
-  const legend = page.getByLabel('Tournées sur la carte');
-  await expect(legend).toBeVisible();
-  const first = legend.getByRole('button', { name: 'Livreur démo · Tournée 1', exact: true });
-  const second = legend.getByRole('button', { name: 'Livreur démo · Tournée 2', exact: true });
-  await expect(first).toBeVisible(); await expect(second).toBeVisible();
+  const switcher = page.getByRole('navigation', { name: 'Choisir une tournée' });
+  const all = switcher.getByRole('button', { name: 'Toutes les tournées', exact: true });
+  const first = switcher.getByRole('button', { name: 'Livreur démo · Tournée 1', exact: true });
+  const second = switcher.getByRole('button', { name: 'Livreur démo · Tournée 2', exact: true });
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
   await expect(page.getByText(/Tournée (39|40)/)).toHaveCount(0);
-  const ribbon = page.getByRole('button', { name: 'Livreur démo Tournée 1', exact: true });
-  await expect(ribbon).toBeVisible();
+  await expect(page.getByRole('table').getByRole('button', { name: 'Livreur démo Tournée 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByRole('button', { name: 'Livreur démo Tournée 2', exact: true })).toBeVisible();
   const paths = page.locator('.leaflet-overlay-pane path');
   await expect(paths).toHaveCount(2);
   expect(await paths.nth(0).getAttribute('stroke')).not.toEqual(await paths.nth(1).getAttribute('stroke'));
   await first.click();
   await expect(first).toHaveAttribute('aria-pressed', 'true');
-  await expect(paths.nth(1)).toHaveAttribute('stroke-opacity', '0.15');
-  await second.focus(); await page.keyboard.press('Enter');
+  await expect(paths).toHaveCount(1);
+  await expect(page.locator('tr[data-stop-id="2"]')).toBeInViewport();
+  await second.focus();
+  await page.keyboard.press('Enter');
   await expect(second).toHaveAttribute('aria-pressed', 'true');
-  await expect(paths.nth(0)).toHaveAttribute('stroke-opacity', '0.15');
-  await page.getByRole('navigation', { name: 'Choisir une tournée' }).getByRole('button', { name: /Tournée 1$/ }).click();
-  await expect(first).toHaveAttribute('aria-pressed', 'true');
-  await expect(paths.nth(1)).toHaveAttribute('stroke-opacity', '0.15');
-  await page.screenshot({ path: info.outputPath('delivery-route-legend.png'), animations: 'disabled' });
+  await expect(paths).toHaveCount(1);
+  await expect(page.locator('tr[data-stop-id="3"]')).toBeInViewport();
+  await all.click();
+  await expect(paths).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath('delivery-route-overview.png'), animations: 'disabled' });
 });
 
 
@@ -1107,7 +1110,8 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
     return request.fulfill({ json: { token: issued, expires_at: `${day}T22:00:00+03:00` } });
   });
   await page.goto('/1/orders/deliveries');
-  await page.getByRole('button', { name: 'Partager la tournée' }).first().click();
+  await page.getByRole('navigation', { name: 'Choisir une tournée' }).getByRole('button', { name: /Tournée 1$/ }).click();
+  await page.getByRole('button', { name: 'Partager la tournée' }).click();
   const share = page.getByRole('dialog', { name: 'Partager la tournée' });
   const input = share.getByRole('textbox', { name: 'Lien du livreur' });
   await expect(input).toHaveValue(new RegExp('/courier-route#' + original));
@@ -1362,6 +1366,7 @@ test('full screen keeps separate runs, missing stops and the narrow-screen bound
     courier_id: 1, route_geometry: [] }];
   await page.goto('/1/orders/deliveries');
   const trigger = page.getByRole('button', { name: 'Carte en plein écran' });
+  await page.getByRole('navigation', { name: 'Choisir une tournée' }).getByRole('button', { name: /Tournée 2$/ }).click();
   await page.locator('tr[data-stop-id="4"] button').click();
   await trigger.click();
   const screen = page.getByRole('dialog');
@@ -1489,6 +1494,14 @@ test('switching routes replaces the stops above the fold and keeps separate runs
   await picker.getByRole('button', { name: /Livreuse démo · Tournée 2/ }).click();
   await expect(page.locator('tr[data-stop-id="28"]')).toBeInViewport();
   await picker.getByRole('button', { name: 'Toutes les tournées' }).click();
+  await expect(page.locator('tr[data-stop-id]')).toHaveCount(0);
+  await page.getByRole('table').getByRole('button', { name: 'Livreur démo Tournée 1', exact: true }).click();
   await expect(page.locator('tr[data-stop-id="1"]')).toBeInViewport();
+  await page.getByRole('button', { name: 'Réglages et actions de la tournée' }).click();
+  await page.getByRole('menuitem', { name: 'Réglages de la tournée' }).click();
+  await expect(page.getByRole('dialog', { name: 'Réglages de la tournée' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await picker.getByRole('button', { name: 'Toutes les tournées' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Estimation' })).toBeVisible();
   expect(state.writes).toHaveLength(0);
 });

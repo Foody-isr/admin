@@ -57,6 +57,7 @@ export interface DeliveryMapProps {
   highlightCourierId?: number | null;
   highlightRouteId?: number | null;
   onRouteSelect?: (id: number | null) => void;
+  showRouteLegend?: boolean;
   onStopClick?: (stop: RouteStop) => void;
   /** Courier-only presentation; dispatcher maps keep their existing markers and controls. */
   variant?: 'default' | 'courier';
@@ -217,7 +218,7 @@ function FitBounds({ points, couriers = [], request = 0, courier = false, focus,
 }
 
 export default function DeliveryMap({
-  restaurantId, geometry, routingProvider, stops, start, end, routes, couriers, queueOrders, selectedQueueOrderId, onQueueClick, onPointCountChange, restaurant, highlightCourierId, highlightRouteId, onRouteSelect, onStopClick, variant = 'default', selectedStopId, focusedPoint, onEndpointClick, className,
+  restaurantId, geometry, routingProvider, stops, start, end, routes, couriers, queueOrders, selectedQueueOrderId, onQueueClick, onPointCountChange, restaurant, highlightCourierId, highlightRouteId, onRouteSelect, showRouteLegend = true, onStopClick, variant = 'default', selectedStopId, focusedPoint, onEndpointClick, className,
 }: DeliveryMapProps) {
   const { t } = useI18n();
   const [provider, setProvider] = useState('unavailable');
@@ -316,7 +317,7 @@ export default function DeliveryMap({
       </LeafletSurface>
       {sourceStop && !locatedStop && <p role="status" className="pointer-events-none absolute inset-x-16 top-4 z-[500] mx-auto w-fit rounded-r-md bg-[var(--surface)] px-4 py-2 text-center text-fs-sm text-[var(--warning-500)] shadow-1">{t('dispatchPointUnlocated')}</p>}
       {variant === 'default' && focusedPoint === undefined && provider === 'google' && routes && !points.length && !couriers?.length && <p role="status" className="pointer-events-none absolute inset-x-3 bottom-6 z-[500] rounded-r-md bg-[var(--surface)] px-3 py-2 text-center text-fs-xs text-[var(--fg-muted)] shadow-1">{t('dispatchNoPins')}</p>}
-      {routes && routes.length > 1 && onRouteSelect && <div aria-label={t('mapsLegend')} className="absolute end-3 top-3 z-[500] max-h-48 max-w-[240px] overflow-auto rounded-r-md border border-[var(--line)] bg-[var(--surface)] p-2 shadow-sm">
+      {showRouteLegend && routes && routes.length > 1 && onRouteSelect && <div aria-label={t('mapsLegend')} className="absolute end-3 top-3 z-[500] max-h-48 max-w-[240px] overflow-auto rounded-r-md border border-[var(--line)] bg-[var(--surface)] p-2 shadow-sm">
         <p className="px-2 py-1 text-fs-xs font-semibold">{t('mapsLegend')}</p>
         <button type="button" aria-pressed={highlightRouteId == null && highlightCourierId == null} onClick={() => onRouteSelect(null)} className="w-full rounded px-2 py-2 text-start text-fs-xs focus-visible:outline focus-visible:outline-2">{t('mapsAllRoutes')}</button>
         {routes.map((layer, index) => <button key={layer.routeId} type="button" aria-pressed={highlightRouteId === layer.routeId} onClick={() => onRouteSelect(highlightRouteId === layer.routeId ? null : layer.routeId ?? null)} className="flex w-full items-center gap-2 rounded px-2 py-2 text-start text-fs-xs hover:bg-[var(--surface-2)] focus-visible:outline focus-visible:outline-2" style={{ background: highlightRouteId === layer.routeId ? 'var(--surface-2)' : undefined }}><span aria-hidden="true" className="h-1 w-5 shrink-0 rounded" style={{ background: layer.color }} /><span>{layer.label ?? `${t('mapsRoute')} ${index + 1}`}</span></button>)}
