@@ -1,0 +1,57 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "011c2dee8df73f7f646a6aac584a41f04153139a894166884a8521073b9c3b12",
+      "baseSha256": "860501ca9fee39f17208e06f9b7b207cd08d3fbd9964b5c74bdc35f8063ad695",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "customers-loyalty-program"
+      ],
+      "reason": "Only the device-inventory role field and its scoped assignment request change. The other API clients and their documented workflows use the same endpoints and response handling."
+    },
+    {
+      "path": "src/lib/device-management.ts",
+      "sha256": "a1ed8daaa020f8c63b7834a8b8b543f0b12c624a0246a0f548d06327dd224778",
+      "baseSha256": "d31cbf49883041983f8e9d8847b0137ee2041101dd541552d1dfa9927fc3674d",
+      "disposition": "no-user-impact",
+      "features": [
+        "shared-runtime"
+      ],
+      "reason": "The mapping and validation change concerns the device inventory's cash counter badge. Hardware procedures cover that change. Core Admin navigation and runtime setup do not change."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "56e24ae07f4e189f4ebf2887e553fb0fe9f3b4c010440602b75d86b751cd68c7",
+      "baseSha256": "1b955bd3e356fc9099954311d2b201c9f234773f5bb33eabbe8afc1dd65969bf",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "customers-loyalty-program"
+      ],
+      "reason": "Only the labels, result and errors for assigning a cash counter from the device drawer are added. The translations and inputs for all other features in this review scope are identical."
+    }
+  ]
+}
