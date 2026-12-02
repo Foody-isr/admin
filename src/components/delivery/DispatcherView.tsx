@@ -4,6 +4,7 @@ import board from './DispatchWorkspace.module.css';
 import { DispatchRouteMap } from './DispatchRouteMap';
 import { RouteShareDialog } from './RouteShareDialog';
 import { CreateCourierProfile } from './CreateCourierProfile';
+import { ChangeRouteCourierDialog } from './ChangeRouteCourierDialog';
 import { DeliveryHistory, useDeliveryHistory } from './DeliveryHistory';
 import { DeliveryWhatsAppDrawer } from '@/components/delivery/DeliveryWhatsAppDrawer';
 import { DeliveryDuration } from '@/components/delivery/DeliveryDuration';
@@ -40,6 +41,7 @@ import {
   Undo2Icon,
   UserIcon,
   UsersIcon,
+  XIcon,
 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import { formatDeliveryAddress } from '@/lib/delivery-address';
@@ -264,14 +266,14 @@ function RouteTable({ route, number, courier, locale, shownStops, selectedStopId
   </table>;
 }
 
-function RouteHeading({ rid, route, number, courier, locale, history, onSelect, t }: {
+function RouteHeading({ rid, route, number, courier, locale, history, onSelect, onChangeCourier, t }: {
   rid: number;
   route: DeliveryRoute; number: number; courier: string; locale: string; history: boolean;
-  onSelect: () => void; t: Translator;
+  onSelect: () => void; onChangeCourier: () => void; t: Translator;
 }) {
   const count = route.stops.filter(stop => isPendingDeliveryStop(stop) && deliveryEtaWindow(route, stop, locale) != null).length;
   const status = route.status;
-  return <div className={board.routeHeading}>
+  return <div className={`${board.routeHeading} flex-wrap`}>
     <button type="button" onClick={onSelect} aria-label={`${courier} ${t('mapsRoute')} ${number}`} className={board.driver}>
       <span aria-hidden className={board.avatar}>{Array.from(courier.trim())[0] || <UserIcon size={18}/>}</span>
       <span>
@@ -282,8 +284,14 @@ function RouteHeading({ rid, route, number, courier, locale, history, onSelect, 
       </span>
     </button>
     <Badge tone={routeStatusTone(status)}>{t(status === 'draft' ? 'courierDeparturePending' : status === 'completed' ? 'routeStatusCompleted' : status === 'cancelled' ? 'cancelled' : 'routeStatusActive')}</Badge>
-    {!history && isOpenDeliveryRoute(route) && route.stops.some(isPendingDeliveryStop) &&
-      <RouteShareDialog key={route.courier_id} rid={rid} routeId={route.id} courier={courier} date={route.date} />}
+    {!history && isOpenDeliveryRoute(route) && route.stops.some(isPendingDeliveryStop) && (
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onChangeCourier}>
+          <ArrowRightLeftIcon />{t('deliveryPlanChangeCourier')}
+        </Button>
+        <RouteShareDialog key={route.courier_id} rid={rid} routeId={route.id} courier={courier} date={route.date} />
+      </div>
+    )}
   </div>;
 }
 
@@ -418,6 +426,7 @@ function DispatchBoard({ rid }: { rid: number }) {
   const [livePositions, setLivePositions] = useState<Map<number, CourierLocationDTO>>(new Map());
   const [ready, setReady] = useState<Order[]>([]);
   const [couriers, setCouriers] = useState<StaffMember[]>([]);
+  const courierDirectoryRevision = useRef(0);
   const pickedScope = useRef('');
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [distributionMode, setDistributionMode] = useState<DistributionMode>('smart');
@@ -435,21 +444,33 @@ function DispatchBoard({ rid }: { rid: number }) {
     setDeparture(current => current.slice(0, 10) === day ? current : defaultDepartureValue(timeZone, day));
   }, [linkedDay, timeZone]);
   const planningDate = departure.slice(0, 10);
-  useEffect(() => { setCourierEndpoints({}); }, [rid, planningDate]);
+  const resetPlannerCouriers = useCallback(() => {
+    setDistributionMode('smart');
+    setPlannerCouriers(new Set());
+    setZoneCouriers(new Map());
+    setManualCouriers(new Map());
+    setCourierEndpoints({});
+    setResolvingEndpoints(new Set());
+  }, []);
+  useEffect(() => { resetPlannerCouriers(); }, [planningDate, resetPlannerCouriers]);
   const [serviceMinutes, setServiceMinutes] = useState('3');
   const [planning, setPlanning] = useState(false);
+  const [creatingCourier, setCreatingCourier] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<number | null>(null);
   const [selectedCourier, setSelectedCourier] = useState<number | null>(null);
   const [selectedStopId, setSelectedStopId] = useState<number | null>();
   const [moveTarget, setMoveTarget] = useState<number | null>(null);
   const [moving, setMoving] = useState(false);
   const [routeBusy, setRouteBusy] = useState<number | null>(null);
+  const [replacementRoute, setReplacementRoute] = useState<DeliveryRoute | null>(null);
+  const [replacementSaved, setReplacementSaved] = useState(false);
   const [reminders, setReminders] = useState<Record<number, RouteToolsProps['reminder']>>({});
   const remindersInFlight = useRef(new Set<number>());
   const [editingOrder, setEditingOrder] = useState<{ order: Order; routeId?: number } | null>(null);
   const [insertingOrder, setInsertingOrder] = useState<Order | null>(null);
   const [inserted, setInserted] = useState('');
-  useEffect(() => { ++editorRequest.current; setAddressEditorLoading(false); setEditingOrder(null); setInsertingOrder(null); setInserted(''); setMessageTarget(null); return () => { ++editorRequest.current; ++loadRequestId.current; }; }, [rid, planningDate]);
+  useEffect(() => { ++editorRequest.current; setAddressEditorLoading(false); setEditingOrder(null); setInsertingOrder(null); setInserted(''); setMessageTarget(null); setReplacementRoute(null); setReplacementSaved(false); return () => { ++editorRequest.current; ++loadRequestId.current; }; }, [rid, planningDate]);
   const [addressEditorLoading, setAddressEditorLoading] = useState(false);
   const [undoAction, setUndoAction] = useState<
     | { kind: 'route'; routeId: number; stopCount: number }
@@ -468,6 +489,7 @@ function DispatchBoard({ rid }: { rid: number }) {
   }, []);
 
   const load = useCallback(async () => {
+    const directoryRevision = courierDirectoryRevision.current;
     const requestId = ++loadRequestId.current;
     setLoading(true);
     try {
@@ -489,7 +511,6 @@ function DispatchBoard({ rid }: { rid: number }) {
       const routeRows = dayResult.status === 'fulfilled' ? dayResult.value : [];
       const openRouteRows = openResult.status === 'fulfilled' ? openResult.value : [];
       const candidateRows = candidateResult.status === 'fulfilled' && dayResult.status === 'fulfilled' && openResult.status === 'fulfilled' ? candidateResult.value : { orders: [] };
-      const courierRows = courierResult.status === 'fulfilled' ? courierResult.value : [];
       // Empty drafts are courier self-pick placeholders, not dispatcher plans.
       // Keeping them visible can hide a real plan on another date.
       const managerRouteRows = routeRows.filter((route) => route.status !== 'draft' || route.stops.length > 0);
@@ -503,22 +524,15 @@ function DispatchBoard({ rid }: { rid: number }) {
       setRoutes(visibleRoutes);
       setOpenRoutes(managerOpenRouteRows);
       setReady(candidateRows.orders);
-      setCouriers(courierRows);
+      if (courierResult.status === 'fulfilled' && directoryRevision === courierDirectoryRevision.current) {
+        setCouriers(courierResult.value);
+      }
       const visibleDate = visibleRoutes[0]?.date ?? departure.slice(0, 10);
       const scope = [rid, visibleDate.slice(0, 10)].join(':');
       const firstLoadForDay = pickedScope.current !== scope;
       if (dayResult.status === 'fulfilled' && openResult.status === 'fulfilled' && candidateResult.status === 'fulfilled') pickedScope.current = scope;
       const availableIds = new Set(available.filter(order => deliveryMatchesRouteDate(order, visibleDate)).map(order => order.id));
       setPicked(current => firstLoadForDay ? availableIds : new Set(Array.from(current).filter(id => availableIds.has(id))));
-      setPlannerCouriers((current) => {
-        const activeCourierIds = new Set(
-          visibleRoutes.filter((route) => route.status === 'active').map((route) => route.courier_id),
-        );
-        const selectableCouriers = courierRows.filter((courier) => !activeCourierIds.has(courier.id));
-        const valid = new Set(Array.from(current).filter((id) => selectableCouriers.some((courier) => courier.id === id)));
-        if (valid.size > 0) return valid;
-        return new Set(selectableCouriers.slice(0, Math.min(2, selectableCouriers.length)).map((courier) => courier.id));
-      });
       const seed = new Map<number, CourierLocationDTO>();
       visibleRoutes.forEach((route) => {
         if (!route.last_location) return;
@@ -639,6 +653,11 @@ function DispatchBoard({ rid }: { rid: number }) {
     () => couriers.filter((courier) => !activeCourierIds.has(courier.id)),
     [couriers, activeCourierIds],
   );
+  const selectedPlanningCouriers = useMemo(
+    () => planningCouriers.filter(courier => plannerCouriers.has(courier.id)),
+    [planningCouriers, plannerCouriers],
+  );
+  const reusableCouriers = planningCouriers.filter(courier => !plannerCouriers.has(courier.id));
   const selectedOrders = useMemo(
     () => unplannedOrders.filter((order) => picked.has(order.id)),
     [unplannedOrders, picked],
@@ -660,34 +679,28 @@ function DispatchBoard({ rid }: { rid: number }) {
   useEffect(() => {
     setZoneCouriers((current) => {
       const next = new Map<string, number>();
-      selectedZones.forEach(({ key: zone }, index) => {
+      selectedZones.forEach(({ key: zone }) => {
         const currentCourier = current.get(zone);
-        const fallback = planningCouriers[index % Math.max(planningCouriers.length, 1)]?.id;
-        if (currentCourier && planningCouriers.some((courier) => courier.id === currentCourier)) {
+        if (currentCourier && selectedPlanningCouriers.some((courier) => courier.id === currentCourier)) {
           next.set(zone, currentCourier);
-        } else if (fallback) {
-          next.set(zone, fallback);
         }
       });
       return next;
     });
-  }, [selectedZones, planningCouriers]);
+  }, [selectedZones, selectedPlanningCouriers]);
 
   useEffect(() => {
     setManualCouriers((current) => {
       const next = new Map<number, number>();
-      selectedOrders.forEach((order, index) => {
+      selectedOrders.forEach((order) => {
         const currentCourier = current.get(order.id);
-        const fallback = planningCouriers[index % Math.max(planningCouriers.length, 1)]?.id;
-        if (currentCourier && planningCouriers.some((courier) => courier.id === currentCourier)) {
+        if (currentCourier && selectedPlanningCouriers.some((courier) => courier.id === currentCourier)) {
           next.set(order.id, currentCourier);
-        } else if (fallback) {
-          next.set(order.id, fallback);
         }
       });
       return next;
     });
-  }, [selectedOrders, planningCouriers]);
+  }, [selectedOrders, selectedPlanningCouriers]);
 
   const selectedEntry = useMemo(() => {
     // Undefined opens a useful initial desktop detail. Null records an explicit dismissal.
@@ -735,24 +748,32 @@ function DispatchBoard({ rid }: { rid: number }) {
     }
     return next;
   });
-  const toggleCourier = (id: number) => setPlannerCouriers((current) => {
+  const addPlannerCourier = (id: number) => setPlannerCouriers(current => new Set(current).add(id));
+  const rememberCourier = (member: StaffMember) => {
+    ++courierDirectoryRevision.current;
+    setCouriers(current => current.some(courier => courier.id === member.id)
+      ? current.map(courier => courier.id === member.id ? member : courier)
+      : [...current, member]);
+  };
+  const removePlannerCourier = (id: number) => setPlannerCouriers(current => {
     const next = new Set(current);
-    next.has(id) ? next.delete(id) : next.add(id);
+    next.delete(id);
     return next;
   });
 
   const createPlan = async () => {
-    if (resolvingEndpoints.size > 0 || picked.size === 0 || !departure || !validStopServiceMinutes(serviceMinutes) || parseCustomerWindowMinutes(customerWindow) == null) return;
+    if (planning || creatingCourier || !canCreatePlan) return;
+    setPlanError(null);
     if (selectedOrders.length !== picked.size) {
-      setError(t('deliveryRouteDateMismatch'));
+      setPlanError(t('deliveryRouteDateMismatch'));
       return;
     }
     let assignments: Array<{ courier_id: number; order_ids: number[] }> | undefined;
-    let selectedCourierIds = Array.from(plannerCouriers);
+    let selectedCourierIds = selectedPlanningCouriers.map(courier => courier.id);
 
     if (distributionMode === 'zone') {
       if (selectedZones.some(({ key }) => !zoneCouriers.get(key))) {
-        setError(t('deliveryPlanMissingAssignments'));
+        setPlanError(t('deliveryPlanMissingAssignments'));
         return;
       }
       const grouped = new Map<number, number[]>();
@@ -767,7 +788,7 @@ function DispatchBoard({ rid }: { rid: number }) {
 
     if (distributionMode === 'manual') {
       if (selectedOrders.some((order) => !manualCouriers.get(order.id))) {
-        setError(t('deliveryPlanMissingAssignments'));
+        setPlanError(t('deliveryPlanMissingAssignments'));
         return;
       }
       const grouped = new Map<number, number[]>();
@@ -781,11 +802,11 @@ function DispatchBoard({ rid }: { rid: number }) {
     }
 
     if (selectedCourierIds.length === 0) {
-      setError(t('deliveryPlanMissingAssignments'));
+      setPlanError(t('deliveryPlanMissingAssignments'));
       return;
     }
     const plannedInstant = deliveryDepartureInstant(departure, timeZone);
-    if (!plannedInstant) { setError(t('deliveryDepartureTimeInvalid')); return; }
+    if (!plannedInstant) { setPlanError(t('deliveryDepartureTimeInvalid')); return; }
     setPlanning(true);
     try {
       await planDeliveryRoutes(
@@ -800,13 +821,13 @@ function DispatchBoard({ rid }: { rid: number }) {
         respectOrderWindows,
       );
       setPicked(new Set());
-      setCourierEndpoints({});
+      resetPlannerCouriers();
       setRespectOrderWindows(false);
       setPlannerOpen(false);
       await load();
     } catch (cause) {
       await load();
-      setError(deliveryRoutingError(cause,t) ?? t('deliveryPlanFailed'));
+      setPlanError(deliveryRoutingError(cause, t) ?? t('deliveryPlanFailed'));
     } finally {
       setPlanning(false);
     }
@@ -1004,7 +1025,6 @@ function DispatchBoard({ rid }: { rid: number }) {
   const movableRoutes = selectedEntry
     ? routes.filter((route) => route.id !== selectedEntry.route.id && route.status === 'draft' && route.date.slice(0, 10) === selectedEntry.route.date.slice(0, 10))
     : [];
-  const endpointCouriers = planningCouriers.filter(courier => distributionMode === 'smart' ? plannerCouriers.has(courier.id) : distributionMode === 'zone' ? selectedZones.some(({ key }) => zoneCouriers.get(key) === courier.id) : selectedOrders.some(order => manualCouriers.get(order.id) === courier.id));
   const savedCourierEndpoints = (id: number) => {
     const existing = dayRoutes.find(route => route.courier_id === id && route.status === 'draft' && route.date.slice(0, 10) === departure.slice(0, 10));
     const courier = couriers.find(member => member.id === id);
@@ -1021,7 +1041,7 @@ function DispatchBoard({ rid }: { rid: number }) {
 
   const canCreatePlan = resolvingEndpoints.size === 0 && picked.size > 0 && Boolean(departure) && validStopServiceMinutes(serviceMinutes) && parseCustomerWindowMinutes(customerWindow) != null && (
     distributionMode === 'smart'
-      ? plannerCouriers.size > 0
+      ? selectedPlanningCouriers.length > 0
       : distributionMode === 'zone'
         ? selectedZones.length > 0 && selectedZones.every(({ key }) => Boolean(zoneCouriers.get(key)))
         : selectedOrders.length > 0 && selectedOrders.every((order) => Boolean(manualCouriers.get(order.id)))
@@ -1060,13 +1080,15 @@ function DispatchBoard({ rid }: { rid: number }) {
   const directoryName = (id: number) => courierById.get(id)?.full_name || `${t('courier')} #${id}`;
   const courierName = (route: DeliveryRoute) => (view === 'history' && archive.page.couriers?.find(item => item.id === route.courier_id)?.name) || directoryName(route.courier_id);
   const routeHeading = (route: DeliveryRoute, number: number) => <RouteHeading rid={rid} route={route} number={number} locale={locale} history={view === 'history'} courier={courierName(route)} t={t}
-    onSelect={() => chooseRoute(selectedRoute === route.id ? null : route.id)} />;
+    onSelect={() => chooseRoute(selectedRoute === route.id ? null : route.id)}
+    onChangeCourier={() => { setReplacementSaved(false); setReplacementRoute(route); }} />;
   const displayedCount = filter === 'queue' ? visibleOrders.length : visibleRoutes.reduce((n, item) => n + item.shownStops.length, 0);
   const mapTitle = filter === 'queue' ? t('dispatchQueue') : visibleRoutes.length === 1 ? t('dispatchMapFor').replace('{courier}', courierName(visibleRoutes[0].route)) : t('mapsAllRoutes');
 
   return (
     <div className={board.content} data-queue={filter === 'queue'} aria-busy={view === 'open' ? loading : archive.id === null ? archive.listState === 'loading' : archive.detailState === 'loading'}>
       {view === 'open' && loadFailures.length > 0 && <div role="alert" className="flex items-center justify-between gap-3 p-3"><span>{t('couldNotLoad')} · {loadFailures.map(key => t(key)).join(', ')}</span><Button variant="secondary" onClick={() => void load()}>{t('retry')}</Button></div>}
+      {view === 'open' && replacementSaved && <p role="status" className="mb-3 rounded-r-md bg-[var(--surface-2)] p-3 text-fs-sm">{t('deliveryPlanCourierChanged')}</p>}
       {view === 'open' && error && (
         <div
           role="alert"
@@ -1166,7 +1188,7 @@ function DispatchBoard({ rid }: { rid: number }) {
               <span role="status">{t('deliveryPlanAvailableCount').replace('{selected}', String(picked.size)).replace('{available}', String(unplannedOrders.length))}
                 {queueQuery && <small>{t('dispatchDisplayedCount').replace('{count}', String(visibleOrders.length))}</small>}
               </span>
-              <Button size="sm" disabled={!picked.size || loading} onClick={() => setPlannerOpen(true)}><SparklesIcon />{t('deliveryPlanStepTwo')}</Button>
+              <Button size="sm" disabled={!picked.size || loading} onClick={() => { setPlanError(null); setPlannerOpen(true); }}><SparklesIcon />{t('deliveryPlanStepTwo')}</Button>
             </footer>
           </>}
           {filter !== 'queue' && <div key={focusedId ?? archive.id ?? 'all'} className={board.scroller}>
@@ -1311,30 +1333,69 @@ function DispatchBoard({ rid }: { rid: number }) {
       <Drawer
         open={plannerOpen}
         onOpenChange={setPlannerOpen}
+        closeDisabled={planning || creatingCourier}
         title={t('deliveryPlanStepTwo')}
         subtitle={t('deliveryPlanAvailableCount')
           .replace('{selected}', String(picked.size))
           .replace('{available}', String(unplannedOrders.length))}
         width={760}
         footer={(
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label htmlFor="delivery-departure">
-              <span className="mb-2 block text-fs-xs font-semibold text-[var(--fg-muted)]">{t('deliveryPlanDeparture')}</span>
-              <Input id="delivery-departure" type="datetime-local" value={departure} onChange={(event) => setDeparture(event.target.value)} />
-            </label>
-            <div className="grid gap-3 sm:col-span-2 sm:grid-cols-2"><StopServiceField value={serviceMinutes} onChange={setServiceMinutes} disabled={planning} t={t} /><CustomerWindowField value={customerWindow} onChange={setCustomerWindow} disabled={planning} t={t} /></div>
-            <div className="sm:col-span-2"><OrderWindowField checked={respectOrderWindows} onChange={setRespectOrderWindows} disabled={planning} t={t} /></div>
-            <Button size="lg" className="w-full sm:col-span-2" disabled={planning || !canCreatePlan} onClick={() => void createPlan()}>
+          <>
+            {planError && <p role="alert" className="mb-2 text-fs-sm text-[var(--danger-500)]">{planError}</p>}
+            <Button size="lg" className="w-full" disabled={planning || creatingCourier || !canCreatePlan} onClick={() => void createPlan()}>
               <RouteIcon />
               {planning ? t('deliveryPlanGenerating') : t('deliveryPlanGenerate').replace('{count}', String(picked.size))}
             </Button>
-          </div>
+          </>
         )}
       >
         <div className="space-y-5">
+          <section className="space-y-3" aria-labelledby="delivery-plan-couriers">
+            <h3 id="delivery-plan-couriers" className="text-fs-sm font-semibold">{t('deliveryPlanCouriers')}</h3>
+            <div className="grid items-start gap-2 sm:grid-cols-2">
+              <CreateCourierProfile rid={rid} disabled={planning} onPendingChange={setCreatingCourier}
+                onCreated={member => { rememberCourier(member); addPlannerCourier(member.id); }} />
+              {planningCouriers.length > 0 && (
+                <Select aria-label={t('deliveryPlanReuseCourier')} value="" disabled={planning || reusableCouriers.length === 0}
+                  onChange={event => { if (event.target.value) addPlannerCourier(Number(event.target.value)); }}>
+                  <option value="">{t('deliveryPlanReuseCourier')}</option>
+                  {reusableCouriers.map(courier => (
+                    <option key={courier.id} value={courier.id}>
+                      {courier.phone ? `${courier.full_name} · ${courier.phone}` : courier.full_name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+            {selectedPlanningCouriers.length > 0 && <p className="text-fs-xs text-[var(--fg-muted)]">{t('deliveryPlanCourierEndpointsHint')}</p>}
+            {selectedPlanningCouriers.map(courier => {
+              const endpoints = courierEndpoints[courier.id] ?? savedCourierEndpoints(courier.id);
+              return (
+                <fieldset key={courier.id} className="min-w-0 rounded-r-md border border-[var(--line)] px-3 pb-3">
+                  <legend className="px-1 text-fs-sm font-semibold">{courier.full_name}</legend>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                      <RouteAddressField restaurantId={rid} locale={locale} label={t('routeSettingsStartAddress')} placeholder={t('routeSettingsStartPlaceholder')} value={endpoints.start_address} onChange={value => setEndpoint(courier.id, 'start_address', value)} onResolvingChange={resolving => setEndpointResolving(`${courier.id}:start`, resolving)} disabled={planning} t={t} />
+                      <RouteAddressField restaurantId={rid} locale={locale} label={t('routeSettingsEndAddress')} placeholder={t('routeSettingsEndPlaceholder')} value={endpoints.end_address} onChange={value => setEndpoint(courier.id, 'end_address', value)} onResolvingChange={resolving => setEndpointResolving(`${courier.id}:end`, resolving)} disabled={planning} t={t} />
+                    </div>
+                    <Button type="button" size="sm" variant="ghost" icon disabled={planning} onClick={() => removePlannerCourier(courier.id)}
+                      aria-label={t('deliveryPlanRemoveCourier').replace('{courier}', courier.full_name)}>
+                      <XIcon />
+                    </Button>
+                  </div>
+                </fieldset>
+              );
+            })}
+          </section>
+
+          <label htmlFor="delivery-departure" className="block sm:max-w-xs">
+            <span className="mb-2 block text-fs-xs font-semibold text-[var(--fg-muted)]">{t('deliveryPlanDeparture')}</span>
+            <Input id="delivery-departure" type="datetime-local" value={departure} disabled={planning} onChange={event => setDeparture(event.target.value)} />
+          </label>
+
           <div>
-            <p className="mb-3 text-fs-sm text-[var(--fg-muted)]">{t('deliveryPlanStepTwoHint')}</p>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('deliveryPlanDistributionMode')}>
+            <h3 id="delivery-plan-mode" className="mb-2 text-fs-sm font-semibold">{t('deliveryPlanDistributionMode')}</h3>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby="delivery-plan-mode">
               {([
                 ['smart', SparklesIcon, 'deliveryPlanModeSmart', 'deliveryPlanModeSmartHint'],
                 ['zone', MapPinIcon, 'deliveryPlanModeZone', 'deliveryPlanModeZoneHint'],
@@ -1343,53 +1404,13 @@ function DispatchBoard({ rid }: { rid: number }) {
                 const active = distributionMode === mode;
                 return (
                   <ChoiceRow type="radio" name="delivery-distribution" key={mode} checked={active}
+                    disabled={planning}
                     onChange={() => setDistributionMode(mode)} description={t(hintKey)}
                     label={<span className="flex items-center gap-3"><Icon className="h-5 w-5 shrink-0" aria-hidden /><span>{t(labelKey)}</span></span>} />
                 );
               })}
             </div>
           </div>
-
-          <CreateCourierProfile rid={rid} onCreated={member => {
-            setCouriers(current => current.some(courier => courier.id === member.id) ? current : [...current, member]);
-            setPlannerCouriers(current => new Set(current).add(member.id));
-          }} />
-          {distributionMode === 'smart' && (
-            <div>
-              <label className="mb-2 block text-fs-xs font-semibold text-[var(--fg-muted)]">{t('deliveryPlanCouriers')}</label>
-              <div className="flex flex-wrap gap-2">
-                {planningCouriers.map((courier, index) => {
-                  const checked = plannerCouriers.has(courier.id);
-                  return (
-                    <button
-                      key={courier.id}
-                      type="button"
-                      onClick={() => toggleCourier(courier.id)}
-                      aria-pressed={checked}
-                      className={`flex items-center gap-2 rounded-full border px-3 py-2 text-fs-xs font-medium transition-colors focus-visible:outline-none focus-visible:shadow-ring ${
-                        checked
-                          ? 'border-[var(--brand-300)] bg-[var(--brand-50)] text-[var(--fg)]'
-                          : 'border-[var(--line)] bg-[var(--surface)] text-[var(--fg-subtle)] hover:border-[var(--line-strong)]'
-                      }`}
-                    >
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: checked ? colorFor(index) : 'var(--line-strong)' }} />
-                      {courier.full_name}
-                    </button>
-                  );
-                })}
-                {planningCouriers.length === 0 && <span className="text-fs-xs text-[var(--fg-subtle)]">{t('noCouriersHint')}</span>}
-              </div>
-            </div>
-          )}
-
-          {endpointCouriers.map(courier => <fieldset key={courier.id} className="space-y-3 rounded-r-md border border-[var(--line)] p-3">
-            <legend className="px-1 text-fs-sm font-semibold">{courier.full_name}</legend>
-            <p className="text-fs-xs text-[var(--fg-subtle)]">{t('routeSettingsHint')}</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <RouteAddressField restaurantId={rid} locale={locale} label={t('routeSettingsStartAddress')} placeholder={t('routeSettingsStartPlaceholder')} value={courierEndpoints[courier.id]?.start_address ?? savedCourierEndpoints(courier.id).start_address} onChange={value => setEndpoint(courier.id, 'start_address', value)} onResolvingChange={resolving => setEndpointResolving(`${courier.id}:start`, resolving)} disabled={planning} t={t} />
-              <RouteAddressField restaurantId={rid} locale={locale} label={t('routeSettingsEndAddress')} placeholder={t('routeSettingsEndPlaceholder')} value={courierEndpoints[courier.id]?.end_address ?? savedCourierEndpoints(courier.id).end_address} onChange={value => setEndpoint(courier.id, 'end_address', value)} onResolvingChange={resolving => setEndpointResolving(`${courier.id}:end`, resolving)} disabled={planning} t={t} />
-            </div>
-          </fieldset>)}
 
           {distributionMode === 'zone' && (
             <div className="space-y-2">
@@ -1401,9 +1422,9 @@ function DispatchBoard({ rid }: { rid: number }) {
                       {t('deliveryPlanZoneCount').replace('{count}', String(count))}
                     </span>
                   </span>
-                  <Select value={zoneCouriers.get(zone) ?? ''} onChange={(event) => setZoneCouriers((current) => new Map(current).set(zone, Number(event.target.value)))}>
+                  <Select value={zoneCouriers.get(zone) || ''} disabled={planning || !selectedPlanningCouriers.length} onChange={(event) => setZoneCouriers((current) => new Map(current).set(zone, Number(event.target.value)))}>
                     <option value="">{t('selectCourier')}</option>
-                    {planningCouriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.full_name}</option>)}
+                    {selectedPlanningCouriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.full_name}</option>)}
                   </Select>
                 </label>
               ))}
@@ -1418,16 +1439,34 @@ function DispatchBoard({ rid }: { rid: number }) {
                     <span className="block truncate text-fs-sm font-medium text-[var(--fg)]">{order.customer_name}</span>
                     <span className="text-fs-xs text-[var(--fg-subtle)]">#{order.id} · {deliveryZone(order, t('deliveryPlanUnknownZone'))}</span>
                   </span>
-                  <Select value={manualCouriers.get(order.id) ?? ''} onChange={(event) => setManualCouriers((current) => new Map(current).set(order.id, Number(event.target.value)))}>
+                  <Select value={manualCouriers.get(order.id) || ''} disabled={planning || !selectedPlanningCouriers.length} onChange={(event) => setManualCouriers((current) => new Map(current).set(order.id, Number(event.target.value)))}>
                     <option value="">{t('selectCourier')}</option>
-                    {planningCouriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.full_name}</option>)}
+                    {selectedPlanningCouriers.map((courier) => <option key={courier.id} value={courier.id}>{courier.full_name}</option>)}
                   </Select>
                 </label>
               ))}
             </div>
           )}
+          <div className="space-y-3 border-t border-[var(--line)] pt-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <StopServiceField value={serviceMinutes} onChange={setServiceMinutes} disabled={planning} t={t} />
+              <CustomerWindowField value={customerWindow} onChange={setCustomerWindow} disabled={planning} t={t} />
+            </div>
+            <OrderWindowField checked={respectOrderWindows} onChange={setRespectOrderWindows} disabled={planning} t={t} />
+          </div>
         </div>
       </Drawer>
+
+      {replacementRoute && <ChangeRouteCourierDialog rid={rid} route={replacementRoute} currentCourier={courierName(replacementRoute)} couriers={couriers}
+        unavailable={new Set([replacementRoute.courier_id, ...dayRoutes.filter(route => isOpenDeliveryRoute(route) && routePlanningDate(route) === routePlanningDate(replacementRoute)).map(route => route.courier_id)])}
+        onClose={() => setReplacementRoute(null)} onCreated={rememberCourier} onSaved={route => {
+          setRoutes(current => current.map(row => row.id === route.id ? route : row));
+          setOpenRoutes(current => current.map(row => row.id === route.id ? route : row));
+          if (selectedRoute === route.id) setSelectedCourier(route.courier_id);
+          setReplacementRoute(null);
+          setReplacementSaved(true);
+          void load();
+        }} />}
 
       {insertingOrder && <InsertDeliveryDrawer restaurantId={rid} order={insertingOrder} routes={insertRoutes} initialRouteId={selectedRoute} couriers={courierById}
         onClose={() => setInsertingOrder(null)} onRefresh={load} onSaved={(route, number) => {

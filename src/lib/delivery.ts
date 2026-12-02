@@ -325,15 +325,16 @@ export async function transferRouteStop(
   return data.routes ?? [];
 }
 
+/** Replace the courier assigned to the route's remaining stops. */
 export async function changeRouteCourier(
   restaurantId: number,
   routeId: number,
-  courierId: number,
+  input: { courier_id: number; expected_courier_id: number; end_address: string },
 ): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/courier?${q(restaurantId)}`,
     restaurantId,
-    { method: 'PATCH', body: JSON.stringify({ courier_id: courierId }) },
+    { method: 'PATCH', body: JSON.stringify(input) },
   );
   return data.route;
 }
