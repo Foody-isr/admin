@@ -693,6 +693,10 @@ test('the overview compares and selects distinct routes assigned to the same cou
   const all = switcher.getByRole('button', { name: 'Toutes les tournées', exact: true });
   const first = switcher.getByRole('button', { name: 'Livreur démo · Tournée 1', exact: true });
   const second = switcher.getByRole('button', { name: 'Livreur démo · Tournée 2', exact: true });
+  const legend = page.getByLabel('Tournées sur la carte');
+  const legendFirst = legend.getByRole('button', { name: 'Livreur démo · Tournée 1', exact: true });
+  await expect(legendFirst).toBeVisible();
+  await expect(legend.getByRole('button', { name: 'Livreur démo · Tournée 2', exact: true })).toBeVisible();
   await expect(first).toBeVisible();
   await expect(second).toBeVisible();
   await expect(page.getByText(/Tournée (39|40)/)).toHaveCount(0);
@@ -701,7 +705,7 @@ test('the overview compares and selects distinct routes assigned to the same cou
   const paths = page.locator('.leaflet-overlay-pane path');
   await expect(paths).toHaveCount(2);
   expect(await paths.nth(0).getAttribute('stroke')).not.toEqual(await paths.nth(1).getAttribute('stroke'));
-  await first.click();
+  await legendFirst.click();
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   await expect(paths).toHaveCount(1);
   await expect(page.locator('tr[data-stop-id="2"]')).toBeInViewport();
@@ -1180,7 +1184,11 @@ test('compact queue keeps the open map, bulk selection and planning action indep
   await expect.poll(completeRows).toBeGreaterThanOrEqual(8);
   await expect(plan).toBeInViewport({ ratio: 1 });
   await table.getByRole('checkbox', { name: 'Client Client démo 1', exact: true }).uncheck();
-  await page.getByTitle('#8123', { exact: true }).click();
+  await page.getByRole('button', { name: 'Carte en plein écran' }).click();
+  const fullQueue = page.getByRole('dialog', { name: 'À affecter' });
+  await expect(fullQueue.locator('.foody-stop-pin')).toHaveCount(23);
+  await fullQueue.getByTitle('#8123', { exact: true }).click();
+  await expect(fullQueue).toHaveCount(0);
   const detail = page.getByRole('region', { name: 'Commande #8123', exact: true });
   await expect(detail.getByRole('heading')).toHaveText('Client démo 23');
   await expect(search).toHaveValue('');
@@ -1356,6 +1364,71 @@ test('desktop full screen follows the route sequence, endpoints and marker click
   await page.keyboard.press('Escape');
   await expect(screen).toHaveCount(0);
   await expect(trigger).toBeFocused();
+  expect(state.writes).toEqual([]);
+});
+
+test('full screen keeps the map overview and browses stops without a saved position', async ({ page }) => {
+  const state = await install(page);
+  const missing = { ...stop(3), lat: null, lng: null, needs_geocode: true };
+  state.routes = [
+    { ...route(1, [missing]), route_geometry: [], start_lat: 32.07, start_lng: 34.79, start_address: 'Départ démo',
+      end_lat: 32.17, end_lng: 34.85, end_address: 'Retour démo' },
+    route(2, [stop(4), stop(5)]),
+  ];
+  await page.goto('/1/orders/deliveries');
+  await openMap(page);
+  const trigger = page.getByRole('button', { name: 'Carte en plein écran' });
+  const chooser = page.getByRole('navigation', { name: 'Choisir une tournée' });
+  const screen = page.getByRole('dialog');
+  const selector = screen.getByRole('combobox', { name: 'Choisir une tournée' });
+  const pins = screen.locator('.foody-stop-pin');
+
+  await trigger.click();
+  await expect(screen.getByRole('heading', { name: 'Toutes les tournées' })).toBeVisible();
+  await expect(pins).toHaveCount(2);
+  await expect(screen.getByLabel('Tournées sur la carte')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('role'))).toBe('dialog');
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Départ démo')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(screen.getByText('Client démo 3')).toBeVisible();
+  await expect(screen.getByText('Ce point n’a pas de position sur la carte.')).toBeVisible();
+  await expect(pins).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Retour démo')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(screen).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await chooser.getByRole('button', { name: /Tournée 1$/ }).click();
+  await expect(page.getByText('Aucun arrêt de cette vue ne peut être placé sur la carte.')).toBeVisible();
+  await trigger.click();
+  await expect(selector).toHaveValue('1');
+  await expect(screen.getByText('Aucun arrêt de cette vue ne peut être placé sur la carte.')).toBeVisible();
+  await selector.selectOption({ label: 'Toutes les tournées' });
+  await expect(screen.getByRole('heading', { name: 'Toutes les tournées' })).toBeVisible();
+  await expect(pins).toHaveCount(2);
+  await screen.getByLabel('Tournées sur la carte').getByRole('button', { name: /Tournée 2$/ }).click();
+  await expect(selector).toHaveValue('2');
+  await expect(screen.locator('.leaflet-overlay-pane path')).toHaveCount(2);
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Client démo 4')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Client démo 5')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(screen.getByText('Client démo 4')).toBeVisible();
+  await screen.getByRole('button', { name: 'Quitter le plein écran' }).click();
+  await expect(chooser.getByRole('button', { name: /Tournée 1$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(trigger).toBeFocused();
+
+  await page.getByRole('button', { name: 'Adresses à préciser 1', exact: true }).click();
+  await expect(page.locator('tr[data-stop-id]')).toHaveCount(1);
+  await expect(page.getByText('Aucun arrêt de cette vue ne peut être placé sur la carte.')).toBeVisible();
+  await trigger.click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Client démo 3')).toBeVisible();
+  await expect(screen.getByText('Ce point n’a pas de position sur la carte.')).toBeVisible();
   expect(state.writes).toEqual([]);
 });
 

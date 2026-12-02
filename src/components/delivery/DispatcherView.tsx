@@ -1346,14 +1346,13 @@ function DispatchBoard({ rid }: { rid: number }) {
           {filter !== 'queue' && !showRouteOverview && <footer className={board.footer}><span>{t('dispatchDisplayedCount').replace('{count}', String(displayedCount))}</span><span>{zoneLabel}</span></footer>}
         </section>
         {(showMap || inspectedOrder || (filter !== 'queue' && selectedEntry)) && <aside aria-label={t('dispatchMapDetail')} className={showMap ? board.mapPanel : board.floatingPanel}>
-          {showMap && <DispatchRouteMap title={mapTitle} initialRouteId={focusedId ?? selectedEntry?.route.id ?? selectedRoute}
+          {showMap && <DispatchRouteMap title={mapTitle} inlineRouteId={focusedRoute?.id ?? null} initialRouteId={focusedId ?? selectedEntry?.route.id ?? selectedRoute}
             initialStopId={selectedStopId} tours={filter === 'queue' ? [] : matchingRoutes.map(item => ({ ...item, courier: courierName(item.route) }))}
             overview={{
-              restaurantId: rid, routes: focusedRoute ? mapLayers.filter(layer => layer.routeId === focusedRoute.id) : mapLayers,
-              showRouteLegend: !multiRouteLayout, queueOrders: filter === 'queue' ? queueMap : undefined,
+              restaurantId: rid, routes: mapLayers, queueOrders: filter === 'queue' ? queueMap : undefined,
               onQueueClick: inspectFromMap, selectedQueueOrderId: inspectedOrder?.id,
               selectedStopId: selectedEntry?.stop.id ?? null,
-              couriers: view === 'history' || filter === 'queue' || filter === 'address' ? [] : courierMarkers.filter(marker => visibleRoutes.some(({ route }) => route.courier_id === marker.courierId)),
+              couriers: view === 'history' || filter === 'queue' || filter === 'address' ? [] : courierMarkers.filter(marker => matchingRoutes.some(({ route }) => route.courier_id === marker.courierId)),
               highlightCourierId: selectedCourier, highlightRouteId: selectedRoute, onRouteSelect: chooseRoute,
               onStopClick: stop => {
                 setSelectedStopId(stop.id);
