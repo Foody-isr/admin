@@ -112,6 +112,21 @@ test('buildManagedDevices uses the server status and normalizes unknown', () => 
   assert.equal(devices.find((device) => device.id === 'error')?.status, 'attention');
 });
 
+test('device inventory exposes the server-assigned cash counter role', () => {
+  const eligible = { ...tablet, cash_counter_role: 'eligible' as const };
+  const primary = {
+    ...tablet,
+    id: '33333333-3333-4333-8333-333333333333',
+    cash_counter_role: 'primary' as const,
+  };
+  const devices = buildManagedDevices({ devices: checkedDeviceInventory([eligible, primary, printer], 19) });
+
+  assert.equal(devices.find(({ id }) => id === eligible.id)?.cashCounterRole, 'eligible');
+  assert.equal(devices.find(({ id }) => id === primary.id)?.cashCounterRole, 'primary');
+  assert.equal(devices.find(({ id }) => id === printer.id)?.cashCounterRole, undefined);
+  assert.throws(() => checkedDeviceInventory([{ ...printer, cash_counter_role: 'primary' }], 19));
+});
+
 test('deviceForgetErrorMessage translates protected printer lifecycle failures', () => {
   const messages: Record<string, string> = {
     deviceManagementForgetGatewayError: 'Choose another gateway first.',

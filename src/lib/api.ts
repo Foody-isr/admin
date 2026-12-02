@@ -3579,6 +3579,7 @@ export interface RestaurantDevice {
   components: DeviceComponent[];
   connections: DeviceConnection[];
   profile_names: string[];
+  cash_counter_role?: 'primary' | 'eligible';
 }
 
 /** Read the physical inventory without mistaking an incomplete response for an empty list. */
@@ -3588,6 +3589,15 @@ export async function listDevices(restaurantId: number): Promise<RestaurantDevic
   );
   if (!data || !Array.isArray(data.devices)) throw new Error('Incomplete device inventory');
   return data.devices;
+}
+
+/** Sets the selected iPad as the restaurant's primary cash counter. */
+export async function assignDeviceCashCounter(restaurantId: number, deviceId: string): Promise<void> {
+  await apiFetch<void>(
+    `/api/v1/restaurants/${restaurantId}/devices/${encodeURIComponent(deviceId)}/cash-counter`,
+    restaurantId,
+    { method: 'PUT' },
+  );
 }
 
 export async function updateDeviceDisplayName(
