@@ -179,6 +179,52 @@ test('live route recalculation invalidates previews before another send', async 
  expect(state.sends).toEqual([]);
 });
 
+test('replacing a courier refreshes WhatsApp reminders for the remaining customers', async ({ page }) => {
+  const state = await install(page);
+  state.routes[0].status = 'active';
+  state.routes[0].stops[0].status = 'delivered';
+  const replacementPhone = '+12025550126';
+  const replacementDestination = '15 Rue Démo, Ramat Gan';
+  await page.route('**/api/v1/restaurants/1/staff', intercepted => intercepted.fulfill({ json: { staff: [
+    { id: 1, role: 'courier', full_name: 'Livreur démo 1' },
+    { id: 2, role: 'courier', full_name: 'Livreur démo 2' },
+    { id: 3, role: 'courier', full_name: 'Remplaçante démo', phone: replacementPhone, courier_default_end_address: replacementDestination },
+  ] } }));
+  await page.route('**/api/v1/delivery/routes/1/courier?**', intercepted => {
+    expect(intercepted.request().method()).toBe('PATCH');
+    expect(intercepted.request().postDataJSON()).toEqual({
+      courier_id: 3,
+      expected_courier_id: 1,
+      end_address: replacementDestination,
+    });
+    state.routes[0] = { ...state.routes[0], courier_id: 3, end_address: replacementDestination };
+    state.routes[0].stops[1].eta_seconds = 3600;
+    state.previews[1002] = {
+      ...preview(1002),
+      message: `Bonjour, arrivée entre 09H00 et 10H30. Remplaçante démo : ${replacementPhone}.`,
+      send_blocked_reason: 'already_attempted',
+      previous_status: 'accepted',
+    };
+    return intercepted.fulfill({ json: { route: state.routes[0] } });
+  });
+  await page.goto(`/1/orders/deliveries?date=${day}`);
+  await page.getByRole('button', { name: 'Changer de livreur', exact: true }).first().click();
+  const change = page.getByRole('dialog', { name: 'Changer de livreur', exact: true });
+  await expect(change.getByRole('option', { name: 'Livreur démo 2' })).toHaveCount(0);
+  await change.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('3');
+  await expect(change.getByRole('combobox', { name: 'Destination finale', exact: true })).toHaveValue(replacementDestination);
+  await change.getByRole('button', { name: 'Affecter le remplaçant', exact: true }).click();
+  await expect(change).toHaveCount(0);
+  await expect(page.getByText(/Livreur remplacé/)).toBeVisible();
+  await page.getByRole('button', { name: 'Rappels WhatsApp', exact: true }).click();
+  const messages = page.getByRole('dialog', { name: 'Rappels WhatsApp' });
+  await expect(messages.getByRole('heading', { name: /Remplaçante démo/ })).toBeVisible();
+  await expect(messages.getByRole('textbox', { name: 'Aperçu du message pour Client démo 1002' })).toHaveValue(state.previews[1002].message);
+  await expect(messages.getByText(/Un rappel a déjà été soumis/)).toBeVisible();
+  expect(state.previewWrites).not.toContain(1001);
+  expect(state.sends).toEqual([]);
+});
+
 test('a route change during submission stops the queued clients after the in-flight result', async ({ page }) => {
  const state=await install(page);
  let finish=()=>{};

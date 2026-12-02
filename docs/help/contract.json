@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "99bce8ce881482baf30f8b0c0d64388b8104fa9c",
-  "documentationRevision": "3c12a76c4a1ea0560d73cb27601560fe013531493d88d755bcc256adf6ec7e55",
+  "documentationRef": "6776be8bccaed49db042cafdec712419b4ff5945",
+  "documentationRevision": "2494981c2d6626b1bd30d42aeba1b7f3d02e587c9e6cde05dc964f66f285d6e2",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -791,15 +791,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/dispatch-and-routes.mdx",
-          "sha256": "700c48cd94798f2aec34c267f7b2dee5f3b25ed9e581e5c64f2056c8bfb50567"
+          "sha256": "8d8703cb4266d30d1a07e2d8cca8efe39a6726d8eb75642aec6d2d413015429c"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/dispatch-and-routes.mdx",
-          "sha256": "09acd54d307f7e24f7583e3def8c7cefa6b1492c8e3435d8d66c7dbc52d19418"
+          "sha256": "7db724fed81fc342b93167fa7333b97d70fb5cd7afbf82278b5cc0c6c0154fc6"
         },
         "he": {
           "path": "src/content/help/he/delivery/dispatch-and-routes.mdx",
-          "sha256": "25eabb138337307534a20847a9185fa0b0ca7ad082288fcee56f5f919b689eb9"
+          "sha256": "f317dfa76f13035de6eeb84e74f0f35df99aec14d5f5608e48db743e1dc06864"
         }
       }
     },
@@ -4277,6 +4277,12 @@
         "global-search"
       ]
     },
+    "src/components/delivery/ChangeRouteCourierDialog.tsx": {
+      "sha256": "10927787773beb157277e04fdfc861e597cd741c794c6c7ffd82bc4a56509abc",
+      "features": [
+        "delivery-dispatch"
+      ]
+    },
     "src/components/delivery/CourierItinerary.module.css": {
       "sha256": "952f6c01cbc968cf85a5c87ddb2ad470e7176f89d1a851ee25bd1ce69b87553f",
       "features": [
@@ -4306,7 +4312,7 @@
       ]
     },
     "src/components/delivery/CreateCourierProfile.tsx": {
-      "sha256": "2ac6e0027415df564c8dd0ae6096e002b482a20aabb3768909ff254ae04a86de",
+      "sha256": "f9464a8ef2f3a73090a02b294a6e14708d3a9e7f4e7e47c4f86ef9614a2e3725",
       "features": [
         "delivery-dispatch"
       ]
@@ -4367,7 +4373,7 @@
       ]
     },
     "src/components/delivery/DispatcherView.tsx": {
-      "sha256": "7c5314c8a41900a52ed81865f4d2be094fbb7cff6c340b6b1847791d7c0d7867",
+      "sha256": "fd01c15b56d5f28fab7d9782465b3d02ce8b6bd7b50bca91faac4bc7dfd3c0db",
       "features": [
         "delivery-dispatch"
       ]
@@ -6965,7 +6971,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "502f13b1fce8e10772b725a6556211da9843ca1a7c46b374d5a917e251c74c69",
+      "sha256": "860501ca9fee39f17208e06f9b7b207cd08d3fbd9964b5c74bdc35f8063ad695",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7142,7 +7148,7 @@
       ]
     },
     "src/lib/delivery.ts": {
-      "sha256": "cd0969ca59e1820b052617a800b750b30ada588ed78cb76dabfc07ffee4b17c1",
+      "sha256": "867461b1183df845d34d32b6e2ed30ed918053585d961e64d2c2ea430b27fcc9",
       "features": [
         "delivery-dispatch",
         "shared-runtime"
@@ -7200,7 +7206,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "7a902fff6bd83d133b8070ab5f7ce833c947ae590c89d84abc1d6086beb3a627",
+      "sha256": "1b955bd3e356fc9099954311d2b201c9f234773f5bb33eabbe8afc1dd65969bf",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -16780,6 +16786,29 @@
       "actions": []
     },
     {
+      "id": "foodyadmin:src/components/delivery/ChangeRouteCourierDialog.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/delivery/ChangeRouteCourierDialog.tsx",
+      "line": 1,
+      "features": [
+        "delivery-dispatch"
+      ],
+      "labels": [
+        "deliveryPlanChangeCourier",
+        "deliveryPlanConfirmCourierChange",
+        "deliveryPlanCourierChangeFailed",
+        "deliveryPlanCourierChangeHint",
+        "deliveryPlanCourierUnavailable",
+        "deliveryPlanFinishAtLastStop",
+        "deliveryPlanReuseCourier",
+        "routeSettingsEndAddress",
+        "selectCourier"
+      ],
+      "actions": [
+        "save"
+      ]
+    },
+    {
       "id": "foodyadmin:src/components/delivery/CourierItineraryView.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/delivery/CourierItineraryView.tsx",
@@ -16912,8 +16941,14 @@
         "delivery-dispatch"
       ],
       "labels": [
+        "deliveryCourierContactAddress",
+        "deliveryCourierDefaultDestination",
+        "deliveryCourierPhoneHint",
         "deliveryShareAddCourier",
+        "deliveryShareProfileCreated",
+        "deliveryShareProfileError",
         "fullName",
+        "optional",
         "phone"
       ],
       "actions": [
@@ -17132,6 +17167,9 @@
         "deliveryNextPlannedDay",
         "deliveryNotes",
         "deliveryPlanAvailableCount",
+        "deliveryPlanChangeCourier",
+        "deliveryPlanCourierChanged",
+        "deliveryPlanCourierEndpointsHint",
         "deliveryPlanCouriers",
         "deliveryPlanDate",
         "deliveryPlanDeparture",
@@ -17149,12 +17187,13 @@
         "deliveryPlanProgress",
         "deliveryPlanRecalculate",
         "deliveryPlanRecalculateFailed",
+        "deliveryPlanRemoveCourier",
         "deliveryPlanResetDeparture",
         "deliveryPlanReturnConfirmBody",
         "deliveryPlanReturnConfirmTitle",
         "deliveryPlanReturnToPool",
+        "deliveryPlanReuseCourier",
         "deliveryPlanStepTwo",
-        "deliveryPlanStepTwoHint",
         "deliveryPlanUnassignConfirmBody",
         "deliveryPlanUnassignConfirmTitle",
         "deliveryPlanUnassignRoute",
@@ -17186,13 +17225,11 @@
         "mapsRoute",
         "nextDay",
         "noAddress",
-        "noCouriersHint",
         "previousDay",
         "refresh",
         "retry",
         "routeSettingsEndAddress",
         "routeSettingsEndPlaceholder",
-        "routeSettingsHint",
         "routeSettingsSaveFailed",
         "routeSettingsStartAddress",
         "routeSettingsStartPlaceholder",
@@ -17210,6 +17247,7 @@
         "openArchive",
         "openRouteByOrderId",
         "openRouteRows",
+        "removePlannerCourier",
         "saveAddressCorrection",
         "saveRouteSettings",
         "saved",

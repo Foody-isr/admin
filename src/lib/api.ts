@@ -6576,10 +6576,15 @@ export async function listCouriers(restaurantId: number): Promise<StaffMember[]>
 }
 
 /** Add an assignment contact that opens routes through shared links. */
-export async function createDeliveryCourier(restaurantId: number, name: string, phone: string): Promise<StaffMember> {
+export async function createDeliveryCourier(restaurantId: number, contact: {
+  name: string;
+  phone: string;
+  address: string;
+  courier_final_address: string;
+}): Promise<StaffMember> {
   const result = await apiFetch<{ staff_member: StaffMember }>(
     `/api/v1/delivery/courier-profiles?restaurant_id=${restaurantId}`, restaurantId,
-    { method: 'POST', body: JSON.stringify({ name, phone }) },
+    { method: 'POST', body: JSON.stringify(contact) },
   );
   return result.staff_member;
 }

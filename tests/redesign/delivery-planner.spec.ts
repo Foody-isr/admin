@@ -434,6 +434,73 @@ test('a changed itinerary hides stale totals and can still be unassigned', async
   expect(state.writes).toEqual([{ path: '/api/v1/delivery/routes/1', rid: '1' }]);
 });
 
+test('smart dispatch plans only the chosen couriers with separate destinations and offers both links', async ({ page }, info) => {
+  const state = await install(page);
+  state.routes = [];
+  state.candidates = [2001, 2002].map(id => ({
+    id, restaurant_id: 1, order_type: 'delivery', status: 'in_kitchen',
+    customer_name: `Client démo ${id}`, delivery_address: '1 Rue de démonstration', delivery_city: 'Tel Aviv',
+  }));
+  await page.route('**/api/v1/delivery/courier-profiles?**', intercepted => {
+    expect(intercepted.request().postDataJSON()).toEqual({
+      name: 'Nouveau livreur démo', phone: '+12025550126', address: 'Domicile démo 5, Tel Aviv',
+      courier_final_address: 'Finale démo 24, Ramat Gan',
+    });
+    const courier = { id: 3, full_name: 'Nouveau livreur démo', role: 'courier', courier_default_end_address: 'Finale démo 24, Ramat Gan' };
+    state.couriers.push(courier);
+    return intercepted.fulfill({ json: { staff_member: courier } });
+  });
+  await page.route('**/api/v1/delivery/routes/plan?**', intercepted => {
+    const { courier_ids, endpoints } = intercepted.request().postDataJSON();
+    state.routes = courier_ids.map((id: number, index: number) => ({
+      ...route(id, [{ ...stop(index + 1), order_id: 2001 + index }]),
+      end_address: endpoints.find(({ courier_id }: { courier_id: number }) => courier_id === id)?.end_address
+        ?? state.couriers.find(courier => courier.id === id)?.courier_default_end_address,
+    }));
+    state.candidates = [];
+    return intercepted.fulfill({ status: 201, json: { routes: state.routes } });
+  });
+
+  await page.setViewportSize({ width: 1366, height: 680 });
+  await page.goto('/1/orders/deliveries');
+  await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Répartir entre les livreurs' });
+  const reuse = drawer.getByRole('combobox', { name: 'Réutiliser un livreur' });
+  const plan = drawer.getByRole('button', { name: 'Planifier 2 livraisons', exact: true });
+  await expect(plan).toBeDisabled();
+  await expect(drawer.getByRole('combobox', { name: 'Destination finale' })).toHaveCount(0);
+  await reuse.selectOption('1');
+  await reuse.selectOption('2');
+  await drawer.getByRole('button', { name: 'Retirer Livreuse démo de cette répartition' }).click();
+  await expect(reuse.getByRole('option', { name: 'Livreuse démo' })).toHaveCount(1);
+
+  await drawer.locator('summary').filter({ hasText: /^Ajouter un livreur$/ }).click();
+  await drawer.getByRole('textbox', { name: 'Nom complet' }).fill('Nouveau livreur démo');
+  await drawer.getByRole('textbox', { name: /Téléphone/ }).fill('+12025550126');
+  await drawer.getByRole('combobox', { name: 'Adresse du livreur', exact: true }).fill('Domicile démo 5, Tel Aviv');
+  await drawer.getByRole('combobox', { name: 'Destination finale par défaut', exact: true }).fill('Finale démo 24, Ramat Gan');
+  await drawer.locator('form').getByRole('button', { name: 'Ajouter un livreur', exact: true }).click();
+  const firstEnd = drawer.getByRole('group', { name: 'Livreur démo', exact: true }).getByRole('combobox', { name: 'Destination finale' });
+  const nextEnd = drawer.getByRole('group', { name: 'Nouveau livreur démo', exact: true }).getByRole('combobox', { name: 'Destination finale' });
+  await firstEnd.fill('Finale démo 12, Netanya');
+  await expect(nextEnd).toHaveValue('Finale démo 24, Ramat Gan');
+  await plan.focus();
+  await expect(firstEnd).toBeInViewport({ ratio: 1 });
+  await expect(nextEnd).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('daily-courier-planner-fr.png'), animations: 'disabled' });
+  const submitted = page.waitForRequest(request => request.url().includes('/delivery/routes/plan?') && request.method() === 'POST');
+  await plan.click();
+  expect((await submitted).postDataJSON()).toMatchObject({
+    courier_ids: [1, 3],
+    order_ids: [2001, 2002],
+    endpoints: [
+      { courier_id: 1, start_address: '', end_address: 'Finale démo 12, Netanya' },
+    ],
+  });
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Partager la tournée', exact: true })).toHaveCount(2);
+});
+
 test('three zones group bilingual city variants and send two complete allocations', async ({ page }) => {
   const state = await install(page);
   state.routes = [];
@@ -445,6 +512,9 @@ test('three zones group bilingual city variants and send two complete allocation
   await page.goto('/1/orders/deliveries');
   await page.getByRole('checkbox', { name: 'Tout sélectionner', exact: true }).check();
   await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).first().click();
+  const reuse = page.getByRole('combobox', { name: 'Réutiliser un livreur' });
+  await reuse.selectOption('1');
+  await reuse.selectOption('2');
   await page.getByRole('radio', { name: /Par zone/ }).click();
   const telAviv = page.locator('label').filter({ hasText: 'Tel Aviv' });
   await expect(telAviv).toContainText('3');
@@ -477,6 +547,7 @@ test('real order deadlines require an explicit planning choice', async ({ page }
   await page.goto('/1/orders/deliveries');
   await page.getByRole('checkbox', { name: 'Tout sélectionner', exact: true }).check();
   await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).first().click();
+  await page.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('1');
   const choice = page.getByRole('switch', { name: 'Respecter les créneaux des commandes', exact: true });
   await expect(choice).not.toBeChecked();
   await choice.press('Space');
@@ -768,6 +839,7 @@ for (const override of ['start', 'clear']) test(`courier profile defaults are vi
   await page.goto('/1/orders/deliveries');
   await page.getByRole('checkbox', { name: 'Tout sélectionner', exact: true }).check();
   await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).first().click();
+  await page.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('1');
   const settings = page.getByRole('group', { name: 'Livreur démo', exact: true });
   await expect(settings.getByRole('combobox', { name: 'Destination finale' })).toHaveValue('Destination démo du profil');
   if (override === 'start') await settings.getByRole('combobox', { name: 'Adresse de départ' }).fill('Départ démo');
@@ -787,6 +859,7 @@ test('a saved route final destination takes precedence over the updated staff de
   await page.getByRole('button', { name: /^À affecter/ }).click();
   await page.getByRole('checkbox', { name: 'Tout sélectionner', exact: true }).check();
   await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).first().click();
+  await page.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('1');
   await expect(page.getByRole('group', { name: 'Livreur démo', exact: true }).getByRole('combobox', { name: 'Destination finale' })).toHaveValue('Destination déjà enregistrée');
 });
 
