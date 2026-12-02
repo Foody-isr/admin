@@ -1171,6 +1171,7 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
     await expect(guest.getByRole('button', { name: /^(Carte|Liste)$/ })).toHaveCount(0);
     await expect(guest.locator('.foody-courier-stop-pin')).toHaveCount(stops.length);
     await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(stops.length);
+    await expect(guest.locator('.foody-courier-path').first()).toHaveCSS('stroke', 'rgb(182, 78, 33)');
     const sheet = guest.getByRole('slider', { name: 'Ajuster la hauteur de la liste' });
     await expect(sheet).toHaveAttribute('aria-valuetext', 'Carte et arrêts');
     await expect(guest.getByText(/^Départ prévu le/)).toBeVisible();

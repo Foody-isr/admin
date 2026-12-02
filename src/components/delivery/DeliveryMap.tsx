@@ -277,9 +277,9 @@ export default function DeliveryMap({
           return (
             <Fragment key={layer.routeId ?? layer.courierId}>
               {layer.geometry?.length ? layer.geometry.filter(leg => leg.order_id === 0 ? !!layer.end : seq.some(stop => stop.order_id === leg.order_id)).map((leg, index) => (
-                <Polyline key={`${leg.order_id}-${index}`} positions={leg.path} eventHandlers={onRouteSelect && layer.routeId ? { click: () => onRouteSelect(layer.routeId!) } : undefined} pathOptions={{ className: pathClass, color: layer.color, opacity: dim ? 0.15 : 0.9, weight: dim ? 3 : 5 }} />
+                <Polyline key={`${leg.order_id}-${index}`} positions={leg.path} className={pathClass} eventHandlers={onRouteSelect && layer.routeId ? { click: () => onRouteSelect(layer.routeId!) } : undefined} pathOptions={{ color: layer.color, opacity: dim ? 0.15 : 0.9, weight: dim ? 3 : 5 }} />
               )) : !layer.pinsOnly && (!layer.routingProvider || layer.routingProvider === 'approximate') && line.length > 1 && (
-                <Polyline positions={line} pathOptions={{ className: pathClass, color: layer.color, opacity: dim ? 0.2 : 0.7, dashArray: '6 8' }} />
+                <Polyline positions={line} className={pathClass} pathOptions={{ color: layer.color, opacity: dim ? 0.2 : 0.7, dashArray: '6 8' }} />
               )}
               {layer.start && <Marker position={[layer.start.lat, layer.start.lng]} icon={focusedPoint === 'start' ? SELECTED_START_ICON : START_ICON}
                 zIndexOffset={focusedPoint === 'start' ? 1000 : 0} eventHandlers={onEndpointClick ? { click: () => onEndpointClick('start') } : undefined} />}

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "2c0c36b2def8518a73ed4ae7e6ad06df1f7113ff",
+  "documentationRef": "36fdd8ef0bd788722404929c7635cdd80571d7f0",
   "documentationRevision": "177c4caee5ffdb71a56a0c25c157abc4bb748fc8014082d1172300fc67283e37",
   "articles": {
     "getting-started/first-login": {
@@ -4381,7 +4381,7 @@
       ]
     },
     "src/components/delivery/DeliveryMap.tsx": {
-      "sha256": "0dfa6b4c50b55eaf9c14bb4b15d4078fe6d71fcc7fe494176de155c07b183f45",
+      "sha256": "45bf94a19d0a2ceeaa0baa75b324d873e04e1887669add82e85e67b2106ba19b",
       "features": [
         "delivery-dispatch"
       ]
