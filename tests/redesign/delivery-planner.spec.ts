@@ -1104,9 +1104,19 @@ test('dispatch workspace isolates a missing entrance and preserves all stops whe
   expect(state.writes).toEqual([]);
 });
 
-test('a dispatcher shares one run and the courier opens the existing itinerary without a session', async ({ page, browser }) => {
+test('a dispatcher shares one run and the courier opens the existing itinerary without a session', async ({ page, browser, browserName }, info) => {
   const state = await install(page);
-  state.routes = [{ ...route(1, [stop(1), stop(3)]), courier_name: 'Livreur démo', courier_full_preview: true }, route(2, [stop(2)])];
+  const points = [[32.062, 34.784], [32.089, 34.791], [32.107, 34.803], [32.139, 34.816], [32.184, 34.855]] as const;
+  const stops = points.map(([lat, lng], index) => ({ ...stop(index + 1), lat, lng }));
+  const start = [32.016, 34.773] as const;
+  const geometry = stops.map((stop, index) => {
+    const from = index === 0 ? start : points[index - 1];
+    return { order_id: stop.order_id, path: [[...from], [stop.lat, from[1]], [stop.lat, stop.lng]] as [number, number][] };
+  });
+  state.routes = [{
+    ...route(1, stops), courier_name: 'Livreur démo', courier_full_preview: true,
+    start_address: 'Dépôt démo, Holon', start_lat: start[0], start_lng: start[1], route_geometry: geometry,
+  }, route(2, [stop(9)])];
   const original = 'synthetic-link-first';
   const replacement = 'synthetic-link-replacement';
   let issued = original;
@@ -1130,10 +1140,11 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
   const guestContext = await browser.newContext({ locale: 'fr-FR', viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true });
   try {
     const guest = await guestContext.newPage();
+    await guest.addInitScript(() => localStorage.setItem('foody_admin_theme', 'dark'));
     await guest.clock.install({ time: new Date(Date.parse(`${day}T08:00:00+03:00`) - 86400000) });
     await guest.route('**/api/v1/public/delivery/map-config?**', request => request.fulfill({ json: { provider: 'google', tile_url: '/api/v1/public/delivery/map/google/{z}/{x}/{y}.png?restaurant_id=1' } }));
     await guest.route('**/api/v1/public/delivery/map-viewport?**', request => request.fulfill({ json: { copyright: 'Synthetic map data' } }));
-    await guest.route('**/api/v1/public/delivery/map/google/**', request => request.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>' }));
+    await demoTiles(guest);
     let selected = { ...state.routes[0], stops: state.routes[0].stops.map(stop => ({ ...stop, destination_locked: true })) };
     await guest.route('**/api/v1/public/delivery/shared-route**', request => {
       expect(request.request().headers()['x-restaurant-id']).toBeUndefined();
@@ -1142,7 +1153,9 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
         return request.fulfill({ status: 410, json: { error: 'delivery_share_expired' } });
       }
       const path = new URL(request.request().url()).pathname;
-      if (path.endsWith('/navigation-check')) return request.fulfill({ json: { checks: [{ stop_id: 1, verified: true, reason: 'verified' }] } });
+      if (path.endsWith('/navigation-check')) return request.fulfill({ json: {
+        checks: selected.stops.map(stop => ({ stop_id: stop.id, verified: true, reason: 'verified' })),
+      } });
       if (path.endsWith('/stops/1/navigate')) {
         selected = { ...selected, stops: [{ ...stop(1), destination_locked: false, navigation_started_at: `${day}T08:00:00+03:00` }] };
       }
@@ -1155,12 +1168,50 @@ test('a dispatcher shares one run and the courier opens the existing itinerary w
     await expect(guest.getByText('Tournée de Livreur démo', { exact: true })).toBeVisible();
     await expect(guest.getByRole('combobox')).toHaveCount(0);
     await expect(guest.getByText('Client démo 1', { exact: true })).toBeVisible();
-    await guest.getByRole('button', { name: 'Carte', exact: true }).click();
-    await expect(guest.locator('.foody-courier-stop-pin')).toHaveCount(2);
-    await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(2);
-    await expect(guest.getByRole('button', { name: 'Démarrer la tournée', exact: true })).toBeDisabled();
+    await expect(guest.getByRole('button', { name: /^(Carte|Liste)$/ })).toHaveCount(0);
+    await expect(guest.locator('.foody-courier-stop-pin')).toHaveCount(stops.length);
+    await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(stops.length);
+    const sheet = guest.getByRole('slider', { name: 'Ajuster la hauteur de la liste' });
+    await expect(sheet).toHaveAttribute('aria-valuetext', 'Carte et arrêts');
+    await expect(guest.getByText(/^Départ prévu le/)).toBeVisible();
+    const map = guest.locator('.leaflet-container');
+    await expect(map.locator('.leaflet-tile-loaded').first()).toHaveCSS('opacity', '1');
+    await guest.addStyleTag({ content: 'nextjs-portal { display: none; }' });
+    await guest.screenshot({ path: info.outputPath('livreur-mobile-carte-et-arrets.png'), animations: 'disabled' });
+    if (browserName === 'chromium') {
+      const box = (await sheet.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      const touch = await guestContext.newCDPSession(guest);
+      try {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 220 }] });
+        await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThan(box.y + 120);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } finally {
+        await touch.detach();
+      }
+    } else {
+      await sheet.tap();
+      await expect(sheet).toHaveAttribute('aria-valuetext', 'Liste des arrêts');
+      await sheet.tap();
+    }
+    await expect(sheet).toHaveAttribute('aria-valuetext', 'Carte et résumé');
+    await expect(map).toBeVisible();
+    await expect(guest.getByText('Client démo 1', { exact: true })).toBeHidden();
+    await expect.poll(async () => (await map.boundingBox())!.height).toBeGreaterThan(600);
+    await guest.screenshot({ path: info.outputPath('livreur-mobile-carte-et-resume.png'), animations: 'disabled' });
+    await sheet.press('End');
+    await expect(sheet).toHaveAttribute('aria-valuetext', 'Liste des arrêts');
+    await expect(map).toBeHidden();
+    await expect(map).toHaveCount(1);
+    await expect(guest.getByText('Client démo 1', { exact: true })).toBeVisible();
+    await sheet.evaluate(element => (element as HTMLElement).blur());
+    await guest.screenshot({ path: info.outputPath('livreur-mobile-liste-des-arrets.png'), animations: 'disabled' });
     await guest.setViewportSize({ width: 1366, height: 900 });
-    await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(2);
+    await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(stops.length);
+    await expect(map).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Démarrer la tournée', exact: true })).toBeDisabled();
     expect(await guest.evaluate(() => localStorage.getItem('foody_restaurant_portal_session'))).toBeNull();
     expect(await guest.locator('[data-route-id="2"]').count()).toBe(0);
     await guest.goto('/courier-route#' + original);

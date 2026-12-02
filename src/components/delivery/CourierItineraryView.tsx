@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { useI18n, useCurrency } from '@/lib/i18n';
 import { ApiError } from '@/lib/api';
@@ -59,6 +59,104 @@ import styles from './CourierItinerary.module.css';
 const DeliveryMap = dynamic(() => import('@/components/delivery/DeliveryMap'), { ssr: false });
 type Translator = (key: string) => string;
 
+const sheetPositions = ['map', 'overview', 'stops'] as const;
+type SheetPosition = typeof sheetPositions[number];
+const sheetLabels: Record<SheetPosition, string> = {
+  map: 'courierSheetMap',
+  overview: 'courierSheetOverview',
+  stops: 'courierSheetStops',
+};
+
+function CourierSheetGrip({ position, onChange, controls, t }: {
+  position: SheetPosition;
+  onChange: (position: SheetPosition) => void;
+  controls: string;
+  t: Translator;
+}) {
+  const drag = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+    view: HTMLElement;
+    heights: number[];
+  } | null>(null);
+  const index = sheetPositions.indexOf(position);
+  const select = (next: number) => onChange(sheetPositions[Math.max(0, Math.min(2, next))]);
+  const cycle = () => select((index + 1) % sheetPositions.length);
+
+  const endDrag = (event: PointerEvent<HTMLButtonElement>, cancelled = false) => {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    drag.current = null;
+    const delta = current.startY - event.clientY;
+    if (!cancelled) {
+      if (Math.abs(delta) <= 8 && current.view.dataset.dragging === undefined) cycle();
+      else {
+        const target = current.startHeight + delta;
+        const nearest = current.heights.reduce((best, height, candidate) =>
+          Math.abs(height - target) < Math.abs(current.heights[best] - target) ? candidate : best, index);
+        select(nearest === index && Math.abs(delta) >= 52 ? index + Math.sign(delta) : nearest);
+      }
+    }
+    delete current.view.dataset.dragging;
+    current.view.style.removeProperty('--sheet-drag-size');
+  };
+
+  return <button
+    type="button"
+    className={styles.grip}
+    role="slider"
+    aria-label={t('courierResizePanel')}
+    aria-controls={controls}
+    aria-valuemin={0}
+    aria-valuemax={2}
+    aria-valuenow={index}
+    aria-valuetext={t(sheetLabels[position])}
+    aria-orientation="vertical"
+    onPointerDown={(event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      const sheet = event.currentTarget.parentElement;
+      const view = sheet?.closest<HTMLElement>(`.${styles.routeView}`);
+      if (!sheet || !view) return;
+      const size = window.getComputedStyle(sheet);
+      const min = Number.parseFloat(size.minHeight);
+      const max = Number.parseFloat(size.maxHeight);
+      const ratio = Number.parseFloat(size.getPropertyValue('--sheet-overview-ratio'));
+      const minimumOverview = Number.parseFloat(size.getPropertyValue('--sheet-overview-min'));
+      const heights = [min, Math.min(max, Math.max(min, view.clientHeight * ratio, minimumOverview)), max];
+      if (!heights.every(Number.isFinite)) return;
+      drag.current = {
+        pointerId: event.pointerId,
+        startY: event.clientY,
+        startHeight: sheet.getBoundingClientRect().height,
+        view,
+        heights,
+      };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={(event) => {
+      const current = drag.current;
+      if (!current || current.pointerId !== event.pointerId) return;
+      const delta = current.startY - event.clientY;
+      if (Math.abs(delta) <= 8 && current.view.dataset.dragging === undefined) return;
+      current.view.dataset.dragging = '';
+      const height = Math.max(current.heights[0], Math.min(current.heights[2], current.startHeight + delta));
+      current.view.style.setProperty('--sheet-drag-size', `${height}px`);
+    }}
+    onPointerUp={endDrag}
+    onPointerCancel={(event) => endDrag(event, true)}
+    onLostPointerCapture={(event) => endDrag(event, true)}
+    onClick={(event) => { if (event.detail === 0) cycle(); }}
+    onKeyDown={(event) => {
+      const keys: Partial<Record<string, number>> = { Home: 0, End: 2, ArrowDown: index - 1, ArrowUp: index + 1 };
+      const next = keys[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      select(next);
+    }}
+  />;
+}
+
 function formatEta(seconds: number, t: Translator): string {
   if (seconds <= 0) return '—';
   const m = Math.round(seconds / 60);
@@ -103,7 +201,7 @@ function RouteEndpointRow({
   t: Translator;
 }) {
   return (
-    <div className={styles.endpoint}>
+    <div className={styles.endpoint} data-endpoint={kind}>
       <div className={styles.rail}>
         {kind === 'start' ? <HomeIcon /> : <FlagIcon />}
       </div>
@@ -234,16 +332,16 @@ function CourierRouteView({
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [previewMap, setPreviewMap] = useState(false);
-  const [panelHeight, setPanelHeight] = useState(56);
+  const [sheetPosition, setSheetPosition] = useState<SheetPosition>('overview');
+  const sheetContentId = useId();
   const [selectionRequest, setSelectionRequest] = useState(0);
   const [selectedStopId, setSelectedStopId] = useState<number | null>(null);
+  const [focusedStopId, setFocusedStopId] = useState<number>();
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const plannedRef = useRef<HTMLDetailsElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const dragStart = useRef<number | null>(null);
   const [startConfirmOpen, setStartConfirmOpen] = useState(false);
   const [startNavigationStop, setStartNavigationStop] = useState<RouteStop | null>(null);
   const [issueStopId, setIssueStopId] = useState<number | null>(null);
@@ -354,6 +452,7 @@ function CourierRouteView({
       return await fn();
     } catch (e) {
       await load();
+      setSheetPosition(position => position === 'map' ? 'overview' : position);
       setError(e instanceof ApiError && e.message === 'another stop is awaiting a delivery result'
         ? t('courierAwaitingResult')
         : deliveryRoutingError(e, t) ?? t(failureKey));
@@ -430,6 +529,7 @@ function CourierRouteView({
       const updated = await access.deliver(route.id, stop.id);
       setRoute(updated);
       setSelectedStopId(null);
+      setFocusedStopId(undefined);
       if (updated.status === 'completed') onCompleted(updated);
       await onReload();
     }, 'courierDeliveryFailed');
@@ -441,6 +541,7 @@ function CourierRouteView({
       setIssueStopId(null);
       setRoute(updated);
       setSelectedStopId(null);
+      setFocusedStopId(undefined);
       if (updated.status === 'completed') onCompleted(updated);
       await onReload();
     }, 'courierIssueFailed');
@@ -481,12 +582,26 @@ function CourierRouteView({
           timeZone: route.timezone,
         }).format(departure)
       : undefined;
+  const changeSheetPosition = (position: SheetPosition) => {
+    setSheetPosition(position);
+    if (position === 'stops' && plannedRef.current) plannedRef.current.open = true;
+    if (position === 'map') {
+      setSearchOpen(false);
+      setQuery('');
+    }
+  };
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setQuery('');
+  };
   const selectStop = (stop: RouteStop, fromMap = false) => {
     setSelectedStopId(stop.id);
+    setFocusedStopId(stop.id);
     setSelectionRequest((value) => value + 1);
     if (fromMap) {
-      setQuery('');
-      setPanelHeight((height) => Math.max(height, 56));
+      closeSearch();
+      if (plannedRef.current) plannedRef.current.open = true;
+      setSheetPosition(position => position === 'map' ? 'overview' : position);
     }
   };
   useEffect(() => {
@@ -499,22 +614,12 @@ function CourierRouteView({
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
-  const snapPanel = (value: number) =>
-    setPanelHeight(
-      [34, 56, 86].reduce((closest, step) =>
-        Math.abs(step - value) < Math.abs(closest - value) ? step : closest
-      )
-    );
-
   return (
     <div
-      data-preview={route.status === 'draft'} data-preview-map={previewMap}
+      data-preview={route.status === 'draft'}
+      data-shared={shared}
+      data-sheet={sheetPosition}
       className={styles.routeView}
-      style={
-        {
-          '--panel-height': `clamp(260px, ${panelHeight}%, calc(100% - 72px - var(--safe-top)))`,
-        } as CSSProperties
-      }
     >
       <div className={styles.map} aria-label={t('courierRouteMap')}>
         {visible && (
@@ -539,64 +644,18 @@ function CourierRouteView({
             }
             variant="courier"
             selectedStopId={fullPreview ? selectedId : openStop?.id}
-            focusedPoint={fullPreview ? selectedStopId ?? undefined : undefined}
+            focusedPoint={fullPreview ? focusedStopId : undefined}
             onStopClick={(stop) => selectStop(stop, true)}
+            onFitRoute={() => setFocusedStopId(undefined)}
             className="h-full w-full"
           />
         )}
       </div>
       <div className={styles.sheet}>
-        <div
-          className={styles.grip}
-          role="slider"
-          tabIndex={0}
-          aria-label={t('courierResizePanel')}
-          aria-valuemin={34}
-          aria-valuemax={86}
-          aria-valuenow={panelHeight}
-          aria-orientation="vertical"
-          onPointerDown={(event) => {
-            dragStart.current = event.clientY;
-            event.currentTarget.setPointerCapture(event.pointerId);
-          }}
-          onPointerUp={(event) => {
-            if (dragStart.current == null) return;
-            const delta = dragStart.current - event.clientY;
-            const height =
-              event.currentTarget.closest(`.${styles.routeView}`)?.getBoundingClientRect().height ||
-              1;
-            dragStart.current = null;
-            if (Math.abs(delta) < 8)
-              setPanelHeight((value) => (value === 86 ? 34 : value === 34 ? 56 : 86));
-            else snapPanel(panelHeight + (delta / height) * 100);
-          }}
-          onPointerCancel={() => {
-            dragStart.current = null;
-          }}
-          onKeyDown={(event) => {
-            if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
-            event.preventDefault();
-            setPanelHeight((value) =>
-              event.key === 'Home'
-                ? 34
-                : event.key === 'End'
-                  ? 86
-                  : event.key === 'ArrowUp'
-                    ? value < 56
-                      ? 56
-                      : 86
-                    : value > 56
-                      ? 56
-                      : 34
-            );
-          }}
-        />
+        <CourierSheetGrip position={sheetPosition} onChange={changeSheetPosition} controls={sheetContentId} t={t} />
         <div className={styles.summary}>
-          {route.status === 'draft' && <div className={styles.previewBar}>
-            {!shared && <span><RouteIcon aria-hidden />{t('courierRoutePreview')}</span>}
-            <Button variant="secondary" size="sm" aria-pressed={previewMap} onClick={() => setPreviewMap(value => !value)}>
-              {t(previewMap ? 'deliveryPlanShowList' : 'deliveryPlanShowMap')}
-            </Button>
+          {route.status === 'draft' && !shared && <div className={styles.previewBar}>
+            <RouteIcon aria-hidden />{t('courierRoutePreview')}
           </div>}
           <div className={styles.summaryLine}>
             <div className={styles.summaryText}>
@@ -608,43 +667,58 @@ function CourierRouteView({
                     : t('routeStatusActive')}
                 </strong>
               </p>
-              {shared && <p>{serviceDay}</p>}
-              <p>
+              {shared && <p className={styles.summaryDate}>{serviceDay}</p>}
+              <p className={styles.summarySchedule}>
                 {route.status === 'draft' && departureTime && <>{t('courierPlannedDeparture')} <bdi>{departureTime}</bdi> · </>}{stops.length} {t('deliveryPlanStops')}
                 {route.status === 'draft' && finish && <> · {t('courierEstimatedFinish')} {finish}</>}
                 {!route.needs_recalculation && route.total_distance_m > 0 && (
-                  <>
+                  <span className={styles.extraMetric}>
                     {' '}
                     ·{' '}
                     {new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
                       route.total_distance_m / 1000
                     )}{' '}
                     km
-                  </>
+                  </span>
                 )}
                 {!route.needs_recalculation && route.est_duration_s > 0 && (
-                  <> · {formatEta(route.est_duration_s, t)}</>
+                  <span className={styles.extraMetric}> · {formatEta(route.est_duration_s, t)}</span>
                 )}
               </p>
             </div>
-            <div className={styles.tools}>
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-label={t('courierSearchStops')}
-                aria-expanded={searchOpen}
-                onClick={() => {
-                  if (!searchOpen && plannedRef.current) plannedRef.current.open = true;
-                  setSearchOpen(!searchOpen);
-                  setQuery('');
-                }}
-              >
-                <SearchIcon />
-              </button>
-
-            </div>
+            <button
+              type="button"
+              className={`${styles.iconButton} ${styles.searchButton}`}
+              aria-label={t('courierSearchStops')}
+              aria-expanded={searchOpen}
+              onClick={() => {
+                if (searchOpen) closeSearch();
+                else {
+                  changeSheetPosition('stops');
+                  setSearchOpen(true);
+                }
+              }}
+            >
+              <SearchIcon aria-hidden="true" />
+              <span>{t('courierSearchStops')}</span>
+            </button>
+            {searchOpen && (
+              <div className={styles.search}>
+                <Input
+                  ref={searchRef}
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('courierSearchPlaceholder')}
+                  aria-label={t('courierSearchStops')}
+                />
+                <button type="button" className={styles.iconButton} aria-label={t('close')} onClick={closeSearch}>
+                  <XIcon aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
-          <details className="mt-2 text-fs-xs text-[var(--fg-muted)]">
+          <details className={styles.duration}>
             <summary className="cursor-pointer py-2">{t('deliveryPlanTotalDuration')}</summary>
             <DeliveryDuration route={route} t={t} />
           </details>
@@ -654,29 +728,6 @@ function CourierRouteView({
               <Button variant="ghost" size="sm" onClick={() => setError(null)}>
                 {t('close')}
               </Button>
-            </div>
-          )}
-          {searchOpen && (
-            <div className={styles.search}>
-              <Input
-                ref={searchRef}
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('courierSearchPlaceholder')}
-                aria-label={t('courierSearchStops')}
-              />
-              <button
-                type="button"
-                className={styles.iconButton}
-                aria-label={t('close')}
-                onClick={() => {
-                  setSearchOpen(false);
-                  setQuery('');
-                }}
-              >
-                <XIcon />
-              </button>
             </div>
           )}
           {route.status === 'active' && (
@@ -700,7 +751,7 @@ function CourierRouteView({
             </div>
           )}
         </div>
-        <div className={styles.scroll} ref={scrollRef}>
+        <div className={styles.scroll} id={sheetContentId} ref={scrollRef}>
           <div className={styles.notices}>
             {route.status === 'active' && <CourierLocationStatus location={location} />}
             {reporter.status === 'locating' && <p role="status">{t('courierLocationLocating')}</p>}
@@ -809,9 +860,11 @@ function CourierRouteView({
           )}
           {stops.length === 0 && <NoStopsCard t={t} />}
         </div>
-        <div className={styles.dock} data-testid="courier-action-dock">
+        <div className={styles.dock} data-future={route.status === 'draft' && futureRoute} data-testid="courier-action-dock">
           {route.status === 'draft' && futureRoute && <p role="status" className={styles.futureStart}>
-            <LockKeyholeIcon aria-hidden />{t('courierFutureDeparture').replace('{day}', serviceDay)}
+            <LockKeyholeIcon aria-hidden />
+            <span className={styles.futureMessage}>{t('courierFutureDeparture').replace('{day}', serviceDay)}</span>
+            <span className={styles.futureShort}>{t('courierDepartureOn').replace('{day}', serviceDay)}</span>
           </p>}
           {actionStop && route.status === 'active' && (
             <div className={styles.dockTop}>
