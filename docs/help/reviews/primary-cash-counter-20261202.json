@@ -16,7 +16,8 @@
         "orders-internal-sumit-checkout",
         "stancer-cash-guarantee",
         "orders-events",
-        "customers-loyalty-program"
+        "customers-loyalty-program",
+        "payments-transactions"
       ],
       "reason": "Only the device-inventory role field and its scoped assignment request change. The other API clients and their documented workflows use the same endpoints and response handling."
     },
@@ -32,8 +33,8 @@
     },
     {
       "path": "src/lib/i18n.tsx",
-      "sha256": "56e24ae07f4e189f4ebf2887e553fb0fe9f3b4c010440602b75d86b751cd68c7",
-      "baseSha256": "1b955bd3e356fc9099954311d2b201c9f234773f5bb33eabbe8afc1dd65969bf",
+      "sha256": "14171921f03ccc904747b9b30e3a444da1a9a158e05e5b584c742af05073e2a1",
+      "baseSha256": "725075ee55d70e5def9a60c70964ef5bb8158a8c04c0c918cdd8678c4a00562e",
       "disposition": "no-user-impact",
       "features": [
         "customers-profiles",
@@ -49,7 +50,8 @@
         "menu-product-photos",
         "orders-internal-sumit-checkout",
         "stancer-cash-guarantee",
-        "customers-loyalty-program"
+        "customers-loyalty-program",
+        "payments-transactions"
       ],
       "reason": "Only the labels, result and errors for assigning a cash counter from the device drawer are added. The translations and inputs for all other features in this review scope are identical."
     }

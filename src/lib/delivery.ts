@@ -325,11 +325,43 @@ export async function transferRouteStop(
   return data.routes ?? [];
 }
 
+export interface RouteCourierInput {
+  courier_id: number;
+  expected_courier_id: number;
+  end_address: string;
+  target_route_id?: number;
+  optimize_remaining?: boolean;
+  resume_address?: string;
+  preview_version?: string;
+}
+
+export interface CourierHandoffEstimate {
+  version: string;
+  moved_stops: number;
+  previous_duration_s?: number;
+  updated_duration_s: number;
+  respect_order_windows?: boolean;
+}
+
+/** Compare the remaining travel of an existing plan and a proposed handoff. */
+export async function estimateCourierHandoff(
+  restaurantId: number,
+  routeId: number,
+  input: RouteCourierInput,
+): Promise<CourierHandoffEstimate> {
+  const data = await apiFetch<{ estimate: CourierHandoffEstimate }>(
+    `/api/v1/delivery/routes/${routeId}/courier/preview?${q(restaurantId)}`,
+    restaurantId,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+  return data.estimate;
+}
+
 /** Replace the courier assigned to the route's remaining stops. */
 export async function changeRouteCourier(
   restaurantId: number,
   routeId: number,
-  input: { courier_id: number; expected_courier_id: number; end_address: string },
+  input: RouteCourierInput,
 ): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/courier?${q(restaurantId)}`,
@@ -439,8 +471,8 @@ export async function resolveRouteAddress(restaurantId: number, token: string): 
 }
 
 /** Current customer range; null preserves the order's saved slot for unconfigured routes. */
-export async function getDeliveryCustomerWindow(restaurantId: number, orderId: number): Promise<{ start: string; end: string; timezone?: string } | null> {
-  const data = await apiFetch<{ window: { start: string; end: string; timezone?: string } | null }>(`/api/v1/delivery/orders/${orderId}/customer-window?${q(restaurantId)}`, restaurantId);
+export async function getDeliveryCustomerWindow(restaurantId: number, orderId: number, signal?: AbortSignal): Promise<{ start: string; end: string; timezone?: string } | null> {
+  const data = await apiFetch<{ window: { start: string; end: string; timezone?: string } | null }>(`/api/v1/delivery/orders/${orderId}/customer-window?${q(restaurantId)}`, restaurantId, { signal });
   return data.window ?? null;
 }
 

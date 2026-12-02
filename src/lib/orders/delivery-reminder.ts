@@ -97,3 +97,22 @@ export function buildDeliveryReminder(options: {
   const body = options.body ?? definition?.defaults[options.locale] ?? '';
   return renderTemplate(body, buildDeliveryReminderContext(options.order, options.restaurantName, options.locale, options.customerWindow));
 }
+
+/** Format a schedule or courier correction for an already planned delivery. */
+export function buildDeliveryUpdate(
+  order: Order,
+  window: { start: string; end: string; timezone?: string },
+  locale: RecapLocale,
+): string {
+  const courier = order.courier_name?.trim();
+  const phone = order.courier_phone?.trim();
+  const start = Date.parse(window.start);
+  const end = Date.parse(window.end);
+  if (!courier || !phone || !Number.isFinite(start) || !Number.isFinite(end) || end <= start) return '';
+  const slot = formatSlot(order, locale, window);
+  return {
+    fr: `Bonjour, voici la mise à jour de votre livraison n°${order.id}.\nCréneau prévu ${slot}\nLivreur ${courier} · ${phone}`,
+    en: `Hello, here is an update on your delivery #${order.id}.\nExpected arrival ${slot}\nCourier ${courier} · ${phone}`,
+    he: `שלום, הנה עדכון לגבי משלוח מס׳ ${order.id}.\nחלון הגעה משוער ${slot}\nשליח ${courier} · ${phone}`,
+  }[locale];
+}

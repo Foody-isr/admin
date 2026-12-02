@@ -122,6 +122,8 @@ export function deliveryRoutingError(error: unknown, t: (key: string) => string)
   const message = error instanceof Error ? error.message : '';
   const key = ({
     'planned route or delivery changed': 'deliveryInsertionChanged',
+    'deliveries have not departed': 'deliveryHandoffRequiresDeparture',
+    'courier already on another active route': 'deliveryHandoffCourierAlreadyActive',
     'route departure day has not arrived': 'courierFutureStartError',
     'delivery date differs from route date': 'deliveryRouteDateMismatch',
     'location service quota exceeded': 'deliveryRoutingQuota',

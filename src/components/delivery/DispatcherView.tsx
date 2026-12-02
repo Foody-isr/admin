@@ -5,6 +5,7 @@ import { DispatchRouteMap } from './DispatchRouteMap';
 import { RouteShareDialog } from './RouteShareDialog';
 import { CreateCourierProfile } from './CreateCourierProfile';
 import { ChangeRouteCourierDialog } from './ChangeRouteCourierDialog';
+import { DeliveryUpdateDrawer } from './DeliveryUpdateDrawer';
 import { DeliveryHistory, useDeliveryHistory } from './DeliveryHistory';
 import { DeliveryWhatsAppDrawer } from '@/components/delivery/DeliveryWhatsAppDrawer';
 import { DeliveryDuration } from '@/components/delivery/DeliveryDuration';
@@ -307,11 +308,12 @@ interface RouteToolsProps {
   onCancel: () => void;
   onResetDeparture: () => void;
   onRemind: () => void;
+  onNotifyChange: () => void;
   reminder?: { state: 'sending' | 'sent' | 'none' | 'error' };
   t: Translator;
 }
 
-function RouteTools({ route, title, locale, location, busy, history, onOptimize, onSaveSettings, onCancel, onResetDeparture, onRemind, reminder, t }: RouteToolsProps) {
+function RouteTools({ route, title, locale, location, busy, history, onOptimize, onSaveSettings, onCancel, onResetDeparture, onRemind, onNotifyChange, reminder, t }: RouteToolsProps) {
   const delivered = route.stops.filter((stop) => stop.status === 'delivered').length;
   const pending = route.stops.filter(isPendingDeliveryStop);
   const unresolved = pending.filter(stop => needsAddressReview(route, stop)).length;
@@ -376,6 +378,9 @@ function RouteTools({ route, title, locale, location, busy, history, onOptimize,
             <Button variant="secondary" size="sm" onClick={onRemind} disabled={busy || reminder?.state === 'sending'}>
               <BellIcon />{t('courierSendReminder')}
             </Button>
+            <Button variant="secondary" size="sm" onClick={onNotifyChange} disabled={busy}>
+              <MessageCircleIcon />{t('deliveryUpdateAction')}
+            </Button>
             {reminder && reminder.state !== 'sending' && (
               <span role="status" className="text-fs-xs text-[var(--fg-muted)]">
                 {t(reminder.state === 'sent' ? 'courierReminderSent' : reminder.state === 'none' ? 'courierReminderNotAccepted' : 'courierReminderFailed')}
@@ -405,6 +410,7 @@ function DispatchBoard({ rid }: { rid: number }) {
   const [loadFailures, setLoadFailures] = useState<string[]>([]);
   const [dayRoutes, setRoutes] = useState<DeliveryRoute[]>([]);
   const [messageTarget, setMessageTarget] = useState<{ orderId?: number } | null>(null);
+  const [updateTarget, setUpdateTarget] = useState<{ routeId: number; orderId?: number } | null>(null);
   const view = searchParams?.get('view') === 'history' ? 'history' : 'open';
   const archive = useDeliveryHistory(rid, view === 'history');
   const [tableRoute, setTableRoute] = useState<number | null>(null);
@@ -464,13 +470,13 @@ function DispatchBoard({ rid }: { rid: number }) {
   const [moving, setMoving] = useState(false);
   const [routeBusy, setRouteBusy] = useState<number | null>(null);
   const [replacementRoute, setReplacementRoute] = useState<DeliveryRoute | null>(null);
-  const [replacementSaved, setReplacementSaved] = useState(false);
+  const [replacementSaved, setReplacementSaved] = useState<{ routeId: number; merged: boolean } | null>(null);
   const [reminders, setReminders] = useState<Record<number, RouteToolsProps['reminder']>>({});
   const remindersInFlight = useRef(new Set<number>());
   const [editingOrder, setEditingOrder] = useState<{ order: Order; routeId?: number } | null>(null);
   const [insertingOrder, setInsertingOrder] = useState<Order | null>(null);
   const [inserted, setInserted] = useState('');
-  useEffect(() => { ++editorRequest.current; setAddressEditorLoading(false); setEditingOrder(null); setInsertingOrder(null); setInserted(''); setMessageTarget(null); setReplacementRoute(null); setReplacementSaved(false); return () => { ++editorRequest.current; ++loadRequestId.current; }; }, [rid, planningDate]);
+  useEffect(() => { ++editorRequest.current; setAddressEditorLoading(false); setEditingOrder(null); setInsertingOrder(null); setInserted(''); setMessageTarget(null); setUpdateTarget(null); setReplacementRoute(null); setReplacementSaved(null); return () => { ++editorRequest.current; ++loadRequestId.current; }; }, [rid, planningDate]);
   const [addressEditorLoading, setAddressEditorLoading] = useState(false);
   const [undoAction, setUndoAction] = useState<
     | { kind: 'route'; routeId: number; stopCount: number }
@@ -1081,14 +1087,19 @@ function DispatchBoard({ rid }: { rid: number }) {
   const courierName = (route: DeliveryRoute) => (view === 'history' && archive.page.couriers?.find(item => item.id === route.courier_id)?.name) || directoryName(route.courier_id);
   const routeHeading = (route: DeliveryRoute, number: number) => <RouteHeading rid={rid} route={route} number={number} locale={locale} history={view === 'history'} courier={courierName(route)} t={t}
     onSelect={() => chooseRoute(selectedRoute === route.id ? null : route.id)}
-    onChangeCourier={() => { setReplacementSaved(false); setReplacementRoute(route); }} />;
+    onChangeCourier={() => { setReplacementSaved(null); setReplacementRoute(route); }} />;
+  const updateRoute = updateTarget && dayOpenRoutes.find(route => route.id === updateTarget.routeId);
+  const currentReplacementRoute = replacementRoute && dayOpenRoutes.find(route => route.id === replacementRoute.id);
   const displayedCount = filter === 'queue' ? visibleOrders.length : visibleRoutes.reduce((n, item) => n + item.shownStops.length, 0);
   const mapTitle = filter === 'queue' ? t('dispatchQueue') : visibleRoutes.length === 1 ? t('dispatchMapFor').replace('{courier}', courierName(visibleRoutes[0].route)) : t('mapsAllRoutes');
 
   return (
     <div className={board.content} data-queue={filter === 'queue'} aria-busy={view === 'open' ? loading : archive.id === null ? archive.listState === 'loading' : archive.detailState === 'loading'}>
       {view === 'open' && loadFailures.length > 0 && <div role="alert" className="flex items-center justify-between gap-3 p-3"><span>{t('couldNotLoad')} · {loadFailures.map(key => t(key)).join(', ')}</span><Button variant="secondary" onClick={() => void load()}>{t('retry')}</Button></div>}
-      {view === 'open' && replacementSaved && <p role="status" className="mb-3 rounded-r-md bg-[var(--surface-2)] p-3 text-fs-sm">{t('deliveryPlanCourierChanged')}</p>}
+      {view === 'open' && replacementSaved && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-r-md bg-[var(--surface-2)] p-3 text-fs-sm">
+        <p role="status">{t(replacementSaved.merged ? 'deliveryHandoffMerged' : 'deliveryPlanCourierChanged')}</p>
+        <Button size="sm" variant="secondary" onClick={() => setUpdateTarget({ routeId: replacementSaved.routeId })}>{t('deliveryUpdateAction')}</Button>
+      </div>}
       {view === 'open' && error && (
         <div
           role="alert"
@@ -1283,6 +1294,9 @@ function DispatchBoard({ rid }: { rid: number }) {
                 {view === 'open' && selectedEntry.stop.customer_phone && (
                   <Button variant="primary" onClick={() => setMessageTarget({ orderId: selectedEntry.stop.order_id })}><MessageCircleIcon />{t('deliveryPlanWhatsApp')}</Button>
                 )}
+                {view === 'open' && isPendingDeliveryStop(selectedEntry.stop) && (
+                  <Button variant="secondary" onClick={() => setUpdateTarget({ routeId: selectedEntry.route.id, orderId: selectedEntry.stop.order_id })}>{t('deliveryUpdateAction')}</Button>
+                )}
                 {view === 'open' && movableRoutes.length > 0 && selectedEntry.route.status === 'draft' && selectedEntry.stop.status === 'pending' && (
                   <>
                     <Select className="min-w-[170px] flex-1" value={moveTarget ?? ''} onChange={(event) => setMoveTarget(event.target.value ? Number(event.target.value) : null)}>
@@ -1327,7 +1341,8 @@ function DispatchBoard({ rid }: { rid: number }) {
           onOptimize={() => void recalculateRoute(route.id)} onSaveSettings={input => saveRouteSettings(route.id, input)}
           onCancel={() => setUndoAction({ kind: 'route', routeId: route.id, stopCount: route.stops.filter(isPendingDeliveryStop).length })}
           onResetDeparture={() => setUndoAction({ kind: 'departure', routeId: route.id, stopCount: route.stops.length, startedAt: route.started_at, reports: route.stops.filter(stop => stop.issue_reason && stop.issue_review_at) })}
-          onRemind={() => void sendCourierReminder(route.id)} reminder={reminders[route.id]} />)}
+          onRemind={() => void sendCourierReminder(route.id)} onNotifyChange={() => setUpdateTarget({ routeId: route.id })}
+          reminder={reminders[route.id]} />)}
       </div>}
       </>}
       <Drawer
@@ -1457,14 +1472,21 @@ function DispatchBoard({ rid }: { rid: number }) {
         </div>
       </Drawer>
 
-      {replacementRoute && <ChangeRouteCourierDialog rid={rid} route={replacementRoute} currentCourier={courierName(replacementRoute)} couriers={couriers}
-        unavailable={new Set([replacementRoute.courier_id, ...dayRoutes.filter(route => isOpenDeliveryRoute(route) && routePlanningDate(route) === routePlanningDate(replacementRoute)).map(route => route.courier_id)])}
-        onClose={() => setReplacementRoute(null)} onCreated={rememberCourier} onSaved={route => {
-          setRoutes(current => current.map(row => row.id === route.id ? route : row));
-          setOpenRoutes(current => current.map(row => row.id === route.id ? route : row));
-          if (selectedRoute === route.id) setSelectedCourier(route.courier_id);
+      {currentReplacementRoute && <ChangeRouteCourierDialog rid={rid} route={currentReplacementRoute} currentCourier={courierName(currentReplacementRoute)} couriers={couriers}
+        dayRoutes={dayOpenRoutes} onRefresh={load}
+        onClose={() => setReplacementRoute(null)} onCreated={rememberCourier} onSaved={(route, merged) => {
+          const updateRoutes = (current: DeliveryRoute[]) => current
+            .filter(row => !merged || row.id !== currentReplacementRoute.id)
+            .map(row => row.id === route.id ? route : row);
+          setRoutes(updateRoutes);
+          setOpenRoutes(updateRoutes);
+          if (merged) {
+            setRouteQuery('');
+            setWorkFilter('route');
+            chooseRoute(route.id);
+          } else if (selectedRoute === route.id) setSelectedCourier(route.courier_id);
           setReplacementRoute(null);
-          setReplacementSaved(true);
+          setReplacementSaved({ routeId: route.id, merged });
           void load();
         }} />}
 
@@ -1520,6 +1542,7 @@ function DispatchBoard({ rid }: { rid: number }) {
         </AlertDialogContent>
       </AlertDialog>
       {messageTarget && <DeliveryWhatsAppDrawer key={`${rid}:${departure.slice(0, 10)}:${messageTarget.orderId ?? 'all'}`} open onOpenChange={open => { if (!open) setMessageTarget(null); }} restaurantId={rid} date={departure.slice(0, 10)} routes={dayRoutes} couriers={courierById} orderId={messageTarget.orderId} />}
+      {updateRoute && updateTarget && <DeliveryUpdateDrawer key={`${rid}:${updateRoute.id}:${updateTarget.orderId ?? 'all'}`} rid={rid} route={updateRoute} orderId={updateTarget.orderId} onClose={() => setUpdateTarget(null)} />}
     </div>
   );
 }
