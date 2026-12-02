@@ -29,6 +29,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
+  ApiError,
+  assignDeviceCashCounter,
   cancelPendingPrintJobs,
   forgetDevice,
   getRestaurant,
@@ -99,7 +101,8 @@ export default function DeviceManagementPage() {
   return <DeviceWorkspace key={String(restaurantId)} rid={Number(restaurantId)} />;
 }
 function DeviceWorkspace({ rid }: { rid: number }) {
-  const { locale, t } = useI18n(), { hasAnyPermission } = usePermissions();
+  const { locale, t } = useI18n(), { hasAnyPermission, roleName, loading: permissionsLoading } = usePermissions();
+  const canAssignCashCounter = !permissionsLoading && roleName === 'Owner';
   const canManagePrinters = hasAnyPermission('printers.manage'), canManagePosAccess = hasAnyPermission('shifts.manage');
   const canManageDevice = (device: ManagedDevice) => { const permissions = deviceManagementPermissions(device); return permissions !== null && permissions.every(permission => hasAnyPermission(permission)); };
   const [inventory, setInventory] = useState<RestaurantDevice[]>([]), [restaurantName, setRestaurantName] = useState('');
@@ -114,7 +117,7 @@ function DeviceWorkspace({ rid }: { rid: number }) {
   const [selectedId, setSelectedId] = useState<string | null>(null), [selectedIds, setSelectedIds] = useState<Set<string>>(new Set()), [showConnectHelp, setShowConnectHelp] = useState(false);
   const [rename, setRename] = useState<{ id: string; draft: string; initial: string; observed?: string } | null>(null), [leaveRename, setLeaveRename] = useState(false);
   const [deleteTargets, setDeleteTargets] = useState<ManagedDevice[] | null>(null), [queueTarget, setQueueTarget] = useState<ManagedDevice | null>(null);
-  type Pending = { kind: 'rename'; id: string; name: string } | { kind: 'forget'; ids: string[]; protectedErrors: string[] } | { kind: 'queue' } | { kind: 'test' };
+  type Pending = { kind: 'rename'; id: string; name: string } | { kind: 'forget'; ids: string[]; protectedErrors: string[] } | { kind: 'queue' } | { kind: 'test' } | { kind: 'cash-counter'; id: string };
   const [pending, setPendingState] = useState<Pending | null>(null), [busy, setBusy] = useState(false), [readError, setReadError] = useState(false);
   const lock = useRef(false), pendingRef = useRef<Pending | null>(null), lifetime = useRef({ generation: 0, sequence: 0 });
   const setPending = (next: Pending | null) => { pendingRef.current = next; setPendingState(next); };
@@ -167,6 +170,42 @@ function DeviceWorkspace({ rid }: { rid: number }) {
     catch { if (generation === lifetime.current.generation) setPending({ kind: 'test' }); }
     finally { finish(generation); }
   };
+  const assignSelectedCashCounter = async () => {
+    if (!canAssignCashCounter || selected?.cashCounterRole !== 'eligible') return;
+    const target = selected.id;
+    const generation = begin();
+    if (generation === null) return;
+    try {
+      try {
+        await assignDeviceCashCounter(rid, target);
+      } catch (error) {
+        const code = error instanceof ApiError ? error.detailCode : undefined;
+        const messages: Record<string, string> = {
+          eod_in_progress: 'deviceCashCounterEndOfDay',
+          cash_counter_drawer_open: 'deviceCashCounterDrawerOpen',
+          cash_counter_device_ineligible: 'deviceCashCounterUnavailable',
+          cash_counter_owner_required: 'deviceCashCounterUnavailable',
+        };
+        if (code && messages[code]) {
+          if (generation === lifetime.current.generation) setError(messages[code]);
+          return;
+        }
+        // A lost response is resolved against the role in the inventory.
+      }
+      const result = await readInventory();
+      if (generation !== lifetime.current.generation) return;
+      applyInventory(result.rows);
+      if (result.rows.some(row => row.id === target && row.cash_counter_role === 'primary')) {
+        setNotice({ key: 'deviceCashCounterSet' });
+      } else {
+        setError('deviceCashCounterUnconfirmed');
+      }
+    } catch {
+      if (generation === lifetime.current.generation) setPending({ kind: 'cash-counter', id: target });
+    } finally {
+      finish(generation);
+    }
+  };
   const cancelQueue = async () => {
     const target = queueTarget; setQueueTarget(null); if (!target?.printerResourceId || !canManagePrinters) return;
     const generation = begin(); if (generation === null) return;
@@ -195,6 +234,13 @@ function DeviceWorkspace({ rid }: { rid: number }) {
       applyInventory(result.rows); setRestaurantName(result.name); setPending(null); setError(null);
       if (operation.kind === 'rename') { const row = result.rows.find(device => device.id === operation.id); if (row?.display_name === operation.name) { setRename(null); setNotice({ key: 'deviceNameVerified' }); } else if (row) { setRename(previous => previous && previous.id === row.id ? { ...previous, observed: row.display_name } : previous); setNotice({ key: 'deviceNameDifferent', name: row.display_name || t('deviceNoAlias') }); } else { setRename(null); setNotice({ key: 'deviceNoLongerPresent' }); } }
       else if (operation.kind === 'forget') { const remaining = result.rows.filter(row => operation.ids.includes(row.id)).length; setNotice({ key: remaining ? 'deviceForgetRemaining' : 'deviceForgetAbsent', count: remaining }); }
+      else if (operation.kind === 'cash-counter') {
+        if (result.rows.some(row => row.id === operation.id && row.cash_counter_role === 'primary')) {
+          setNotice({ key: 'deviceCashCounterSet' });
+        } else {
+          setError('deviceCashCounterUnconfirmed');
+        }
+      }
       else setNotice({ key: 'deviceQueueRefreshed' });
     } catch { if (generation === lifetime.current.generation) setReadError(true); }
     finally { finish(generation); }
@@ -253,7 +299,16 @@ function DeviceWorkspace({ rid }: { rid: number }) {
     </>}
 
     <Drawer open={!!selected} closeDisabled={busy} onOpenChange={open => { if (!open) setSelectedId(null); }} title={selected ? <bdi className="break-words">{selected.displayName || selected.deviceName}</bdi> : ''} subtitle={selected?.displayName ? selected.deviceName : undefined} width={620} primaryAction={selected && <DeviceActions device={selected} canManagePrinters={canManagePrinters} canManagePosAccess={canManagePosAccess} canManageDevice={canManageDevice(selected)} rid={rid} testing={busy} blocked={frozen} t={t} onTest={() => void testSelectedPrinter()} onForget={() => setDeleteTargets([selected])} />}>
-      {selected && <div className="space-y-5">{feedback}<DeviceDrawerContent device={selected} devices={devices} dateTime={dateTime} restaurantName={restaurantName} canManageDevice={canManageDevice(selected)} canManagePosAccess={canManagePosAccess} blocked={frozen} rid={rid} t={t} onRename={() => { setRename({ id: selected.id, draft: selected.displayName, initial: selected.displayName }); setError(null); setNotice(null); }} onSelectDevice={id => { if (!busy) setSelectedId(id); }} /><PrintQueueSection device={selected} canManage={canManagePrinters} cancelling={frozen} t={t} onCancel={() => setQueueTarget(selected)} /><p className="text-xs leading-5 text-[var(--fg-muted)]">{t('billingDatesZone')} <bdi>{Intl.DateTimeFormat().resolvedOptions().timeZone}</bdi></p></div>}
+      {selected && <div className="space-y-5">
+        {feedback}
+        {selected.cashCounterRole === 'primary' && <div><Badge>{t('deviceCashCounterTitle')}</Badge></div>}
+        {selected.cashCounterRole === 'eligible' && canAssignCashCounter && <div>
+          <Button variant="secondary" disabled={frozen} onClick={() => void assignSelectedCashCounter()}>{t('deviceAssignCashCounter')}</Button>
+        </div>}
+        <DeviceDrawerContent device={selected} devices={devices} dateTime={dateTime} restaurantName={restaurantName} canManageDevice={canManageDevice(selected)} canManagePosAccess={canManagePosAccess} blocked={frozen} rid={rid} t={t} onRename={() => { setRename({ id: selected.id, draft: selected.displayName, initial: selected.displayName }); setError(null); setNotice(null); }} onSelectDevice={id => { if (!busy) setSelectedId(id); }} />
+        <PrintQueueSection device={selected} canManage={canManagePrinters} cancelling={frozen} t={t} onCancel={() => setQueueTarget(selected)} />
+        <p className="text-xs leading-5 text-[var(--fg-muted)]">{t('billingDatesZone')} <bdi>{Intl.DateTimeFormat().resolvedOptions().timeZone}</bdi></p>
+      </div>}
     </Drawer>
     {rename && <Modal title={t('deviceManagementRenamePrinter')} size="lg" onClose={closeRename} closeDisabled={busy} footer={<div className="flex flex-wrap justify-end gap-2"><Button type="button" variant="secondary" disabled={busy} onClick={closeRename}>{t('cancel')}</Button><Button type="submit" form="device-rename-form" disabled={renameFrozen || !nameDirty}>{t('save')}</Button></div>}><form id="device-rename-form" className="space-y-5" onSubmit={event => { event.preventDefault(); void saveName(); }}>{feedback}{!renameDevice && <p role="alert" className="text-sm text-[var(--danger-500)]">{t('deviceNoLongerPresent')}</p>}<Field label={t('displayName')} hint={t('deviceAliasHint')}><Input autoFocus aria-label={t('displayName')} dir="auto" value={rename.draft} readOnly={renameFrozen} onChange={event => { setRename({ ...rename, draft: event.target.value }); setError(null); }} /></Field>{rename.observed != null && <div className="space-y-3 rounded-r-md bg-[var(--surface-2)] p-4 text-sm"><p>{t('deviceSavedName')} <bdi>{rename.observed || t('deviceNoAlias')}</bdi></p><Button type="button" variant="secondary" onClick={() => setRename({ ...rename, draft: rename.observed!, initial: rename.observed!, observed: undefined })}>{t('deviceUseSavedName')}</Button></div>}</form></Modal>}
     {showConnectHelp && <Modal title={t('deviceManagementAddTitle')} subtitle={t('deviceManagementAddSubtitle')} icon={<MonitorSmartphone />} size="lg" onClose={() => setShowConnectHelp(false)} footer={<div className="flex justify-end"><Button onClick={() => setShowConnectHelp(false)}>{t('done')}</Button></div>}><ol className="space-y-5"><ConnectStep number="1" title={t('deviceManagementAddStep1')} desc={t('deviceManagementAddStep1Desc')} /><ConnectStep number="2" title={t('deviceManagementAddStep2')} desc={t('deviceManagementAddStep2Desc')} /><ConnectStep number="3" title={t('deviceManagementAddStep3')} desc={t('deviceManagementAddStep3Desc')} /></ol>{canManagePosAccess && <Button asChild variant="secondary" className="mt-5 whitespace-normal py-2 leading-5"><Link href={`/${rid}/staff/devices`}>{t('deviceManagementManagePosAccess')}</Link></Button>}</Modal>}
