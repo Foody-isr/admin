@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "17ab0a201b3a14db7bbc21b65f483b4548478291",
-  "documentationRevision": "d714995780174354aea8911f333106bdded44fb81710c588d1f610e2dd09197e",
+  "documentationRef": "36fdd8ef0bd788722404929c7635cdd80571d7f0",
+  "documentationRevision": "177c4caee5ffdb71a56a0c25c157abc4bb748fc8014082d1172300fc67283e37",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -829,15 +829,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/courier-workspace.mdx",
-          "sha256": "ba54e5b141619be28ea8e36da641a5839b79614aaddea451b688e182696dee13"
+          "sha256": "fae8f578294ac9afd4fb980ae7ea9a05f92cf729dbb1d603725794ca465b6120"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/courier-workspace.mdx",
-          "sha256": "ca496a7144dca145fd7293388cca6155a700a892cb58f175e1de345a24ff04ee"
+          "sha256": "1019ba60cf4f3946479461ec3e1ad16f55d15ec9b7cd3bc5d0daa70e6de9083f"
         },
         "he": {
           "path": "src/content/help/he/delivery/courier-workspace.mdx",
-          "sha256": "7657d5eb84c3fb9c97ef573e8af0f5eb555a3f49bab929329178d6c7b5d0ecd9"
+          "sha256": "9c7ce84a017992295648b38fe22997ba19b9d5b1888f52fe4becfe29d74cb16b"
         }
       }
     },
@@ -4322,14 +4322,14 @@
       ]
     },
     "src/components/delivery/CourierItinerary.module.css": {
-      "sha256": "952f6c01cbc968cf85a5c87ddb2ad470e7176f89d1a851ee25bd1ce69b87553f",
+      "sha256": "132d68ba49269625665577aeea2fdb32d81bd98f6b0d62101de66bca0f1f12d4",
       "features": [
         "delivery-dispatch",
         "courier"
       ]
     },
     "src/components/delivery/CourierItineraryView.tsx": {
-      "sha256": "b8ce5251b8bb6a4a7ad823e65915ad6c18b5c180f526e91923008d81130d8c1c",
+      "sha256": "8115e7d3ae4418096e86af931c836381ed22cb48545cf995864cceb3bb2541c8",
       "features": [
         "delivery-dispatch",
         "courier"
@@ -4381,7 +4381,7 @@
       ]
     },
     "src/components/delivery/DeliveryMap.tsx": {
-      "sha256": "86951f4b3676250047ad07af64669753c67fab35e60f1884a3120d0230e0e7ae",
+      "sha256": "45bf94a19d0a2ceeaa0baa75b324d873e04e1887669add82e85e67b2106ba19b",
       "features": [
         "delivery-dispatch"
       ]
@@ -7258,7 +7258,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "fc9c5f6efc636c311a62de66b4d84f868d4dc104031cdf81777d463364fc643a",
+      "sha256": "a537f137c05ceacbb6920a36cec61d20de9b26b198c487a896cd797603b01659",
       "features": [
         "customers-profiles",
         "menu-menus-and-groups",
@@ -16896,6 +16896,7 @@
         "courierConfirmDepartureBody",
         "courierCurrentDelivery",
         "courierDeliveryProgress",
+        "courierDepartureOn",
         "courierEstimatedFinish",
         "courierFinishCurrentRoute",
         "courierFutureDeparture",
@@ -16948,6 +16949,7 @@
         "unitMin"
       ],
       "actions": [
+        "closeSearch",
         "load",
         "onArrived",
         "onDelivered",
