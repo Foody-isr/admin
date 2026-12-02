@@ -110,6 +110,34 @@ test('individual customer action prepares and sends only that customer', async (
   expect(state.sends.map(row => row.id)).toEqual([1001]);
 });
 
+test('a customer already reminded can receive an updated day-of window and courier in WhatsApp', async ({ page }) => {
+  const state = await install(page);
+  await page.clock.setFixedTime(new Date(`${day}T08:00:00+03:00`));
+  state.routes = [route(2, [1001])];
+  state.previews[1001] = { ...preview(1001), send_blocked_reason: 'already_attempted', previous_status: 'accepted' };
+  await page.route('**/api/v1/orders/1001?**', request => request.fulfill({ json: {
+    order: { id: 1001, order_type: 'delivery', status: 'out_for_delivery', courier_id: 2, courier_name: 'Remplaçante démo',
+      courier_phone: '+12025550126', customer_phone: '+12025550123', customer_locale: 'fr' },
+    customer_contact: { whatsapp_phone: '+12025550127' },
+  } }));
+  await page.route('**/api/v1/delivery/orders/1001/customer-window?**', request => request.fulfill({ json: {
+    window: { start: `${day}T09:40:00+03:00`, end: `${day}T11:10:00+03:00`, timezone: 'Asia/Jerusalem' },
+  } }));
+
+  await page.goto(`/1/orders/deliveries?date=${day}`);
+  await page.getByLabel('Carte et détail de l’arrêt').getByRole('button', { name: 'Informer du changement' }).click();
+  const drawer = page.getByRole('dialog', { name: 'Informer du changement' });
+  const link = drawer.getByRole('link', { name: 'Ouvrir WhatsApp' });
+  await expect(link).toBeVisible();
+  const url = new URL((await link.getAttribute('href'))!);
+  expect(url.searchParams.get('phone')).toBe('12025550127');
+  const message = 'Bonjour, voici la mise à jour de votre livraison n°1001.\nCréneau prévu vendredi 23 octobre, 09:40–11:10\nLivreur Remplaçante démo · +12025550126';
+  await expect(drawer.getByRole('textbox')).toHaveValue(message);
+  expect(url.searchParams.get('text')).toBe(message);
+  expect(state.previewWrites).toEqual([]);
+  expect(state.sends).toEqual([]);
+});
+
 test('future preview stays readable before J1 and offers no sending', async ({ page }) => {
   const state = await install(page);
   state.routes = [route(1, [1001])];
@@ -210,7 +238,7 @@ test('replacing a courier refreshes WhatsApp reminders for the remaining custome
   await page.goto(`/1/orders/deliveries?date=${day}`);
   await page.getByRole('button', { name: 'Changer de livreur', exact: true }).first().click();
   const change = page.getByRole('dialog', { name: 'Changer de livreur', exact: true });
-  await expect(change.getByRole('option', { name: 'Livreur démo 2' })).toHaveCount(0);
+  await expect(change.getByRole('option', { name: 'Livreur démo 2' })).toHaveCount(1);
   await change.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('3');
   await expect(change.getByRole('combobox', { name: 'Destination finale', exact: true })).toHaveValue(replacementDestination);
   await change.getByRole('button', { name: 'Affecter le remplaçant', exact: true }).click();
@@ -223,6 +251,76 @@ test('replacing a courier refreshes WhatsApp reminders for the remaining custome
   await expect(messages.getByText(/Un rappel a déjà été soumis/)).toBeVisible();
   expect(state.previewWrites).not.toContain(1001);
   expect(state.sends).toEqual([]);
+});
+
+test('a courier with an existing route can take remaining stops after the dispatcher reviews the impact', async ({ page }) => {
+  const state = await install(page);
+  const source = state.routes[0];
+  const target = state.routes[1];
+  source.status = 'active';
+  source.stops[0].status = 'delivered';
+  target.end_address = '12 Rue de démonstration, Ville démo';
+  const request = { courier_id: 2, expected_courier_id: 1, end_address: target.end_address, target_route_id: 2 };
+  let applied = false;
+  await page.route('**/api/v1/delivery/routes/1/courier/preview?**', intercepted => {
+    expect(intercepted.request().postDataJSON()).toEqual(request);
+    return intercepted.fulfill({ json: { estimate: {
+      version: 'synthetic-preview', moved_stops: 1, previous_duration_s: 1800, updated_duration_s: 3900,
+    } } });
+  });
+  await page.route('**/api/v1/delivery/routes/1/courier?**', intercepted => {
+    expect(intercepted.request().postDataJSON()).toEqual({ ...request, preview_version: 'synthetic-preview' });
+    applied = true;
+    target.stops = [...target.stops, { ...source.stops[1], sequence: 2 }];
+    state.routes = [target];
+    return intercepted.fulfill({ json: { route: target } });
+  });
+  await page.goto(`/1/orders/deliveries?date=${day}`);
+  await page.getByRole('button', { name: 'Changer de livreur', exact: true }).first().click();
+  const change = page.getByRole('dialog', { name: 'Changer de livreur' });
+  await change.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('2');
+  await expect(change.getByRole('combobox', { name: 'Tournée de reprise' })).toHaveValue('2');
+  await expect(change.getByRole('combobox', { name: 'Destination finale' })).toHaveValue(target.end_address);
+  await change.getByRole('button', { name: 'Estimer la reprise', exact: true }).click();
+  await expect(change.getByText('Arrêts à reprendre · 1', { exact: true })).toBeVisible();
+  await expect(change.getByText('30 min', { exact: true })).toBeVisible();
+  await expect(change.getByText('1h 5min', { exact: true })).toBeVisible();
+  expect(applied).toBe(false);
+  await change.getByRole('button', { name: 'Transférer les arrêts restants', exact: true }).click();
+  await expect(change).toHaveCount(0);
+  await expect(page.getByText('Les arrêts ont été transférés. Le lien de la tournée de reprise est toujours actif.')).toBeVisible();
+  await expect(page.getByLabel('Tournées des livreurs').getByText('Client démo 1002', { exact: true })).toBeVisible();
+  expect(applied).toBe(true);
+});
+
+test('a free replacement can choose the pickup point and optimize on a running route', async ({ page }) => {
+  const state = await install(page);
+  const source = state.routes[0];
+  source.status = 'active';
+  await page.route('**/api/v1/restaurants/1/staff', intercepted => intercepted.fulfill({ json: { staff: [
+    { id: 1, role: 'courier', full_name: 'Livreur démo 1' },
+    { id: 2, role: 'courier', full_name: 'Livreur démo 2' },
+    { id: 3, role: 'courier', full_name: 'Remplaçante démo', courier_default_end_address: 'Destination de démonstration' },
+  ] } }));
+  let request: unknown;
+  await page.route('**/api/v1/delivery/routes/1/courier/preview?**', intercepted => {
+    request = intercepted.request().postDataJSON();
+    return intercepted.fulfill({ json: { estimate: { version: 'synthetic-optimized', moved_stops: 2, updated_duration_s: 2100 } } });
+  });
+  await page.goto(`/1/orders/deliveries?date=${day}`);
+  await page.getByRole('button', { name: 'Changer de livreur', exact: true }).first().click();
+  const change = page.getByRole('dialog', { name: 'Changer de livreur' });
+  await change.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('3');
+  const optimize = change.getByRole('checkbox', { name: 'Optimiser les arrêts restants' });
+  await expect(optimize).not.toBeChecked();
+  await optimize.check();
+  const estimate = change.getByRole('button', { name: 'Estimer la reprise' });
+  await expect(estimate).toBeDisabled();
+  await change.getByRole('combobox', { name: 'Adresse de reprise' }).fill('Départ de démonstration');
+  await estimate.click();
+  await expect(change.getByText('Arrêts à reprendre · 2')).toBeVisible();
+  expect(request).toEqual({ courier_id: 3, expected_courier_id: 1, end_address: 'Destination de démonstration',
+    optimize_remaining: true, resume_address: 'Départ de démonstration' });
 });
 
 test('a route change during submission stops the queued clients after the in-flight result', async ({ page }) => {
