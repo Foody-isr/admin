@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "d4619dfea839b1348e2e2aef143280f8da66ca7c",
-  "documentationRevision": "4f5b63f9ed903211ecb5baa224a021b36b305608ff529014446ea500e5543ed6",
+  "documentationRef": "235d2cb2adfd81294678f247d8fdef68b800a958",
+  "documentationRevision": "09af399997db3358d32c3f7f3dadd504383cf64489f865eaec027adb5f80132d",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -1190,15 +1190,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/pos-behavior.mdx",
-          "sha256": "c4f0a6802b788c5a03f7c36e1d1304b811840b820703a4e22b2b71191ce5bde6"
+          "sha256": "c1c5a986a1cf35bc6963080e005c71f2b4b16652f2586092894247561f87839e"
         },
         "fr": {
           "path": "src/content/help/fr/settings/pos-behavior.mdx",
-          "sha256": "a93e84585160eb7e32fd3d874357ada880516a71a950851af9b91eab1c15a240"
+          "sha256": "e0e211fc670ae3bcfdbc5123b9919a989bc31a15820e8da7352c5c3f78e8cbbd"
         },
         "he": {
           "path": "src/content/help/he/settings/pos-behavior.mdx",
-          "sha256": "a4d2f9986d6cb70826a859739ad40f4ef2e6414e778935c37f5a9e03d02391b8"
+          "sha256": "85bc22794b1262080edbd1932455245083ffe7733fca68830a304eaa7e4ceba3"
         }
       }
     },
@@ -1228,15 +1228,53 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "5648ca6a91b4c78f2e1dedc6bafd9b3c1814954262f7a4ff3d1f0879b9a6f993"
+          "sha256": "680b199049cb97ab9551b5567b16e2c8ed80bd312b9301b494542d762365f1fa"
         },
         "fr": {
           "path": "src/content/help/fr/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "6264a2c2ff94e79ca7c038958c40cbf93522a8002a9fccad6201a7071f6370a4"
+          "sha256": "11ebf65f8e9d397ec6d97ee921ae082166700b825af1151277d3eb0b2a28cd41"
         },
         "he": {
           "path": "src/content/help/he/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "10f21a3e16bd866a86ec46a8f07769aacd947ecf1f10bffc3b05b6d81434842a"
+          "sha256": "5f055c2ab2129137e83662008ea6bc687c91f5db0bf14da01cd5622fbfaf02a9"
+        }
+      }
+    },
+    "settings/kitchen-display-tickets": {
+      "feature": "kitchen-display-tickets",
+      "audience": "public",
+      "status": "available",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/settings/kitchen-display-tickets.mdx",
+          "sha256": "8d13cdce76d9b341c2bd841d58774e7d01dc4bf49b9f8c34f2250b9d12dcdba5"
+        },
+        "fr": {
+          "path": "src/content/help/fr/settings/kitchen-display-tickets.mdx",
+          "sha256": "6fe6aacdae9d0e135700838b44b85cf2513457a995d15e0d8c0b091b53e8aac6"
+        },
+        "he": {
+          "path": "src/content/help/he/settings/kitchen-display-tickets.mdx",
+          "sha256": "6a21ed3f6ea2b663ac1b64f775422f2d46d5a85149ccffe07254f673256984c5"
+        }
+      }
+    },
+    "settings/pos-hardware": {
+      "feature": "pos-hardware",
+      "audience": "public",
+      "status": "available",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/settings/pos-hardware.mdx",
+          "sha256": "41ecdb5a6d63b9266e784389fd9189c714c2f9b6f07385791fb5e59430440762"
+        },
+        "fr": {
+          "path": "src/content/help/fr/settings/pos-hardware.mdx",
+          "sha256": "4696c73b1b20bfd076e0ece8864595a558af4d7348d9647d550666aa02bb4235"
+        },
+        "he": {
+          "path": "src/content/help/he/settings/pos-hardware.mdx",
+          "sha256": "f19f5b089bac363d5bc016ce1850d2b6afdce679ca62064d6a6af7b8c4282753"
         }
       }
     },
@@ -3436,7 +3474,8 @@
     "src/app/[restaurantId]/settings/devices/page.tsx": {
       "sha256": "e2e971cd701be17269b9d2a405516e3f56debfe1356d0174b6c48d28c94f2b70",
       "features": [
-        "device-kds"
+        "device-kds",
+        "pos-hardware"
       ]
     },
     "src/app/[restaurantId]/settings/fulfillment/page.tsx": {
@@ -13638,7 +13677,8 @@
       "source": "src/app/[restaurantId]/settings/devices/page.tsx",
       "line": 1,
       "features": [
-        "device-kds"
+        "device-kds",
+        "pos-hardware"
       ],
       "route": "/[restaurantId]/settings/devices"
     },
@@ -13648,7 +13688,8 @@
       "source": "src/app/[restaurantId]/settings/devices/page.tsx",
       "line": 1,
       "features": [
-        "device-kds"
+        "device-kds",
+        "pos-hardware"
       ],
       "labels": [
         "actions",
