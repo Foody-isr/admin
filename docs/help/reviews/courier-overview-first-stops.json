@@ -1,0 +1,24 @@
+{
+  "files": [
+    {
+      "path": "src/components/delivery/CourierItinerary.module.css",
+      "baseSha256": "132d68ba49269625665577aeea2fdb32d81bd98f6b0d62101de66bca0f1f12d4",
+      "sha256": "30f3df647988a521dc966cc17e38a86cc3fbb5f88c5b866898d74a1451cbe579",
+      "features": [
+        "delivery-dispatch"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The mobile courier overview now prioritizes the first planned stops and keeps the map view on selection. The translated courier guide covers the new layout. The procedures listed in this review do not use that layout."
+    },
+    {
+      "path": "src/components/delivery/CourierItineraryView.tsx",
+      "baseSha256": "8115e7d3ae4418096e86af931c836381ed22cb48545cf995864cceb3bb2541c8",
+      "sha256": "82f0492031cf59335cdbe7aaefff282610db6ba1943bf48d43dcab73684cc73f",
+      "features": [
+        "delivery-dispatch"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The mobile courier overview now prioritizes the first planned stops and keeps the map view on selection. The translated courier guide covers the new layout. The procedures listed in this review do not use that layout."
+    }
+  ]
+}

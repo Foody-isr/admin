@@ -584,7 +584,9 @@ function CourierRouteView({
       : undefined;
   const changeSheetPosition = (position: SheetPosition) => {
     setSheetPosition(position);
-    if (position === 'stops' && plannedRef.current) plannedRef.current.open = true;
+    if (plannedRef.current && (position === 'stops' || (position === 'overview' && route.status === 'draft'))) {
+      plannedRef.current.open = true;
+    }
     if (position === 'map') {
       setSearchOpen(false);
       setQuery('');
@@ -596,7 +598,8 @@ function CourierRouteView({
   };
   const selectStop = (stop: RouteStop, fromMap = false) => {
     setSelectedStopId(stop.id);
-    setFocusedStopId(stop.id);
+    const mobilePreview = route.status === 'draft' && window.matchMedia('(max-width: 899px)').matches;
+    setFocusedStopId(mobilePreview ? undefined : stop.id);
     setSelectionRequest((value) => value + 1);
     if (fromMap) {
       closeSearch();
@@ -606,10 +609,13 @@ function CourierRouteView({
   };
   useEffect(() => {
     if (!visible || selectionRequest === 0) return;
-    const row = scrollRef.current?.querySelector<HTMLElement>(`[data-stop-id="${selectedId}"]`);
-    // Scroll only the timeline: never move the outer page or obscure the action dock.
-    if (row && scrollRef.current)
-      scrollRef.current.scrollTop = Math.max(0, row.offsetTop - scrollRef.current.offsetTop - 8);
+    const scroll = scrollRef.current;
+    const row = scroll?.querySelector<HTMLElement>(`[data-stop-id="${selectedId}"]`);
+    if (!scroll || !row) return;
+    const bounds = scroll.getBoundingClientRect();
+    const selected = row.getBoundingClientRect();
+    if (selected.top < bounds.top) scroll.scrollTop += selected.top - bounds.top;
+    else if (selected.bottom > bounds.bottom) scroll.scrollTop += selected.bottom - bounds.bottom;
   }, [selectedId, visible, selectionRequest]);
   useEffect(() => {
     if (searchOpen) searchRef.current?.focus();
@@ -669,7 +675,12 @@ function CourierRouteView({
               </p>
               {shared && <p className={styles.summaryDate}>{serviceDay}</p>}
               <p className={styles.summarySchedule}>
-                {route.status === 'draft' && departureTime && <>{t('courierPlannedDeparture')} <bdi>{departureTime}</bdi> · </>}{stops.length} {t('deliveryPlanStops')}
+                {route.status === 'draft' && departureTime && (
+                  <span className={route.start_address ? styles.departureMetric : undefined}>
+                    {t('courierPlannedDeparture')} <bdi>{departureTime}</bdi> ·{' '}
+                  </span>
+                )}
+                {stops.length} {t('deliveryPlanStops')}
                 {route.status === 'draft' && finish && <> · {t('courierEstimatedFinish')} {finish}</>}
                 {!route.needs_recalculation && route.total_distance_m > 0 && (
                   <span className={styles.extraMetric}>
@@ -682,7 +693,7 @@ function CourierRouteView({
                   </span>
                 )}
                 {!route.needs_recalculation && route.est_duration_s > 0 && (
-                  <span className={styles.extraMetric}> · {formatEta(route.est_duration_s, t)}</span>
+                  <span className={`${styles.extraMetric} ${styles.durationMetric}`}> · {formatEta(route.est_duration_s, t)}</span>
                 )}
               </p>
             </div>
@@ -819,10 +830,12 @@ function CourierRouteView({
                 <span className={styles.plannedCount}>{plannedStops.length}</span>
                 <ChevronDownIcon className={styles.plannedChevron} aria-hidden="true" />
               </summary>
-              <ul className={styles.plannedList}>
+              <ul className={styles.plannedList} aria-label={t('courierViewPlannedStops')}>
                 {filteredStops.map((stop) => {
                   const eta = deliveryEtaWindow(route, stop, locale);
                   const order = t('orderNumber').replace('{id}', String(stop.order_id));
+                  const customer = fullPreview ? stop.customer_name : '';
+                  const address = fullPreview ? formatRouteAddress(stop) : '';
                   const status = stop.issue_reason
                     ? t(deliveryIssueLabels[stop.issue_reason])
                     : stop.status === 'delivered' ? t('stopStatusDelivered')
@@ -834,14 +847,14 @@ function CourierRouteView({
                         type="button"
                         className={styles.plannedRow}
                         aria-pressed={stop.id === selectedId}
-                        aria-label={`${t('courierSelectStop')} ${stop.sequence} · ${fullPreview && stop.customer_name ? stop.customer_name + ' · ' : ''}${order}`}
+                        aria-label={[`${t('courierSelectStop')} ${stop.sequence}`, address, customer, order].filter(Boolean).join(' · ')}
                         onClick={() => selectStop(stop)}
                       >
                         <span className={styles.sequence}>{String(stop.sequence).padStart(2, '0')}</span>
                         <span className={styles.plannedOrder}>
-                          {fullPreview && stop.customer_name ? <bdi>{stop.customer_name}</bdi> : order}
-                          {fullPreview && (stop.address || stop.city) && <span><bdi>{formatRouteAddress(stop)}</bdi></span>}
-                          {fullPreview && stop.customer_name && <span>{order}</span>}
+                          {customer ? <bdi className={styles.plannedCustomer}>{customer}</bdi> : order}
+                          {address && <span className={styles.plannedAddress}><bdi>{address}</bdi></span>}
+                          {customer && <span className={styles.plannedOrderReference}>{order}</span>}
                           {status && <span>{status}</span>}
                         </span>
                         {eta && <time dir="ltr">{fullPreview ? eta.label : eta.start}</time>}
