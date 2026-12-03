@@ -102,6 +102,10 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
   const accepted = !amended ? offer : view.accepted_offer?.id === agreement?.offer_id ? view.accepted_offer : null;
   const showOffer = !agreement || amended || canPay;
   const price = cycle ? offer[cycle] : null;
+  const signupMinor = view.standing_order_signup_minor ?? 0;
+  const standingOrder = signupMinor > 0 && !freeUpgrade && (cycle === 'monthly' || (cycle === 'annual' && renew));
+  const scheduled = view.scheduled_charge_at;
+  const stopLabel = scheduled ? c.cancelMandate : t('foodyPilotStop');
   const reset = () => { setCycle(null); setAccept(false); setRenew(false); };
 
   async function action(kind: 'pay' | 'resume' | 'verify' | 'stop' | 'pay-registered') {
@@ -118,6 +122,7 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
           offer_id: kind === 'resume' ? payment!.offer_id : offer.id, cycle: chosen, accept_terms: true,
           accept_renewal: kind === 'resume' ? (chosen === 'monthly' || !!payment?.accept_renewal)
             : freeUpgrade ? (chosen === 'monthly' || !!agreement?.renews) : renew, locale,
+          ...(standingOrder && kind === 'pay' ? { accept_standing_order: true as const } : {}),
         });
         const url = new URL(result.checkout_url);
         if (upgrade && (offer.upgrade_minor ?? 0) === 0 && url.origin === window.location.origin && url.pathname === `/${rid}/billing` && !url.search && !url.hash) {
@@ -193,10 +198,13 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
       </>}
       {payment && (payment.status !== 'paid' || !agreement) && <section className={styles.paymentNotice}>
         <ReceiptText size={20} aria-hidden="true" /><div>
-          <p role="status"><strong>{t(view.can_pay_registered_card ? 'foodyPilotCardVerified' : 'foodyPilotStatus_' + payment.status)}</strong> · <bdi>{money(payment.amount_minor)}</bdi></p>
+          <p role="status"><strong>{scheduled ? c.mandateConfirmed : payment.status === 'cancelled' ? c.mandateCancelled
+            : t(view.can_pay_registered_card ? 'foodyPilotCardVerified' : 'foodyPilotStatus_' + payment.status)}</strong> · <bdi>{money(payment.amount_minor)}</bdi></p>
+          {scheduled && <p>{c.firstDebitScheduled.replace('{date}', date(scheduled))}</p>}
           {open && <p className={styles.hint}>{t('foodyPilotRef')} <bdi>{payment.reference}</bdi></p>}
           {open && <div className={styles.actions}>
-            {view.can_pay_registered_card
+            {scheduled ? <Button variant="secondary" disabled={busy} onClick={() => setConfirmStop(true)}>{stopLabel}</Button>
+              : view.can_pay_registered_card
               ? <Button disabled={busy} onClick={() => void action('pay-registered')}>{t('foodyPilotPayRegistered').replace('{total}', money(payment.amount_minor))}</Button>
               : <Button variant="secondary" disabled={busy} onClick={() => void action('verify')}>{t('foodyPilotVerify')}</Button>}
             {view.can_resume && <Button disabled={busy} onClick={() => void action('resume')}>{t('foodyPilotResume')}</Button>}
@@ -238,18 +246,24 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
                   </span>
                   <span className={styles.optionPrice}><bdi>{money(rate.total_minor)}</bdi> <small>{t('foodyPilotGross')}</small></span>
                   <span className={styles.hint}><bdi>{money(rate.net_minor)}</bdi> {t('foodyPilotNet')} + <bdi>{money(rate.vat_minor)}</bdi> {t('foodyPilotVAT')}</span>
-                  {selectable && <span className={styles.optionNote}>{t(choice === 'monthly' ? 'foodyPilotMonthlyNote' : view.annual_renewal_enabled ? 'foodyPilotAnnualOptional' : 'foodyPilotAnnualNote')}</span>}
+                  {selectable && !upgrade && <span className={styles.optionNote}>{choice === 'monthly' && signupMinor > 0 ? c.monthlyStandingOrder
+                    : t(choice === 'monthly' ? 'foodyPilotMonthlyNote' : view.annual_renewal_enabled ? 'foodyPilotAnnualOptional' : 'foodyPilotAnnualNote')}</span>}
                 </Option>;
               })}
             </fieldset>
             {canPay && <aside className={styles.order}>
               <h3>{c.summary}</h3>
               {cycle && price ? <>
-                <div className={styles.total}><span>{c.dueNow}</span><strong><bdi>{money(upgrade ? offer.upgrade_minor! : price.total_minor)}</bdi> <small>{t('foodyPilotGross')}</small></strong></div>
+                <div className={styles.total}><span>{standingOrder ? c.firstDebit : c.dueNow}</span><strong><bdi>{money(upgrade ? offer.upgrade_minor! : price.total_minor)}</bdi> <small>{t('foodyPilotGross')}</small></strong></div>
+                {standingOrder && <>
+                  <p>{c.signupFee.replace('{amount}', money(signupMinor))}</p>
+                  <p>{(cycle === 'monthly' && !upgrade ? c.firstDebitMonthly : c.firstDebitNow)
+                    .replace('{amount}', money(upgrade ? offer.upgrade_minor! : price.total_minor))}</p>
+                </>}
                 {!!view.registration_minor && !freeUpgrade && (cycle === 'monthly' || renew) && <p>{t('foodyPilotRegistrationAmount').replace('{amount}', money(view.registration_minor)).replace('{total}', money(upgrade ? offer.upgrade_minor! : price.total_minor))}</p>}
                 <label><input type="checkbox" checked={accept} disabled={busy} onChange={e => setAccept(e.target.checked)} />{t('foodyPilotAccept')}</label>
                 {!freeUpgrade && (cycle === 'monthly' || view.annual_renewal_enabled) && <label><input type="checkbox" checked={renew} disabled={busy} onChange={e => setRenew(e.target.checked)} />{t(cycle === 'monthly' ? 'foodyPilotAuthorize' : 'foodyPilotAuthorizeAnnual').replace('{total}', money(price.total_minor))}</label>}
-                <Button type="submit" disabled={busy || !accept || cycle === 'monthly' && !freeUpgrade && !renew}>{t(freeUpgrade ? 'confirm' : 'foodyPilotPay')}</Button>
+                <Button type="submit" disabled={busy || !accept || cycle === 'monthly' && !freeUpgrade && !renew}>{standingOrder ? c.validateMandate : t(freeUpgrade ? 'confirm' : 'foodyPilotPay')}</Button>
                 {!freeUpgrade && <small className={styles.secure}><LockKeyhole size={14} aria-hidden="true" />{c.payBy}</small>}
               </> : <p>{c.selectCycle}</p>}
             </aside>}
@@ -259,7 +273,7 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
       {view.onboarding && <ModuleAccessSummary restaurantId={rid} onboarding={view.onboarding} />}
       {view.onboarding?.access.enforced && <SubscriptionAdditions rid={rid} view={view} onPrepared={next => { setView(next); reset(); }} />}
     </div>}
-    <ConfirmDialog open={confirmStop} title={t('foodyPilotStop')} description={t('foodyPilotStopHint')} confirmLabel={t('foodyPilotStop')}
+    <ConfirmDialog open={confirmStop} title={stopLabel} description={scheduled ? c.cancelMandateHint : t('foodyPilotStopHint')} confirmLabel={stopLabel}
       cancelLabel={t('cancel')} onOpenChange={next => { if (!next) setConfirmStop(false); }} onConfirm={() => void action('stop')} />
   </div>;
 }

@@ -146,6 +146,59 @@ test(`the owner can pay a private ${cycle} offer with renewal ${renewal} and ver
 });
 }
 
+test('a monthly standing order shows its first charge and can be cancelled before payment', async ({ page }) => {
+  await install(page);
+  const offer = {
+    id: 7, version: 1, title: 'Offre mensuelle de test', includes: 'Logiciel', terms: 'Conditions de test', start_date: '2026-11-09',
+    monthly: { net_minor: 59000, vat_minor: 10620, total_minor: 69620 },
+    annual: { net_minor: 649000, vat_minor: 116820, total_minor: 765820 },
+  };
+  const pending = { id: 8, offer_id: offer.id, cycle: 'monthly', reference: 'FB-mandate-test', amount_minor: 69620, status: 'pending' };
+  const initial = {
+    offer, accepted_offer: null, agreement: null, payment: null,
+    checkout_enabled: true, monthly_enabled: true, annual_renewal_enabled: true, due: true, can_resume: false,
+    standing_order_signup_minor: 1,
+  };
+  const writes: unknown[] = [];
+  await page.route('**/api/v1/restaurants/1/foody-billing**', async route => {
+    const { pathname } = new URL(route.request().url());
+    if (pathname.endsWith('/usage')) return route.fulfill({ json: { month: '2026-11', observed: {}, complete: true } });
+    if (pathname.endsWith('/checkout')) {
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({ json: { checkout_url: 'https://cst.checkout.vficloud.net/sandbox-checkout' } });
+    }
+    if (pathname.endsWith('/reconcile')) {
+      return route.fulfill({ json: { ...initial, payment: pending, scheduled_charge_at: '2026-12-09T10:00:00Z' } });
+    }
+    if (pathname.endsWith('/stop-renewal')) {
+      writes.push(pathname);
+      return route.fulfill({ json: { ...initial, payment: { ...pending, status: 'cancelled' } } });
+    }
+    expect(route.request().method()).toBe('GET');
+    return route.fulfill({ json: { ...initial, payment: writes.length ? pending : null } });
+  });
+  await page.route('https://cst.checkout.vficloud.net/sandbox-checkout', route => route.fulfill({ body: 'Sandbox checkout fixture' }));
+  await page.goto('/1/billing');
+  await page.getByRole('radio', { name: /^Mensuel/ }).check();
+  await expect(page.getByText(/Verifone prélève 0,01/)).toBeVisible();
+  await expect(page.getByText(/Foody prélèvera 696,20.*un mois après/)).toBeVisible();
+  const proceed = page.getByRole('button', { name: 'Valider le mandat avec Verifone' });
+  await expect(proceed).toBeDisabled();
+  await page.getByRole('checkbox', { name: /J’accepte cette version/ }).check();
+  await page.getByRole('checkbox', { name: /J’autorise Foody/ }).check();
+  await proceed.click();
+  await expect(page.getByText('Sandbox checkout fixture')).toBeVisible();
+  expect(writes).toEqual([{ offer_id: 7, cycle: 'monthly', accept_terms: true, accept_renewal: true, accept_standing_order: true, locale: 'fr' }]);
+  await page.goto('/1/billing?foody_billing_return=1');
+  await expect(page.getByRole('status').filter({ hasText: 'Mandat de test validé' })).toContainText('696,20');
+  await expect(page.getByText(/Premier prélèvement prévu le 9 déc. 2026/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /payer maintenant|reprendre le paiement/i })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Annuler le mandat de test' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Annuler le mandat de test' }).click();
+  await expect(page.getByText('Mandat de test annulé')).toBeVisible();
+  expect(writes).toHaveLength(2);
+});
+
 test('a CST card registration waits for the owner to pay the full subscription amount', async ({ page }) => {
   await install(page);
   const offer = {
