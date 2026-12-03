@@ -11914,13 +11914,15 @@ export type FoodyBillingView = {
   onboarding?: FoodyBillingOnboarding;
   accepted_offer: FoodyBillingOffer | null;
   agreement: { offer_id: number; cycle: FoodyBillingCycle; period_end: string; renews: boolean; card_last_four?: string } | null;
-  payment: { id: number; offer_id: number; cycle: FoodyBillingCycle; accept_renewal?: boolean; status: 'creating' | 'pending' | 'review' | 'paid' | 'failed'; amount_minor: number; reference: string } | null;
+  payment: { id: number; offer_id: number; cycle: FoodyBillingCycle; accept_renewal?: boolean; status: 'creating' | 'pending' | 'review' | 'paid' | 'failed' | 'cancelled'; amount_minor: number; reference: string } | null;
   checkout_enabled: boolean;
   monthly_enabled: boolean;
   annual_renewal_enabled?: boolean;
   due: boolean;
   can_resume: boolean;
   registration_minor?: number;
+  standing_order_signup_minor?: number;
+  scheduled_charge_at?: string;
   can_pay_registered_card?: boolean;
 };
 
@@ -11991,7 +11993,7 @@ export function selectFoodyPublicPlan(rid: number, input: {
 
 /** Authorize a specific offer version and ask for the hosted checkout URL. */
 export function startFoodyBillingCheckout(rid: number, input: {
-  offer_id: number; cycle: FoodyBillingCycle; accept_terms: true; accept_renewal: boolean; locale: string;
+  offer_id: number; cycle: FoodyBillingCycle; accept_terms: true; accept_renewal: boolean; accept_standing_order?: true; locale: string;
 }): Promise<{ checkout_url: string }> {
   return apiFetch(foodyBillingPath(rid) + '/checkout', rid, { method: 'POST', body: JSON.stringify(input) });
 }
