@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "36fdd8ef0bd788722404929c7635cdd80571d7f0",
-  "documentationRevision": "177c4caee5ffdb71a56a0c25c157abc4bb748fc8014082d1172300fc67283e37",
+  "documentationRef": "a70a9b82b385b6c0772882da3c1ad01077753a40",
+  "documentationRevision": "3b742c47bce062c8f3cd633d910e52ea5f69b43c3012881ca5db15295a797589",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -829,15 +829,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/courier-workspace.mdx",
-          "sha256": "fae8f578294ac9afd4fb980ae7ea9a05f92cf729dbb1d603725794ca465b6120"
+          "sha256": "b972c7165bc993ca7ef1e7f31754f4b4e9fe22b1338b38c843f62d1d04b05058"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/courier-workspace.mdx",
-          "sha256": "1019ba60cf4f3946479461ec3e1ad16f55d15ec9b7cd3bc5d0daa70e6de9083f"
+          "sha256": "09dede47b5640b661e20467ce73a77f0ffb12b708ad3a9cddcd1a05b7f37fd93"
         },
         "he": {
           "path": "src/content/help/he/delivery/courier-workspace.mdx",
-          "sha256": "9c7ce84a017992295648b38fe22997ba19b9d5b1888f52fe4becfe29d74cb16b"
+          "sha256": "ef8e8c189908fc4c19643689e56f34f1899681b677dba953f91400f537a04df8"
         }
       }
     },
@@ -4322,14 +4322,14 @@
       ]
     },
     "src/components/delivery/CourierItinerary.module.css": {
-      "sha256": "132d68ba49269625665577aeea2fdb32d81bd98f6b0d62101de66bca0f1f12d4",
+      "sha256": "30f3df647988a521dc966cc17e38a86cc3fbb5f88c5b866898d74a1451cbe579",
       "features": [
         "delivery-dispatch",
         "courier"
       ]
     },
     "src/components/delivery/CourierItineraryView.tsx": {
-      "sha256": "8115e7d3ae4418096e86af931c836381ed22cb48545cf995864cceb3bb2541c8",
+      "sha256": "82f0492031cf59335cdbe7aaefff282610db6ba1943bf48d43dcab73684cc73f",
       "features": [
         "delivery-dispatch",
         "courier"
