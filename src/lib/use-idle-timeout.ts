@@ -1,19 +1,20 @@
 'use client';
 
 import { useEffect } from 'react';
-import { adminSessionClock, adminSessionRemaining, logout } from './api';
+import { adminBrowserSession, adminSessionStatus, logout } from './api';
 
 const minute = 60_000;
 const sendInterval = 15_000;
+const maxTimerDelay = 2_147_483_647;
 const interactions = ['pointerdown', 'pointermove', 'keydown', 'scroll', 'touchstart'] as const;
 
 /** Records interaction and closes expired sessions, including after device sleep. */
-export function useIdleTimeout(id: string | undefined, endsAt: number | undefined) {
+export function useIdleTimeout(id: string | undefined, persistent: boolean) {
   useEffect(() => {
-    if (!id || !endsAt) return;
-    const absolute = endsAt;
+    if (!id) return;
     let active = true;
     let deadline = 0;
+    let tracksActivity = false;
     let lastInput = 0;
     let lastSend = 0;
     let sentInput = 0;
@@ -23,7 +24,7 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
     const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('foody-admin-clock-' + id);
 
     function signOut() {
-      if (!active || adminSessionClock()?.id !== id) return;
+      if (!active || adminBrowserSession()?.id !== id) return;
       active = false;
       channel?.postMessage('expired');
       // logout clears local storage synchronously and uses a keepalive request.
@@ -34,20 +35,25 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
       clearTimeout(clockTimer);
       if (!active || !deadline) return;
       const remaining = deadline - Date.now();
-      if (remaining <= 0) { void sync(true); return; }
-      clockTimer = setTimeout(() => void sync(true), remaining);
+      if (remaining <= 0) { void sync(); return; }
+      clockTimer = setTimeout(() => void sync(), Math.min(remaining, maxTimerDelay));
     }
-    async function sync(atDeadline = false) {
+    async function sync() {
       if (!active || verifying) return;
       verifying = true;
       try {
         const started = Date.now();
-        const remaining = await adminSessionRemaining();
+        const status = await adminSessionStatus();
         if (!active) return;
-        if (remaining === null || remaining <= 0 || Date.now() >= absolute) { signOut(); return; }
-        deadline = Math.min(absolute, started + remaining);
+        if (!status || status.remainingMs <= 0) { signOut(); return; }
+        tracksActivity = status.tracksActivity;
+        deadline = started + status.remainingMs;
       } catch {
-        if (!deadline || atDeadline || Date.now() >= deadline) { signOut(); return; }
+        if (!active) return;
+        if (deadline ? Date.now() >= deadline : !persistent) { signOut(); return; }
+        clearTimeout(clockTimer);
+        clockTimer = setTimeout(() => void sync(), sendInterval);
+        return;
       } finally { verifying = false; }
       if (active && deadline <= Date.now()) { signOut(); return; }
       scheduleExpiry();
@@ -60,18 +66,18 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
       const interaction = lastInput;
       sentInput = interaction;
       try {
-        const remaining = await adminSessionRemaining(Math.min(30 * minute, Math.max(0, started - interaction)));
+        const status = await adminSessionStatus(Math.min(30 * minute, Math.max(0, started - interaction)));
         if (!active) return;
-        if (remaining === null) { signOut(); return; }
-        deadline = Math.min(absolute, Math.max(deadline, started + remaining));
+        if (!status || status.remainingMs <= 0) { signOut(); return; }
+        deadline = Math.max(deadline, started + status.remainingMs);
         channel?.postMessage(deadline);
         scheduleExpiry();
-      } catch { if (Date.now() >= deadline) void sync(true); }
+      } catch { if (Date.now() >= deadline) void sync(); }
     }
     function onInteraction() {
-      if (!active || !deadline || document.visibilityState === 'hidden') return;
+      if (!active || !tracksActivity || !deadline || document.visibilityState === 'hidden') return;
       const now = Date.now();
-      if (now >= deadline) { void sync(true); return; }
+      if (now >= deadline) { void sync(); return; }
       lastInput = now;
       if (inputTimer !== undefined) return;
       const delay = Math.max(0, lastSend + sendInterval - now);
@@ -83,7 +89,7 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
       else if (inputTimer !== undefined) { clearTimeout(inputTimer); void sendActivity(); }
     }
     function onStorage() {
-      if (active && adminSessionClock()?.id !== id) { active = false; window.location.replace('/login'); }
+      if (active && adminBrowserSession()?.id !== id) { active = false; window.location.replace('/login'); }
     }
     if (channel) channel.onmessage = ({ data }) => {
       if (data === 'expired') { onStorage(); if (active) void sync(); }
@@ -104,5 +110,5 @@ export function useIdleTimeout(id: string | undefined, endsAt: number | undefine
       window.removeEventListener('storage', onStorage);
       channel?.close();
     };
-  }, [id, endsAt]);
+  }, [id, persistent]);
 }

@@ -2431,52 +2431,82 @@ export function tokenTimeToExpiryMs(): number | null {
   return exp === null ? null : exp * 1000 - Date.now();
 }
 
-/** Identifies a browser session across token refreshes without sharing its credential. */
-export function adminSessionClock(): { id: string; endsAt: number } | null {
-  const token = getToken();
-  const claims = token && parseJwtClaims(token);
-  if (!claims || typeof claims.admin_sid !== 'string' || typeof claims.auth_time !== 'number') return null;
-  return { id: claims.admin_sid, endsAt: (claims.auth_time + 24 * 3600) * 1000 };
+/** Identifies the current browser session across access-token refreshes. */
+export function adminBrowserSession(reference = getToken()): { id: string; persistent: boolean } | undefined {
+  const claims = reference ? parseJwtClaims(reference) : null;
+  if (typeof claims?.admin_sid !== 'string') return undefined;
+  return { id: claims.admin_sid, persistent: claims.admin_persistent === true };
 }
 
 /** Reads the remaining session time, or reports the age of a real interaction. */
-export async function adminSessionRemaining(elapsedMs?: number): Promise<number | null> {
-  const token = getToken();
+export async function adminSessionStatus(elapsedMs?: number): Promise<{ remainingMs: number; tracksActivity: boolean } | null> {
+  let token = getToken();
   if (!token) return null;
-  const response = await portalRequest(API_URL, API_URL + '/api/v1/auth/portal-session/activity', {
+  const ttl = tokenTimeToExpiryMs();
+  const needsRenewal = ttl !== null && ttl <= 0;
+  if (needsRenewal) {
+    token = await renewBrowserSession();
+    if (!token) return null;
+  }
+  const request = (reference: string) => portalRequest(API_URL, API_URL + '/api/v1/auth/portal-session/activity', {
     method: elapsedMs === undefined ? 'GET' : 'POST',
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    headers: { Authorization: 'Bearer ' + reference, 'Content-Type': 'application/json' },
     body: elapsedMs === undefined ? undefined : JSON.stringify({ elapsed_ms: elapsedMs }),
     signal: AbortSignal.timeout(5000),
   });
+  let response = await request(token);
+  if (response.status === 401 && !needsRenewal) {
+    token = await renewBrowserSession();
+    if (!token) return null;
+    response = await request(token);
+  }
   if (response.status === 401 || response.status === 403) return null;
   if (!response.ok) throw new Error('Session status unavailable');
-  const { remaining_ms: remaining } = await response.json();
-  if (!Number.isFinite(remaining) || remaining < 0) throw new Error('Invalid session deadline');
-  return remaining;
+  const { remaining_ms, tracks_activity } = await response.json();
+  if (!Number.isFinite(remaining_ms) || remaining_ms < 0) throw new Error('Invalid session deadline');
+  return { remainingMs: remaining_ms, tracksActivity: tracks_activity !== false };
 }
 
-/** Swaps the current (possibly recently-expired) token for a fresh one via the
- *  server's refresh endpoint, keeping the same remember-me store. Returns the
- *  new token, or null when refresh isn't possible (no session, beyond the 7-day
- *  grace window, user removed, or offline) — callers treat null as "log out". */
-export async function refreshToken(): Promise<string | null> {
+let pendingRefresh: { token: string; result: Promise<string | null> } | undefined;
+
+async function renewBrowserSession(): Promise<string | null> {
   const token = getToken();
   const user = getStoredUser();
   if (!token || !user) return null;
-  try {
+  if (pendingRefresh?.token === token) return pendingRefresh.result;
+  const result = (async () => {
     const res = await portalRequest(API_URL, `${API_URL}/api/v1/auth/refresh`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return null;
+    if (res.status === 401 || res.status === 403) return null;
+    if (!res.ok) throw new Error('Session renewal unavailable');
     const data = await res.json();
-    if (!isPortalSession(data?.token) || getToken() !== token) return null;
+    if (!isPortalSession(data?.token)) return null;
+    const current = getToken();
+    if (current !== token) {
+      const id = adminBrowserSession(token)?.id;
+      return id && current && adminBrowserSession(current)?.id === id ? current : null;
+    }
     const remember = readAuthValue(REMEMBER_KEY) !== '0';
     const claims = parseJwtClaims(data.token);
     const rids = (claims?.restaurant_ids as number[]) ?? getStoredRestaurantIds();
     persistSession(data.token, user, rids, remember);
     return data.token;
+  })();
+  pendingRefresh = { token, result };
+  try {
+    return await result;
+  } finally {
+    if (pendingRefresh?.result === result) pendingRefresh = undefined;
+  }
+}
+
+/** Refreshes the access token while the server still recognizes the browser session. */
+export async function refreshToken(): Promise<string | null> {
+  try {
+    return await renewBrowserSession();
   } catch {
     return null;
   }
@@ -2972,7 +3002,6 @@ export function canAccessAdmin(user: User | null, restaurantIds: number[]): bool
 export async function login(
   email: string,
   password: string,
-  remember = true,
   mfa?: MFAPrompt,
   secondFactor?: { enable: boolean; locale: string },
 ): Promise<LoginResponse> {
@@ -2990,8 +3019,8 @@ export async function login(
     throw new Error('Access denied. Your account is not linked to any restaurant.');
   }
 
-  const session = await bindPortalSession(API_URL, data.token, remember);
-  persistSession(session, data.user, restaurantIds, remember);
+  const session = await bindPortalSession(API_URL, data.token, true);
+  persistSession(session, data.user, restaurantIds, true);
 
   return { token: session, user: data.user, restaurant_ids: restaurantIds };
 }
@@ -3198,7 +3227,7 @@ export async function registerPasskey(name: string): Promise<PasskeyCredential> 
 
 /** Password-less, usernameless sign-in: the device offers the passkeys for this
  *  site and the user picks one with Face ID — no email needed. */
-export async function loginWithPasskey(remember = true, mfa?: MFAPrompt): Promise<LoginResponse> {
+export async function loginWithPasskey(mfa?: MFAPrompt): Promise<LoginResponse> {
   const begin = await apiFetch<{ options: { publicKey: PasskeyAuthOptions }; session_id: string }>(
     '/api/v1/auth/webauthn/login/begin',
     undefined,
@@ -3216,8 +3245,8 @@ export async function loginWithPasskey(remember = true, mfa?: MFAPrompt): Promis
   if (!canAccessAdmin(data.user, restaurantIds)) {
     throw new Error('Access denied. Your account is not linked to any restaurant.');
   }
-  const session = await bindPortalSession(API_URL, data.token, remember);
-  persistSession(session, data.user, restaurantIds, remember);
+  const session = await bindPortalSession(API_URL, data.token, true);
+  persistSession(session, data.user, restaurantIds, true);
   markPasskeyOnDevice();
   return { token: session, user: data.user, restaurant_ids: restaurantIds };
 }

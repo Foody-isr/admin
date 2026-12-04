@@ -722,7 +722,7 @@ src/
 - Login at `/login` with email + password
 - A 202 response opens the authenticator step. Restaurant selection uses the completed sign-in and the account's restaurant assignments. Superadmin access is explicit.
 - A tab left on the sign-in form across a release checks the current page before submitting a password or starting passkey sign-in. If it refreshes, enter your details on the refreshed page.
-- The API binds the encrypted session reference to a Secure HttpOnly cookie. Remember me controls persistence. Existing sessions require a fresh sign-in after this upgrade.
+- New restaurant sign-ins with a password or passkey alone resume automatically in the same browser for up to 30 days. The API binds the encrypted reference to a Secure HttpOnly cookie and checks the current account when renewing its access token. Admin sessions verified with a second factor expire after 30 minutes idle or 24 hours from sign-in. Deploy API migration 373 before this Admin version.
 - All API calls send `Authorization: Bearer <token>` and `X-Restaurant-ID: <id>` header
 - Multi-restaurant support: `restaurant_ids` array in JWT payload drives the restaurant picker
 

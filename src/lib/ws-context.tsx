@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from 'react';
 import { workspaceVisitId } from '@/lib/portal-session';
-import { API_URL, getToken } from '@/lib/api';
+import { API_URL, adminBrowserSession, getToken, refreshToken, tokenTimeToExpiryMs } from '@/lib/api';
 
 export interface WsEvent {
   type: string;
@@ -43,14 +43,26 @@ export function WsProvider({ restaurantId, children }: { restaurantId: number; c
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pingTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const disposed = useRef(false);
+  const connectAttempt = useRef(0);
 
-  const connect = useCallback(() => {
+  const connect = useCallback(async () => {
     if (disposed.current) return;
 
-    const token = getToken();
+    const attempt = ++connectAttempt.current;
+    let token = getToken();
     if (!token || !restaurantId) {
       setStatus('disconnected');
       return;
+    }
+    const ttl = tokenTimeToExpiryMs();
+    if (adminBrowserSession(token)?.persistent && ttl !== null && ttl <= 0) {
+      token = await refreshToken();
+      if (disposed.current || connectAttempt.current !== attempt) return;
+      if (!token) {
+        setStatus('disconnected');
+        scheduleReconnect();
+        return;
+      }
     }
 
     setStatus('connecting');
@@ -87,6 +99,8 @@ export function WsProvider({ restaurantId, children }: { restaurantId: number; c
     };
 
     ws.onclose = () => {
+      if (wsRef.current !== ws) return;
+      wsRef.current = null;
       cleanup();
       if (!disposed.current) {
         setStatus('disconnected');
@@ -117,14 +131,14 @@ export function WsProvider({ restaurantId, children }: { restaurantId: number; c
     const delay = Math.min(Math.pow(2, retryCount.current) * 1000, 30000);
     retryCount.current++;
     retryTimer.current = setTimeout(() => {
-      connect();
+      void connect();
     }, delay);
   }, [connect]);
 
   useEffect(() => {
     disposed.current = false;
     retryCount.current = 0;
-    connect();
+    void connect();
 
     return () => {
       disposed.current = true;

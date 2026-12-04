@@ -11,7 +11,7 @@ import { PasswordField } from '@/components/PasswordField';
 import FoodyLogo from '@/components/brand/FoodyLogo';
 import {
   ApiError, login, loginWithPasskey, passkeysSupported, isAuthenticated,
-  getStoredRestaurantIds, getStoredUser, canAccessAdmin, logout,
+  adminSessionStatus, getStoredRestaurantIds, getStoredUser, canAccessAdmin, logout,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { restaurantHomePath } from '@/lib/courier-access';
@@ -41,34 +41,44 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordStep, setPasswordStep] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [restoring, setRestoring] = useState(true);
   const [enableEmailMFA, setEnableEmailMFA] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [passkeyAvailable, setPasskeyAvailable] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const emailStateMismatch = useRef(false);
-  const busy = loading || passkeyLoading;
+  const busy = restoring || loading || passkeyLoading;
   const contactUrl = `https://foody-pos.co.il/${locale}/contact`;
 
   useEffect(() => {
-    if (!isAuthenticated()) return;
-    const user = getStoredUser();
-    const restaurantIds = getStoredRestaurantIds();
-    if (!canAccessAdmin(user, restaurantIds)) {
-      logout();
+    if (!isAuthenticated()) {
+      setRestoring(false);
       return;
     }
-    const billingPath = invitedBillingPath(restaurantIds);
-    if (billingPath) {
-      router.replace(billingPath);
-    } else if (user?.role === 'superadmin') {
-      router.replace('/select-restaurant');
-    } else if (restaurantIds.length === 1) {
-      router.replace(restaurantHomePath(restaurantIds[0], user?.role ?? ''));
-    } else if (restaurantIds.length > 1) {
-      router.replace('/select-restaurant');
-    }
+    let active = true;
+    void (async () => {
+      try {
+        const status = await adminSessionStatus();
+        if (!active) return;
+        const user = getStoredUser();
+        const restaurantIds = getStoredRestaurantIds();
+        if (!status || status.remainingMs <= 0 || !canAccessAdmin(user, restaurantIds)) {
+          await logout();
+          if (active) setRestoring(false);
+          return;
+        }
+        const billingPath = invitedBillingPath(restaurantIds);
+        const destination = user?.role === 'superadmin' || restaurantIds.length > 1
+          ? '/select-restaurant' : restaurantHomePath(restaurantIds[0], user?.role ?? '');
+        router.replace(billingPath ?? destination);
+        return;
+      } catch {
+        // Keep the saved binding if the API could not confirm its state.
+      }
+      if (active) setRestoring(false);
+    })();
+    return () => { active = false; };
   }, [router]);
 
   useEffect(() => {
@@ -104,7 +114,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (await refreshOutdatedLogin()) return;
-      const { restaurant_ids, user } = await login(submittedEmail.trim(), submittedPassword, remember, mfa.prompt, { enable: enableEmailMFA && !fiscalOnly, locale });
+      const { restaurant_ids, user } = await login(submittedEmail.trim(), submittedPassword, mfa.prompt, { enable: enableEmailMFA && !fiscalOnly, locale });
       routeAfterLogin(restaurant_ids, user.role);
     } catch (reason: unknown) {
       reportRequestFailure('login', reason instanceof ApiError ? 'http_error' : reason instanceof TypeError || (reason as Error | null)?.name === 'TimeoutError' ? 'transport_error' : 'client_error', {
@@ -125,7 +135,7 @@ export default function LoginPage() {
     setPasskeyLoading(true);
     try {
       if (await refreshOutdatedLogin()) return;
-      const { restaurant_ids, user } = await loginWithPasskey(remember, mfa.prompt);
+      const { restaurant_ids, user } = await loginWithPasskey(mfa.prompt);
       routeAfterLogin(restaurant_ids, user.role);
     } catch (reason: unknown) {
       const name = (reason as { name?: string })?.name;
@@ -157,41 +167,39 @@ export default function LoginPage() {
         <div className={styles.brand}><FoodyLogo variant="lockup" width={90} /></div>
         <div className={styles.formContent}>
           <h1 id="login-heading">{t(passwordStep ? 'loginPasswordTitle' : 'signIn')}</h1>
-          <p className={styles.intro}>{t('loginNewToFoody')} <a href={contactUrl}>{t('loginGetStarted')}</a></p>
-          {error && <p id="login-error" className={styles.error} role="alert">{error}</p>}
-          <form onSubmit={handleSubmit} aria-busy={busy} aria-describedby={error ? 'login-error' : undefined}>
-            <div className={`${styles.emailField} ${passwordStep ? styles.emailReadonly : ''}`}>
-              <input id="login-email" name="email" type="email" autoComplete="username" autoCapitalize="none"
-                spellCheck={false} dir="ltr" placeholder=" " required value={email} readOnly={passwordStep}
-                disabled={busy} onChange={event => setEmail(event.target.value)} />
-              <label htmlFor="login-email">{t('email')}</label>
-              {passwordStep && <button type="button" className={styles.editEmail} onClick={editEmail} disabled={busy}>{t('edit')}</button>}
-            </div>
-            {passwordStep && <>
-              <div className={styles.passwordField}>
-                <PasswordField id="login-password" name="password" label={t('password')} autoComplete="current-password"
-                  value={password} onChange={event => setPassword(event.target.value)} autoFocus required disabled={busy} />
+          {restoring ? <p role="status">{t('loading')}</p> : <>
+            <p className={styles.intro}>{t('loginNewToFoody')} <a href={contactUrl}>{t('loginGetStarted')}</a></p>
+            {error && <p id="login-error" className={styles.error} role="alert">{error}</p>}
+            <form onSubmit={handleSubmit} aria-busy={busy} aria-describedby={error ? 'login-error' : undefined}>
+              <div className={`${styles.emailField} ${passwordStep ? styles.emailReadonly : ''}`}>
+                <input id="login-email" name="email" type="email" autoComplete="username" autoCapitalize="none"
+                  spellCheck={false} dir="ltr" placeholder=" " required value={email} readOnly={passwordStep}
+                  disabled={busy} onChange={event => setEmail(event.target.value)} />
+                <label htmlFor="login-email">{t('email')}</label>
+                {passwordStep && <button type="button" className={styles.editEmail} onClick={editEmail} disabled={busy}>{t('edit')}</button>}
               </div>
-              {!fiscalOnly && <label className={styles.remember}>
-                <input type="checkbox" checked={enableEmailMFA} onChange={event => setEnableEmailMFA(event.target.checked)} disabled={busy} />
-                {t('mfaEmailOptIn')}
-              </label>}
-              <label className={styles.remember}>
-                <input type="checkbox" checked={remember} onChange={event => setRemember(event.target.checked)} disabled={busy} />
-                {t('rememberMe')}
-              </label>
+              {passwordStep && <>
+                <div className={styles.passwordField}>
+                  <PasswordField id="login-password" name="password" label={t('password')} autoComplete="current-password"
+                    value={password} onChange={event => setPassword(event.target.value)} autoFocus required disabled={busy} />
+                </div>
+                {!fiscalOnly && <label className={styles.remember}>
+                  <input type="checkbox" checked={enableEmailMFA} onChange={event => setEnableEmailMFA(event.target.checked)} disabled={busy} />
+                  {t('mfaEmailOptIn')}
+                </label>}
+              </>}
+              <button type="submit" className={styles.primaryButton} disabled={busy}>
+                {loading ? t('signingIn') : t(passwordStep ? 'signIn' : 'continue')}
+              </button>
+            </form>
+            <Link href="/forgot-password" className={styles.forgotPassword}>{t('forgotStaffPassword')}</Link>
+            {passkeyAvailable && <>
+              <div className={styles.separator}><span>{t('or')}</span></div>
+              <button type="button" className={styles.passkeyButton} disabled={busy} onClick={handlePasskeyLogin}>
+                <span className={styles.passkeyIcon} aria-hidden="true"><UserRound /><KeyRound /></span>
+                {passkeyLoading ? t('signingIn') : t('loginWithPasskey')}
+              </button>
             </>}
-            <button type="submit" className={styles.primaryButton} disabled={busy}>
-              {loading ? t('signingIn') : t(passwordStep ? 'signIn' : 'continue')}
-            </button>
-          </form>
-          <Link href="/forgot-password" className={styles.forgotPassword}>{t('forgotStaffPassword')}</Link>
-          {passkeyAvailable && <>
-            <div className={styles.separator}><span>{t('or')}</span></div>
-            <button type="button" className={styles.passkeyButton} disabled={busy} onClick={handlePasskeyLogin}>
-              <span className={styles.passkeyIcon} aria-hidden="true"><UserRound /><KeyRound /></span>
-              {passkeyLoading ? t('signingIn') : t('loginWithPasskey')}
-            </button>
           </>}
         </div>
         <div className={styles.preferences}>
