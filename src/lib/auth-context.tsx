@@ -6,15 +6,15 @@ import {
   getStoredUser,
   getStoredRestaurantIds,
   isAuthenticated,
+  adminBrowserSession,
   canAccessAdmin,
   logout as apiLogout,
   refreshToken,
   tokenTimeToExpiryMs,
 } from '@/lib/api';
 
-// Refresh the JWT when it has this little life left (or is already expired but
-// still inside the server's 7-day grace window), so authenticated pages never
-// hit a 401 on load and the session keeps rolling forward with normal use.
+// Refresh the access token before opening or resuming the workspace. The API
+// still enforces the browser session deadline and checks current access.
 const REFRESH_THRESHOLD_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 function shouldRefresh(): boolean {
@@ -50,9 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (async () => {
       if (isAuthenticated()) {
         // Roll the session forward before pages fire their first authenticated
-        // request. If refresh fails, the token is beyond the grace window
-        // (or revoked) — drop to logged-out so the guard sends us to /login.
-        if (shouldRefresh() && !(await refreshToken())) {
+        // request. The server checks whether the saved browser can still renew.
+        if (shouldRefresh() && !(await refreshToken()) && !adminBrowserSession()?.persistent) {
           apiLogout();
           if (!cancelled) setLoading(false);
           return;
