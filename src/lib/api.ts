@@ -11951,6 +11951,7 @@ export type FoodyBillingView = {
   can_resume: boolean;
   registration_minor?: number;
   standing_order_signup_minor?: number;
+  monthly_first_charge_on_signup?: boolean;
   scheduled_charge_at?: string;
   can_pay_registered_card?: boolean;
 };
@@ -12022,7 +12023,8 @@ export function selectFoodyPublicPlan(rid: number, input: {
 
 /** Authorize a specific offer version and ask for the hosted checkout URL. */
 export function startFoodyBillingCheckout(rid: number, input: {
-  offer_id: number; cycle: FoodyBillingCycle; accept_terms: true; accept_renewal: boolean; accept_standing_order?: true; locale: string;
+  offer_id: number; cycle: FoodyBillingCycle; accept_terms: true; accept_renewal: boolean; accept_standing_order?: true;
+  accept_first_charge_on_signup?: true; locale: string;
 }): Promise<{ checkout_url: string }> {
   return apiFetch(foodyBillingPath(rid) + '/checkout', rid, { method: 'POST', body: JSON.stringify(input) });
 }
