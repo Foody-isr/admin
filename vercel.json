@@ -6,7 +6,7 @@
   "rewrites": [
     {
       "source": "/:path*",
-      "destination": "https://admin-9304vsjoo-mickaz.vercel.app/:path*"
+      "destination": "https://admin-odj5ypj9n-mickaz.vercel.app/:path*"
     }
   ],
   "redirects": [
