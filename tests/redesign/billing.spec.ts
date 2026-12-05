@@ -159,6 +159,7 @@ test('a monthly standing order shows its first charge and can be cancelled befor
     checkout_enabled: true, monthly_enabled: true, annual_renewal_enabled: true, due: true, can_resume: false,
     standing_order_signup_minor: 1,
   };
+  let firstChargeOnSignupAvailable = false;
   const writes: unknown[] = [];
   await page.route('**/api/v1/restaurants/1/foody-billing**', async route => {
     const { pathname } = new URL(route.request().url());
@@ -175,20 +176,26 @@ test('a monthly standing order shows its first charge and can be cancelled befor
       return route.fulfill({ json: { ...initial, payment: { ...pending, status: 'cancelled' } } });
     }
     expect(route.request().method()).toBe('GET');
-    return route.fulfill({ json: { ...initial, payment: writes.length ? pending : null } });
+    return route.fulfill({ json: { ...initial, payment: writes.length ? pending : null,
+      ...(firstChargeOnSignupAvailable ? { monthly_first_charge_on_signup: true } : {}) } });
   });
   await page.route('https://cst.checkout.vficloud.net/sandbox-checkout', route => route.fulfill({ body: 'Sandbox checkout fixture' }));
   await page.goto('/1/billing');
   await page.getByRole('radio', { name: /^Mensuel/ }).check();
   await expect(page.getByText(/Verifone prélève 0,01/)).toBeVisible();
   await expect(page.getByText(/Foody prélèvera 696,20.*un mois après/)).toBeVisible();
+  firstChargeOnSignupAvailable = true;
+  await page.reload();
+  await page.getByRole('radio', { name: /^Mensuel/ }).check();
+  await expect(page.getByText(/Foody prélèvera 696,20.*le jour de la validation/)).toBeVisible();
   const proceed = page.getByRole('button', { name: 'Valider le mandat avec Verifone' });
   await expect(proceed).toBeDisabled();
   await page.getByRole('checkbox', { name: /J’accepte cette version/ }).check();
-  await page.getByRole('checkbox', { name: /J’autorise Foody/ }).check();
+  await page.getByRole('checkbox', { name: /J’autorise Foody.*le jour de la validation/ }).check();
   await proceed.click();
   await expect(page.getByText('Sandbox checkout fixture')).toBeVisible();
-  expect(writes).toEqual([{ offer_id: 7, cycle: 'monthly', accept_terms: true, accept_renewal: true, accept_standing_order: true, locale: 'fr' }]);
+  expect(writes).toEqual([{ offer_id: 7, cycle: 'monthly', accept_terms: true, accept_renewal: true,
+    accept_standing_order: true, accept_first_charge_on_signup: true, locale: 'fr' }]);
   await page.goto('/1/billing?foody_billing_return=1');
   await expect(page.getByRole('status').filter({ hasText: 'Mandat de test validé' })).toContainText('696,20');
   await expect(page.getByText(/Premier prélèvement prévu le 9 déc. 2026/)).toBeVisible();
