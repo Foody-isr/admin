@@ -80,6 +80,11 @@ test('cashier keeps PIN validation and can retry a duplicate code on the same in
   await passwordAndProfile(page);
   await page.locator('form button[type="submit"]').click();
   await expect(page.locator('#setup-posPin')).toBeVisible();
+  await expect(page.locator('#setup-posPin')).toHaveAttribute('maxlength', '4');
+  await expect(page.locator('#setup-confirmPosPin')).toHaveAttribute('maxlength', '4');
+  await page.locator('#setup-posPin').fill('482');
+  await page.locator('#setup-confirmPosPin').fill('482');
+  await expect(page.locator('form button[type="submit"]')).toBeDisabled();
   await page.locator('#setup-posPin').fill('4821');
   await page.locator('#setup-confirmPosPin').fill('5932');
   await expect(page.locator('form button[type="submit"]')).toBeDisabled();
