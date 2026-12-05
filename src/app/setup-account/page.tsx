@@ -15,6 +15,8 @@ type PosPlatform = 'ipad' | 'macos' | 'both';
 type SetupStep = 'stepPassword' | 'stepYourInfo' | 'stepPOSCode' | 'stepRestaurant' | 'stepPOS';
 type InviteState = { data: ValidateInviteResponse } | { error: string; retry?: boolean };
 
+const POS_PIN_LENGTH = 4;
+
 function setupErrorKey(error: unknown): string | undefined {
   const codes: Record<string, string> = {
     setup_invite_invalid: 'invalidOrExpiredInvitation',
@@ -27,6 +29,7 @@ function setupErrorKey(error: unknown): string | undefined {
     setup_permissions_changed: 'setupPermissionsChanged',
     setup_password_too_long: 'setupPasswordTooLong',
     'POS code must contain 4 to 6 digits': 'setupPOSCodeInvalid',
+    'POS code must contain exactly 4 digits': 'setupPOSCodeInvalid',
     'this POS code is already used in the restaurant': 'setupPOSCodeInUse',
     'Sign-in cancelled': 'mfaSetupResume',
   };
@@ -135,7 +138,7 @@ function ActivationForm({ token, invite }: { token: string; invite: ValidateInvi
   const eligible = {
     stepPassword: Array.from(password).length >= 8 && password === confirmation && !passwordTooLong,
     stepYourInfo: Boolean(fullName.trim()),
-    stepPOSCode: /^\d{4,6}$/.test(pin) && pin === pinConfirmation,
+    stepPOSCode: pin.length === POS_PIN_LENGTH && pin === pinConfirmation,
     stepRestaurant: Boolean(restaurantName.trim()),
     stepPOS: Boolean(posPlatform),
   }[step];
@@ -264,12 +267,12 @@ function ActivationForm({ token, invite }: { token: string; invite: ValidateInvi
           </div>
         </div>}
         {step === 'stepPOSCode' && <div className="setup-fields">
-          <PasswordField id="setup-posPin" label={t('posCode')} name="posPin" inputMode="numeric" pattern="[0-9]*" dir="ltr" autoComplete="off" required maxLength={6}
+          <PasswordField id="setup-posPin" label={t('posCode')} name="posPin" inputMode="numeric" pattern="[0-9]{4}" dir="ltr" autoComplete="off" required maxLength={POS_PIN_LENGTH}
             aria-describedby="setup-step-hint" className="text-center tracking-[0.25em]" value={pin} disabled={loading}
-            onChange={event => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} />
-          <PasswordField id="setup-confirmPosPin" label={t('confirmPOSCode')} name="confirmPosPin" inputMode="numeric" pattern="[0-9]*" dir="ltr" autoComplete="off" required maxLength={6}
+            onChange={event => setPin(event.target.value.replace(/\D/g, '').slice(0, POS_PIN_LENGTH))} />
+          <PasswordField id="setup-confirmPosPin" label={t('confirmPOSCode')} name="confirmPosPin" inputMode="numeric" pattern="[0-9]{4}" dir="ltr" autoComplete="off" required maxLength={POS_PIN_LENGTH}
             className="text-center tracking-[0.25em]" value={pinConfirmation} disabled={loading}
-            onChange={event => setPinConfirmation(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            onChange={event => setPinConfirmation(event.target.value.replace(/\D/g, '').slice(0, POS_PIN_LENGTH))}
             error={pinConfirmation && pin !== pinConfirmation ? t('posCodesMismatch') : undefined} />
         </div>}
         {step === 'stepRestaurant' && <div className="setup-fields">

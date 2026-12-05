@@ -1,0 +1,28 @@
+{
+  "files": [
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "acfa555dc56cac3d251ec188fee896cbb416a2e5c2cca11dda08ab6374ca74af",
+      "baseSha256": "03a80576dfd2c79cc2c99024d581fb3669dbaf69ccce2f7956587245e0a76ef2",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "google-account-setup",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections",
+        "whatsapp"
+      ],
+      "reason": "Seuls les libellés associés à la création du code à quatre chiffres et au message d'aide de la première connexion sont modifiés dans les trois langues."
+    }
+  ]
+}
