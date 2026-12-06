@@ -1,0 +1,121 @@
+{
+  "reviewedAt": "2026-12-06",
+  "files": [
+    {
+      "path": "src/components/website-v3/CampaignRuntimeContext.tsx",
+      "baseSha256": "94fbbc755a357f553c798d08c6444f9c3b5d22a23aa47d04ec9db6861fbca2d1",
+      "sha256": "f4823e8bca4ebffc79696b661c99700334f9d50ebff45836100f9fabd5a2c7e4",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The Kitchen Story gallery checks for the bundle containing its video. The general site customization guide covers how to open the editor and preview or publish a draft."
+    },
+    {
+      "path": "src/components/website-v3/SectionContentEditors.tsx",
+      "baseSha256": "a4fd54e351b3fc3d473036b16fc82443f273afb2434319d79a9106833ffb40bb",
+      "sha256": "7296ffbfc4769c9704f733c5c529296f4c7947c94c22d7637276aee3b26e1ff0",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Image previews resolve relative Foody Web theme assets. The general guide covers how to select a section, upload its content and publish the final draft."
+    },
+    {
+      "path": "src/components/website-v3/SiteDesign.tsx",
+      "baseSha256": "7b37da3804613e41d904e3fa815836c9a51c9a3c40215fd45573b6ad5b80db40",
+      "sha256": "dff05aaa39dcc7a5765602aa52e6bf709ff5ff554ab323e3c050ecf0ebb837c9",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The updated design and media guides describe the example video. The general site customization guide covers opening the editor and starting an appearance change."
+    },
+    {
+      "path": "src/components/website-v3/VideoUploadField.tsx",
+      "baseSha256": "3ca8bbb3c7b61a845549c80f5d71ab6c299dfdd943ddd98a012f0d5450e7ffd1",
+      "sha256": "ce088643a34c0240132795490f6214fe99dd359e571310fa3d595cfb77a94c1e",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The inspector can play bundled theme assets from Foody Web. The general site customization procedure uses the existing edit, preview and publish workflow."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "2afe51b6832283a466c73bcf43db8dd1bf26f4021d272e56c38ee96e6cc95cdf",
+      "sha256": "f2c6a8977b9e3436a0fb9c4fd5d5d3ec470720e41c76a22801faef7870d3e62b",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The changed strings supply the Kitchen Story sample heading and description. Each of the listed feature guides documents separate controls and terminology."
+    },
+    {
+      "path": "src/lib/website-v3/preview-origin.ts",
+      "baseSha256": "e1126ef256d002de8d82fa534e9317f9cfd47f0faa412c97e9b7dd4adb37e908",
+      "sha256": "7ca33f44155b4c6a6bb3d72389beff2cc7771b2b000efe31ee091d66d242a999",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new resolver loads bundled media in the inspector from the selected guest site. The general guide describes the same editor entry and preview controls."
+    },
+    {
+      "path": "src/lib/website-v3/restaurant-theme-blueprints.ts",
+      "baseSha256": "2ab2cd53ad093e0a3a35820bea70287a0897c0b7cd494db034afaa67216b9a32",
+      "sha256": "86f7107c0b98de4e19f2bd1a092c55993d6ee6e4ceab6943bdef9cd40c5d40fa",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The Kitchen Story recipe now builds a standard banner with a cover video. The general setup guide covers the editor and its preview and publish actions."
+    },
+    {
+      "path": "src/lib/website-v3/restaurant-theme-media.json",
+      "baseSha256": "91cf4c616ec53625f98b063215fa5c3ad23ce263f443cab0fb008e985bf88e99",
+      "sha256": "c83f49d684d7215f907294af585e7b66e1c40c2068e0d09801a5c591cb2b3f94",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new clip and poster are bundled assets for the Kitchen Story example. The example and media replacement steps are covered by the design and media guides."
+    },
+    {
+      "path": "src/lib/website-v3/restaurant-themes.ts",
+      "baseSha256": "86f63a60ce6b4c7ecfee9624d2c7bb42bf974ab162b33c376841de9e1d848009",
+      "sha256": "539ba81ee60a4de06632874edfedc4d7ba4428ff77e9d1b1322829d2ee0cc00b",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The Kitchen Story composition applies the video to the homepage banner. The general site customization guide covers the preview and draft publication workflow."
+    },
+    {
+      "path": "src/lib/website-v3/runtime-capabilities.ts",
+      "baseSha256": "dbfe59cf2cf7ba32d4376cd05e0b5524f77b2e6c967207d0d65f65657ccc6d56",
+      "sha256": "ddf3bc30a15d80718b9c291df67a9fd696d8b09901562e30400f0e584b972ff1",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The additional capability applies to the bundled Kitchen Story clip. The generic editor setup and availability instructions apply to the main customization workflow."
+    }
+  ]
+}
