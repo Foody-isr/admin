@@ -6,7 +6,6 @@ import {
   record,
 } from "../restaurant-themes";
 import { DEFAULT_THEME_COPY } from "../restaurant-theme-blueprints";
-import { campaignSlidesForSection } from "../campaign";
 import { publicAddressForPage } from "../url-model";
 import { normalizeDraftState } from "../state";
 import { recordDraftEdit, travelDraftHistory } from "../history";
@@ -59,7 +58,6 @@ const state = () =>
     ],
   });
 let id = 0;
-const fullSiteThemes = RESTAURANT_THEMES.filter(theme => theme.id !== "kitchen-story");
 const options = {
   allPages: false,
   compose: false,
@@ -70,33 +68,6 @@ const options = {
   cta: "Order",
   createId: () => `section-${++id}`,
 };
-test("Kitchen Story composes editable chapters without replacing commerce or site navigation", () => {
-  const before = state();
-  before.config.nav_layout = { links: [{ id: "contact", url: "/contact" }] };
-  const theme = RESTAURANT_THEMES.find(entry => entry.id === "kitchen-story")!;
-  const next = applyRestaurantTheme(before, theme, { ...options, compose: true });
-  const hero = next.sections.find(section => section.id === 8)!;
-  const chapters = campaignSlidesForSection(hero);
-  assert.equal(hero.settings.campaign_presentation, "scroll_story");
-  assert.equal(chapters.length, 4);
-  assert.equal(chapters[0].cta_link, "/order");
-  assert.equal(chapters[3].cta_link, "/order");
-  assert.match(chapters[3].image_url, /margherita\.webp$/);
-  assert.deepEqual(next.pages[1], before.pages[1]);
-  assert.deepEqual(next.config.nav_layout, before.config.nav_layout);
-  assert.deepEqual(next.config.checkout_config, before.config.checkout_config);
-});
-
-test("Kitchen Story gives a former single-page store its canonical order link", () => {
-  const before = state();
-  before.pages[0].is_homepage = false;
-  before.pages[1].is_homepage = true;
-  const theme = RESTAURANT_THEMES.find(entry => entry.id === "kitchen-story")!;
-  const next = applyRestaurantTheme(before, theme, { ...options, compose: true });
-  assert.equal(next.pages.find(page => page.is_homepage)?.type, "landing");
-  assert.equal(campaignSlidesForSection(next.sections.find(section => section.id === 8)!)[0].cta_link, "/order");
-});
-
 test("renaming a theme page keeps its header, body and footer destinations connected", () => {
   const draft = applyRestaurantTheme(state(), RESTAURANT_THEMES[0], { ...options, compose: true });
   const changed = retargetNavigationPage(draft, "about", "our-story");
@@ -153,7 +124,7 @@ test("compositions reuse existing sections and stay idempotent", () => {
     assert.deepEqual(next, again);
     assert.equal(
       next.sections.find((s) => s.id === 8)?.content.headline,
-      theme.id === "kitchen-story" ? "The Margherita" : DEFAULT_THEME_COPY.headline,
+      DEFAULT_THEME_COPY.headline,
     );
     assert.equal(
       next.sections.filter(
@@ -374,7 +345,7 @@ test("a complete theme resets the hidden legacy hero and header rather than savi
   before.pages[0].appearance_overrides = { navigation_mode: "hidden", navbar_cta: { enabled: false }, footer_mode: "hidden" };
   before.config.navbar_cta = { enabled: false, link: "/deleted-page", transparent: { bg: "red" } };
   before.config.nav_layout = { content: { desktop: "hidden" }, links: [{ id: "old", label: "Gone", page_slug: "deleted-page" }] };
-  for (const theme of fullSiteThemes) {
+  for (const theme of RESTAURANT_THEMES) {
     const next = applyRestaurantTheme(before, theme, { ...options, compose: true, image: "" });
     const hero = next.sections.find(section => section.id === 8)!;
     assert.equal(hero.is_visible, true);
@@ -398,7 +369,7 @@ test("a complete theme resets the hidden legacy hero and header rather than savi
 
 test("switching complete themes produces only the new navigation, resolves reserved slugs and survives save/reload", () => {
   let draft = state();
-  for (const theme of [...fullSiteThemes, RESTAURANT_THEMES[0]]) {
+  for (const theme of [...RESTAURANT_THEMES, RESTAURANT_THEMES[0]]) {
     draft = applyRestaurantTheme(draft, theme, { ...options, compose: true });
     const nav = record(draft.config.nav_layout).links as { page_slug: string; label: string }[];
     const roles = record(record(draft.config.nav_layout).theme_pages);
@@ -435,7 +406,6 @@ test("full theme application uses reference media even when the restaurant alrea
     const next = applyRestaurantTheme(state(), theme, { ...options, compose: true, image: "/existing-restaurant-cover.jpg" });
     const hero = next.sections.find((section) => section.section_type === "hero_banner" && !section.settings.theme_retired)!;
     if (theme.id === "pink-coffee") assert.equal(hero.content.image_url, "/existing-restaurant-cover.jpg");
-    else if (theme.id === "kitchen-story") assert.equal(hero.content.image_url, "/theme-media/kitchen-story/dough.webp");
     else {
       assert.ok(String(hero.content.image_url).startsWith("https://"));
       assert.notEqual(hero.content.image_url, "/existing-restaurant-cover.jpg");

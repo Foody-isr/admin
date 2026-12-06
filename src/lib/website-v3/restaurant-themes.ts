@@ -6,7 +6,7 @@ import type {
 import { headerFromLegacy } from "./header";
 import { sectionBelongs } from "./section-operations";
 import { publicAddressForPage } from "./url-model";
-import { DEFAULT_THEME_COPY, restaurantThemeMedia, restaurantThemeSection, type StoryChapter, type ThemeCopy } from "./restaurant-theme-blueprints";
+import { DEFAULT_THEME_COPY, restaurantThemeMedia, restaurantThemeSection, type ThemeCopy } from "./restaurant-theme-blueprints";
 import { makeHomepagePage } from "./state";
 import { pageKey } from "./types";
 import { isReservedPublicWebsiteSlug } from "./public-route-segments";
@@ -186,23 +186,6 @@ export const RESTAURANT_THEMES: readonly RestaurantTheme[] = [
     shape: "pill", ordering: false,
     sections: ["hero_banner", "menu_highlights", "text_and_image", "footer"], pages: [],
   },
-  {
-    id: "kitchen-story",
-    name: "Kitchen Story",
-    thumbnail: "KitchenStory",
-    bg: "#211814",
-    surface: "#33251f",
-    ink: "#fff1dc",
-    accent: "#e5a77c",
-    heading: "Frank Ruhl Libre",
-    body: "Assistant",
-    mode: "dark",
-    hero: "campaign",
-    shape: "rounded",
-    ordering: false,
-    sections: ["hero_banner"],
-    pages: [],
-  },
 ];
 
 const VISUAL_KEYS: readonly (keyof DraftAppearanceOverrides)[] = [
@@ -246,7 +229,6 @@ export type ApplyRestaurantThemeOptions = {
   logo?: string;
   cta: string;
   copy?: ThemeCopy;
-  storyChapters?: readonly StoryChapter[];
   createId: () => string;
 };
 
@@ -257,8 +239,7 @@ export function applyRestaurantTheme(
   options: ApplyRestaurantThemeOptions,
 ): DraftStatePayload {
   const complete = options.compose || options.orderingOnly;
-  const kitchenStory = theme.id === "kitchen-story" && options.compose && !options.orderingOnly;
-  const allPages = !kitchenStory && (complete || options.allPages);
+  const allPages = complete || options.allPages;
   const copy = options.copy ?? DEFAULT_THEME_COPY;
   const typography = record(state.config.typography);
   let next: DraftStatePayload = {
@@ -296,9 +277,6 @@ export function applyRestaurantTheme(
   if (!complete) return next;
 
   const order = next.pages.find(page => page.type === "order" && page.is_default) ?? next.pages.find(page => page.type === "order");
-  if (kitchenStory) {
-    return applyKitchenStory(next, theme, { ...options, copy }, order);
-  }
   next.config = {
     ...next.config,
     hide_navbar_name: false,
@@ -441,70 +419,6 @@ export function applyRestaurantTheme(
     ] };
   }
   return next;
-}
-
-function applyKitchenStory(
-  state: DraftStatePayload,
-  theme: RestaurantTheme,
-  options: ApplyRestaurantThemeOptions & { copy: ThemeCopy },
-  order: DraftStatePayload["pages"][number] | undefined,
-): DraftStatePayload {
-  const homepage = state.pages.find(page => page.is_homepage && (page.type === "landing" || page.type === "content"))
-    ?? state.pages.find(page => page.type === "landing")
-    ?? {
-      tmp_id: options.createId(), type: "content" as const, title: options.copy.home,
-      slug: uniqueSlug(state, "home"), sort_order: 0, nav_visible: true,
-      is_homepage: false, is_default: false, seo: {}, appearance_overrides: {}, settings: {},
-    };
-  const homepageKey = pageKey(homepage);
-  const pages = state.pages.includes(homepage) ? state.pages : [homepage, ...state.pages];
-  const next = makeHomepagePage({
-    ...state,
-    pages: pages.map(page => pageKey(page) === homepageKey
-      ? { ...page, appearance_overrides: inheritSiteDesign(page.appearance_overrides) }
-      : page),
-  }, homepageKey);
-  const sections = next.sections.filter(section => sectionBelongs(section, homepage))
-    .sort((first, second) => first.sort_order - second.sort_order);
-  const previous = sections.find(section => section.section_type === "hero_banner" && section.is_visible)
-    ?? sections.find(section => section.section_type === "hero_banner");
-  const recipe = restaurantThemeSection(theme, "hero_banner", 0, "home", {
-    ...options,
-    links: { order: order ? publicAddressForPage({ ...order, is_homepage: false }) : "" },
-  });
-  const story: DraftSectionPayload = {
-    ...previous,
-    ...(!previous ? { tmp_id: options.createId() } : {}),
-    section_type: "hero_banner",
-    page: homepage.slug,
-    page_id: homepage.id,
-    page_tmp_id: homepage.tmp_id,
-    sort_order: 0,
-    is_visible: true,
-    ...recipe,
-    settings: {
-      ...recipe.settings,
-      ...(previous?.settings.anchor ? { anchor: previous.settings.anchor } : {}),
-    },
-  };
-  const navbarCta = record(next.config.navbar_cta);
-  const solid = record(navbarCta.solid);
-  const hasCustomButtonColor = solid.text_color || navbarCta.text_color || solid.bg || navbarCta.bg;
-  return {
-    ...next,
-    config: {
-      ...next.config,
-      landing_enabled: true,
-      ...(!hasCustomButtonColor && {
-        navbar_cta: { ...navbarCta, solid: { ...solid, text_color: theme.bg } },
-      }),
-    },
-    sections: [
-      ...next.sections.filter(section => !sectionBelongs(section, homepage)),
-      story,
-      ...sections.filter(section => section !== previous).map((section, index) => ({ ...section, sort_order: index + 1 })),
-    ],
-  };
 }
 
 function applyThemeHeader(state: DraftStatePayload, theme: RestaurantTheme, restaurantLogo = ""): DraftStatePayload {
