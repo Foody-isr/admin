@@ -1,0 +1,30 @@
+{
+  "reason": "The rollback removes the En cuisine editor labels and theme copy. The translations, labels and steps for the listed features are unchanged by this removal.",
+  "files": [
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "0a177aaad32b5a995821dbfda5fac84e5080c7640cc2848e8d8268ae3657ba4b",
+      "disposition": "no-user-impact",
+      "baseSha256": "2afe51b6832283a466c73bcf43db8dd1bf26f4021d272e56c38ee96e6cc95cdf",
+      "features": [
+        "account-access",
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "google-account-setup",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "whatsapp"
+      ]
+    }
+  ]
+}

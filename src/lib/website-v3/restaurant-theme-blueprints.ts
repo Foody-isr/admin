@@ -2,15 +2,6 @@ import media from "./restaurant-theme-media.json";
 import type { RestaurantTheme } from "./restaurant-themes";
 import { squareDefaultContent, squareDefaultSettings } from "./square-components";
 
-export type StoryChapter = { headline: string; subheadline: string; imageAlt: string };
-
-const KITCHEN_STORY_CHAPTERS: readonly StoryChapter[] = [
-  { headline: "The Margherita", subheadline: "Tomato, mozzarella and basil. From the dough to the first slice.", imageAlt: "Hands stretching pizza dough on a floured counter" },
-  { headline: "The tomato sauce", subheadline: "A spiral of tomato sauce, right up to the rim.", imageAlt: "A spoon spreading tomato sauce over the pizza dough" },
-  { headline: "Mozzarella & basil", subheadline: "Pieces of mozzarella and leaves of basil.", imageAlt: "Mozzarella and basil added to the pizza" },
-  { headline: "The first slice", subheadline: "Golden crust, melted mozzarella and fresh basil.", imageAlt: "A baked Margherita pizza with one slice pulled away" },
-];
-
 export type ThemeCopy = {
   home: string; about: string; locations: string; contact: string;
   menu: string; catering: string; events: string; story: string;
@@ -39,7 +30,6 @@ export function restaurantThemeMedia(theme: RestaurantTheme) {
 type BlueprintContext = {
   title: string; description: string; image: string; cta: string;
   copy: ThemeCopy; links: Record<string, string>;
-  storyChapters?: readonly StoryChapter[];
 };
 
 /** Builds an entire editable section, without inheriting a previous theme's geometry or hidden fields. */
@@ -55,37 +45,6 @@ export function restaurantThemeSection(
   const settings: Record<string, unknown> = {
     ...squareDefaultSettings(type), theme_layout: theme.id,
   };
-  if (theme.id === "kitchen-story" && type === "hero_banner") {
-    const chapters = context.storyChapters ?? KITCHEN_STORY_CHAPTERS;
-    const slides = chapters.map(({ headline, subheadline, imageAlt }, index) => {
-      const orderLink = index === 0 || index === chapters.length - 1 ? links.order : "";
-      return {
-        id: `kitchen-${index + 1}`,
-        headline,
-        subheadline,
-        image_url: assets.images[index] || context.image,
-        image_alt: imageAlt,
-        background_color: theme.surface,
-        cta_text: orderLink ? context.cta : "",
-        cta_link: orderLink || "",
-      };
-    });
-    return {
-      layout: "campaign",
-      content: { ...slides[0], slides },
-      settings: {
-        ...settings,
-        campaign_presentation: "scroll_story",
-        color_style: "site",
-        headline_size: "display",
-        image_fit: "cover",
-        show_headline: true,
-        show_subheadline: true,
-        show_image_url: true,
-        show_cta_text: true,
-      },
-    };
-  }
   if (theme.id === "pink-coffee") {
     if (type === "hero_banner") return {
       layout: "campaign",
