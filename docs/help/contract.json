@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "2ba93cdcf0e31b3cc79a5671e4b2478c93ffa64b",
-  "documentationRevision": "7f2a37cfc08494ad93293b76b86bfb30e6da53cc27cefca217cb76d73b87903a",
+  "documentationRef": "6299c6fd66d251e652cada4e335acc4dec437535",
+  "documentationRevision": "b57d0dfe700867b6edb6e94738cbaef73f3fe8f4b013977665557ab2c19003dc",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -563,15 +563,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/customize-your-site.mdx",
-          "sha256": "5cc4bfc5a9177d6b06223ac1390e8b61d360ec4096b6c4476ab122c97091151d"
+          "sha256": "ae2b5cae23189bff0e507e97c58a6a20c7ea3287b8ebdc5e2cb40619fa5c5931"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/customize-your-site.mdx",
-          "sha256": "f936cbd5c54dd7ab9ca7f658693d75fe2253a3c5c32912a6125daf23c9ce4fd9"
+          "sha256": "0ea18f117981fd641f558e53e2818ad3abe241692962b4602a5c5e1ec20413d1"
         },
         "he": {
           "path": "src/content/help/he/website-qr/customize-your-site.mdx",
-          "sha256": "fd5356b2a0237a7300d159ad337956e15cda224a3e0abf1f9198d10fc919bffe"
+          "sha256": "0f5348de6366a8adb0487cdfde5582e5fb1fe54967ad3613cc633fa566485399"
         }
       }
     },
@@ -1038,15 +1038,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/design-and-branding.mdx",
-          "sha256": "1c09e9648febd3d26f740c4b11718cc975c3e05e69c2afcb302337ddaddb6e79"
+          "sha256": "6a04b175a9135c72ee340a73c056d7e918fd147ad2ce23ad1db3ad9ddeff82ef"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/design-and-branding.mdx",
-          "sha256": "1e2e2f327d3f09f97592a32c65253ca16e7e6a24cdb8ec00938f9fb60e0f219c"
+          "sha256": "7ec9829a0b6e986b02725f7beea745e28e565ff66f8633f2e47e02333046592d"
         },
         "he": {
           "path": "src/content/help/he/website-qr/design-and-branding.mdx",
-          "sha256": "19b7a9ae24c6ea5881ef85eebfe7cf53a203752f332cd7bb90b98a230db02ac0"
+          "sha256": "c30938baafb6c8fa7f9f0e8c1d7282e6e7cacbd4c11cae749e799bbf7a521387"
         }
       }
     },
@@ -1076,15 +1076,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/sections-and-media.mdx",
-          "sha256": "d7fadd704435e86ba90fb81d17381992867cdd88e2b1a71a6c64244d7e177234"
+          "sha256": "ce2059648c9a9c278dcb046209c8d2e51c7af669362280ce662a5ace6c4831ce"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/sections-and-media.mdx",
-          "sha256": "facaf191c85a3c509cc9a098b5b96143df428550bf52c9bf080a2ff5493546e9"
+          "sha256": "09d157498172c14fec7bc34cd578335db268529f03775742de724eddafe6d5a4"
         },
         "he": {
           "path": "src/content/help/he/website-qr/sections-and-media.mdx",
-          "sha256": "2a8886e4b98d102190033935caaabdd53dc0441155d212f4ea99b75a66aae7e3"
+          "sha256": "7550dbf63e2d5e6ab066b57f60664ed79ccde4107d509536c85e25ff0e7704d1"
         }
       }
     },
@@ -2178,15 +2178,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/end-of-day.mdx",
-          "sha256": "1e9f2cd78d6b02f6b2d87d01c1010cd842e58386bcb5b8520cf6e350d94a0ec5"
+          "sha256": "4f5cbe54cae2f6b0637d54390d5893e0ddd1ff83b94b23b749b84c0595eb0e77"
         },
         "fr": {
           "path": "src/content/help/fr/payments/end-of-day.mdx",
-          "sha256": "9f6dc4ceb60013e82ceef75f3340dc7f20215ac5d78d352aaede749730cb1289"
+          "sha256": "c26cef942e57322d787153f0f8d1397436bddfc4e784b3730ed79f7c74cdcb1a"
         },
         "he": {
           "path": "src/content/help/he/payments/end-of-day.mdx",
-          "sha256": "dc418d3b17dcfd2033c86bbce09887802955b36feb5137d1a029c08dc169de63"
+          "sha256": "d2feb685233eddf75fa85f3c6af5703022647898f23affdf7f48f8e8b3921d38"
         }
       }
     },
@@ -6619,14 +6619,14 @@
       ]
     },
     "src/components/website-v3/CampaignRuntimeContext.tsx": {
-      "sha256": "34f4e251e792825576f77bb6accc2840e8c5eab2af5594a9e16d849c75c72cf7",
+      "sha256": "94fbbc755a357f553c798d08c6444f9c3b5d22a23aa47d04ec9db6861fbca2d1",
       "features": [
         "website-qr-customize-your-site",
         "website-sections"
       ]
     },
     "src/components/website-v3/CampaignSlidesEditor.tsx": {
-      "sha256": "a659a795f0b8004256fd0293238dfcc1bfc119c1fc02ada0affea2d01fb25ee5",
+      "sha256": "dbe0934566b70ced37e513bd0fb9a679abfce76216740ffc02fabaf32fcdd02b",
       "features": [
         "website-qr-customize-your-site",
         "website-sections"
@@ -6926,7 +6926,7 @@
       ]
     },
     "src/components/website-v3/SiteDesign.tsx": {
-      "sha256": "20bc4a0556a94d56cf91d44f3be1ae7774cc5ce8ba324592bb41a66e4835f557",
+      "sha256": "7b37da3804613e41d904e3fa815836c9a51c9a3c40215fd45573b6ad5b80db40",
       "features": [
         "website-qr-customize-your-site",
         "website-design"
@@ -7317,7 +7317,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "0a177aaad32b5a995821dbfda5fac84e5080c7640cc2848e8d8268ae3657ba4b",
+      "sha256": "2afe51b6832283a466c73bcf43db8dd1bf26f4021d272e56c38ee96e6cc95cdf",
       "features": [
         "account-access",
         "customers-profiles",
@@ -8390,7 +8390,7 @@
       ]
     },
     "src/lib/website-v3/restaurant-theme-blueprints.ts": {
-      "sha256": "d2a1476adbd6d95252075cec9d3679f11428045fcace621564213ee647a3d6ff",
+      "sha256": "2ab2cd53ad093e0a3a35820bea70287a0897c0b7cd494db034afaa67216b9a32",
       "features": [
         "website-qr-customize-your-site",
         "website-design",
@@ -8398,14 +8398,14 @@
       ]
     },
     "src/lib/website-v3/restaurant-theme-media.json": {
-      "sha256": "1d3b38b8ede25cdf69fd3784c3cf1da81c9cbac8457028ad2ba8d92b3c610cc0",
+      "sha256": "91cf4c616ec53625f98b063215fa5c3ad23ce263f443cab0fb008e985bf88e99",
       "features": [
         "website-qr-customize-your-site",
         "shared-runtime"
       ]
     },
     "src/lib/website-v3/restaurant-themes.ts": {
-      "sha256": "0ed284395e624bce2caf96088ac5a541d32c0d02f95af73bb5fe957990052626",
+      "sha256": "86f63a60ce6b4c7ecfee9624d2c7bb42bf974ab162b33c376841de9e1d848009",
       "features": [
         "website-qr-customize-your-site",
         "website-design",
@@ -8413,7 +8413,7 @@
       ]
     },
     "src/lib/website-v3/runtime-capabilities.ts": {
-      "sha256": "26f69a6c3676a2e664b6e1848f4b3f15c968017e2cb7bd08e8be885c10bdf0f3",
+      "sha256": "dbfe59cf2cf7ba32d4376cd05e0b5524f77b2e6c967207d0d65f65657ccc6d56",
       "features": [
         "website-qr-customize-your-site",
         "website-sections",
@@ -23592,12 +23592,10 @@
         "website-sections"
       ],
       "labels": [
-        "campaignAddSlide",
         "campaignAutoplay",
         "campaignContain",
         "campaignControlsAlignment",
         "campaignCover",
-        "campaignDeleteSlide",
         "campaignDuration",
         "campaignImageFit",
         "campaignLayoutControls",
@@ -23606,9 +23604,6 @@
         "campaignRuntimeUnavailable",
         "campaignShowCounter",
         "campaignShowPlayback",
-        "campaignSlide",
-        "campaignSlideBackground",
-        "campaignSlides",
         "campaignVideoFraming",
         "editorBackgroundMedia",
         "editorMoveDown",
@@ -24604,6 +24599,7 @@
         "editorEvents",
         "editorFonts",
         "editorHeadings",
+        "editorKitchenStoryTheme",
         "editorLocationHours",
         "editorLogo",
         "editorMultiPage",

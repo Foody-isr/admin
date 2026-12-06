@@ -18,6 +18,7 @@ export type WebsiteV3RuntimeCapabilities = {
   site_typography?: 1;
   campaign_layout_controls?: 1;
   campaign_hero?: 1;
+  campaign_scroll_story?: 1;
   campaign_products?: 1;
   display_typography?: 1;
   protocol: typeof REQUIRED_PROTOCOL;
@@ -66,6 +67,9 @@ export function campaignRuntimeErrors(state: DraftStatePayload, capabilities: We
       : section.section_type === "video" && section.layout === "carousel" && section.settings.web_story_player === true && capabilities?.web_story_player !== 1
         ? "web_story_player"
       : responsiveVideoSettings && capabilities?.responsive_video_sections !== 1 ? "responsive_video_sections"
+      : section.section_type === "hero_banner" && section.layout === "campaign"
+        && section.settings.campaign_presentation === "scroll_story" && capabilities?.campaign_scroll_story !== 1
+        ? "campaign_scroll_story"
       : layoutControls && capabilities?.campaign_layout_controls !== 1 ? "campaign_layout_controls"
       : section.section_type === "hero_banner" && section.layout === "campaign" && capabilities?.campaign_hero !== 1
       ? "campaign_hero"
@@ -78,6 +82,7 @@ export function campaignRuntimeErrors(state: DraftStatePayload, capabilities: We
       video_carousel: ["editorReelsUnsupported", "Mettez à jour le site public pour utiliser le carrousel vidéo."],
       web_story_player: ["editorWebStoryPlayerUnsupported", "Mettez à jour le site public pour utiliser le lecteur Web Stories."],
       campaign_layout_controls:["campaignUnsupportedLayoutControls","Mettez à jour le rendu public avant de publier ces réglages de présentation."],
+      campaign_scroll_story: ["campaignRuntimeUnavailable", "Mettez à jour Foody Web pour publier le thème En cuisine."],
       campaign_hero:["campaignUnsupportedHero","Le rendu public doit être mis à jour avant de publier ce diaporama."],
       campaign_products:["campaignUnsupportedProducts","Le rendu public doit être mis à jour avant de publier ces cartes."],
       display_typography:["campaignUnsupportedDisplay","Le rendu public doit être mis à jour avant de publier ces grands titres."],

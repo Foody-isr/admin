@@ -1,5 +1,91 @@
-import {test,expect} from "@playwright/test";
+import {test,expect,type Route} from "@playwright/test";
 import type {DraftStatePayload} from "../../src/lib/website-v3/types";
+import { campaignSlidesForSection } from "../../src/lib/website-v3/campaign";
+
+test("Kitchen Story previews, saves and publishes scroll-linked chapters", async ({ page, context, request, browser }, testInfo) => {
+  test.setTimeout(300_000);
+  await page.addInitScript(() => {
+    localStorage.setItem("foody_restaurant_portal_session", "fp1p.e30.fixture.00");
+    localStorage.setItem("foody_restaurant_user", JSON.stringify({ id: 1, full_name: "Demo", role: "manager", email: "demo@foody.test" }));
+    localStorage.setItem("foody_restaurant_ids", "[1]");
+    localStorage.setItem("foody-admin-locale", "fr");
+  });
+  const localOnly = (route: Route) => ["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname)
+    ? route.continue()
+    : route.abort();
+  await context.route("**/*", localOnly);
+  const api = `http://127.0.0.1:${process.env.FOODY_WEBSITE_EDITOR_API_PORT || "18081"}/api/v1`;
+  const editorApi = `${api}/restaurants/1`;
+  const draft = async (): Promise<DraftStatePayload> => (await (await request.get(`${editorApi}/website-draft`)).json()).state;
+  const original = await draft();
+  const publishedSite = "http://localhost:3000/r/atelier-foody?lang=fr";
+
+  await page.goto("/1/website-v3");
+  await page.getByRole("button", { name: "Design du site", exact: true }).click();
+  await page.getByRole("button", { name: "Thèmes du site", exact: true }).click();
+  await page.locator("article.sqe-theme-card").filter({ hasText: "En cuisine" }).getByRole("button", { name: "Aperçu", exact: true }).click();
+  const preview = page.frameLocator('main iframe[title^="Aperçu de "]');
+  await expect(preview.getByRole("heading", { name: "La Margherita" })).toBeVisible();
+  expect((await draft()).sections).toEqual(original.sections);
+  await page.getByRole("button", { name: "Appliquer le thème", exact: true }).click();
+  await expect.poll(async () => (await draft()).sections.some(section => section.settings.campaign_presentation === "scroll_story")).toBe(true);
+  const publicPages = await request.get(`${api}/public/restaurants/atelier-foody/website-pages`);
+  const publicSnapshot: { pages: { sections: DraftStatePayload["sections"] }[] } = await publicPages.json();
+  expect(publicSnapshot.pages.flatMap(page => page.sections)
+    .some(section => section.settings.campaign_presentation === "scroll_story")).toBe(false);
+
+  await page.getByRole("button", { name: "Terminé", exact: true }).click();
+  await page.getByRole("button", { name: "Bannière principale", exact: true }).click();
+  await page.getByRole("button", { name: "Cliquez ici pour modifier", exact: true }).click();
+  const panel = page.locator(".sqe-inspector");
+  await panel.getByText("Chapitre 4 · La première part", { exact: true }).click();
+  await panel.locator('[data-field-id="section.content.slides.3.headline"]').fill("La Margherita, prête à partager");
+  await expect(preview.getByRole("heading", { name: "La Margherita, prête à partager", exact: true })).toBeAttached();
+  await expect.poll(async () => {
+    const hero = (await draft()).sections.find(section => section.settings.campaign_presentation === "scroll_story");
+    return hero && campaignSlidesForSection(hero)[3]?.headline;
+  }).toBe("La Margherita, prête à partager");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(preview.getByRole("heading", { name: "La Margherita, prête à partager", exact: true })).toBeAttached();
+
+  const publish = page.waitForResponse(response => response.url().endsWith("/website-publish") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
+  expect((await publish).ok()).toBe(true);
+  expect((await draft()).pages.find(page => page.type === "order")?.settings).toEqual(original.pages.find(page => page.type === "order")?.settings);
+  const storefront = await browser.newPage({ serviceWorkers: "block" });
+  await storefront.context().route("**/*", localOnly);
+  await storefront.goto(publishedSite, { waitUntil: "domcontentloaded" });
+
+  for (const width of [1440, 390]) {
+    await storefront.setViewportSize({ width, height: 900 });
+    await storefront.evaluate(() => window.scrollTo(0, 0));
+    const story = storefront.locator('[data-scroll-story="animated"]');
+    await expect(story.getByRole("heading", { name: "La Margherita", exact: true })).toBeInViewport();
+    const image = story.locator('[data-story-frame="0"] img');
+    await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(story.locator('[data-story-frame="0"][data-active]')).toHaveCount(1);
+    await storefront.screenshot({ path: testInfo.outputPath(`kitchen-story-${width}.png`) });
+    await storefront.locator('[data-story-chapter="3"]').evaluate(chapter => {
+      const bounds = document.querySelector(".website-scroll-story-stage")!.getBoundingClientRect();
+      const target = window.innerWidth < 768 ? bounds.bottom : bounds.top + bounds.height / 2;
+      window.scrollBy(0, chapter.getBoundingClientRect().top - target + 20);
+    });
+    await expect(story.locator('[data-story-frame="3"][data-active]')).toHaveCount(1);
+    await expect(story.getByRole("heading", { name: "La Margherita, prête à partager", exact: true })).toBeInViewport();
+    expect(await storefront.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
+    await storefront.screenshot({ path: testInfo.outputPath(`kitchen-story-last-${width}.png`) });
+  }
+
+  await storefront.emulateMedia({ reducedMotion: "reduce" });
+  await expect(storefront.locator('[data-scroll-story="static"] [data-inline-image]')).toHaveCount(4);
+  await storefront.locator('[data-story-chapter="0"] a').click();
+  await expect(storefront).toHaveURL(/\/r\/atelier-foody\/order(?:\?|$)/);
+  const orderEntry = storefront.getByRole("dialog", { name: "Votre commande" });
+  await expect(orderEntry.getByRole("button", { name: "Commander sans compte" })).toBeVisible();
+  await orderEntry.getByRole("button", { name: "Fermer" }).click();
+  await expect(storefront.getByRole("button", { name: /Focaccia maison/ })).toBeVisible();
+  await storefront.close();
+});
 
 // Real renderers; writes stay in the synthetic local API.
 test("Pink Coffee survives slide edits, reload and publication",async ({page,context,request},testInfo)=>{

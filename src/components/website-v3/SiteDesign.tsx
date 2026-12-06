@@ -63,6 +63,7 @@ export function SiteDesign({
   const campaignHero = useCampaignCapability("campaign_hero");
   const campaignProducts = useCampaignCapability("campaign_products");
   const displayTypography = useCampaignCapability("display_typography");
+  const scrollStory = useCampaignCapability("campaign_scroll_story");
   const siteTypography = useCampaignCapability("site_typography");
   const campaignLayoutControls = useCampaignCapability("campaign_layout_controls");
   const campaignSupported = campaignHero && campaignProducts && displayTypography && campaignLayoutControls;
@@ -117,6 +118,11 @@ export function SiteDesign({
       send: t("editorThemeSend"), name: t("editorThemeName"), email: t("editorThemeEmail"), message: t("editorThemeMessage"),
       coffee_title: t("editorThemeCoffeeTitle"), coffee_subtitle: t("editorThemeCoffeeSubtitle"),
     },
+    storyChapters: [1, 2, 3, 4].map(chapter => ({
+      headline: t(`editorKitchenStoryTitle${chapter}`),
+      subheadline: t(`editorKitchenStoryCopy${chapter}`),
+      imageAlt: t(`editorKitchenStoryAlt${chapter}`),
+    })),
     createId: () => `section-${crypto.randomUUID()}`,
   }), [allPages, compose, ordering, restaurantName, description, image, logo, t]);
   const compositionDraft = useMemo(() => candidate ? applyRestaurantTheme(state, candidate, themeOptions) : null, [candidate, state, themeOptions]);
@@ -124,8 +130,16 @@ export function SiteDesign({
   useEffect(() => onPreview(candidateDraft), [candidateDraft, onPreview]);
   const patch = (value: Record<string, unknown>) =>
     onChange({ ...state, config: { ...state.config, ...value } });
+  const themeAvailable = (theme: RestaurantTheme) => {
+    if (theme.id === "pink-coffee") return campaignSupported;
+    if (theme.id === "kitchen-story") return scrollStory && campaignHero && displayTypography;
+    return true;
+  };
+  const themeName = (theme: RestaurantTheme) => theme.id === "kitchen-story"
+    ? t("editorKitchenStoryTheme")
+    : theme.name;
   const previewTheme = (theme: RestaurantTheme, withLayout = false) => {
-    if (theme.id === "pink-coffee" && !campaignSupported) return;
+    if (!themeAvailable(theme)) return;
     setApplied(false);
     if (!withLayout) setOrdering(false);
     setCompose(withLayout);
@@ -382,12 +396,14 @@ export function SiteDesign({
               ).map((theme) => (
                 <article className="sqe-theme-card" key={theme.id}>
                   <div className="sqe-theme-art">
-                    {theme.id === "pink-coffee" && !campaignSupported ? <p className="p-5 text-sm">{t("campaignRuntimeUnavailable")}</p> : <ThemeThumbnail theme={theme} state={state} options={themeOptions} context={previewContext} />}
+                    {themeAvailable(theme)
+                      ? <ThemeThumbnail theme={theme} name={themeName(theme)} state={state} options={themeOptions} context={previewContext} />
+                      : <p className="p-5 text-sm">{t("campaignRuntimeUnavailable")}</p>}
                   </div>
                   <footer>
-                    <strong>{theme.name}</strong>
+                    <strong>{themeName(theme)}</strong>
                     <button
-                      disabled={theme.id === "pink-coffee" && !campaignSupported}
+                      disabled={!themeAvailable(theme)}
                       className="sqe-button"
                       onClick={() => previewTheme(theme, true)}
                     >
@@ -402,10 +418,10 @@ export function SiteDesign({
       )}
       {screen === "detail" && candidate && (
         <div className="sqe-panel-body">
-          <h3>{candidate.name}</h3>
+          <h3>{themeName(candidate)}</h3>
           <p>{t("editorStylesHint")}</p>
           <h3>{t("editorRemixStyles")}</h3>
-          {styleCards([defaultThemeStyle(candidate), ...SITE_STYLES])}
+          {styleCards([{ ...defaultThemeStyle(candidate), name: themeName(candidate) }, ...SITE_STYLES])}
           {candidateDraft && compose && !ordering && (
             <label className="sqe-field">
               <span>{t("editorPages")}</span>
@@ -431,8 +447,9 @@ export function SiteDesign({
 const noop = () => undefined;
 
 /** Gallery cards use the same storefront renderer and draft recipe as the full preview. */
-function ThemeThumbnail({ theme, state, options, context }: {
+function ThemeThumbnail({ theme, name, state, options, context }: {
   theme: RestaurantTheme;
+  name: string;
   state: DraftStatePayload;
   options: ApplyRestaurantThemeOptions;
   context: { webOrigin: string; restaurantSlug: string; restaurantId: number };
@@ -453,7 +470,7 @@ function ThemeThumbnail({ theme, state, options, context }: {
   }, []);
   const home = draft.pages.find(page => page.is_homepage);
   return (
-    <div ref={root} className="sqe-theme-reference" role="img" aria-label={theme.name}
+    <div ref={root} className="sqe-theme-reference" role="img" aria-label={name}
       style={{width: "100%", height: width * .72, aspectRatio: "auto", overflow: "hidden", background: theme.bg}}>
       {visible && home && <div aria-hidden="true" style={{position: "absolute", width: 1200, height: 864, transform: `scale(${width / 1200})`, transformOrigin: "top left", pointerEvents: "none"}}>
         <PreviewCanvas {...context} state={draft} activePage={home}
