@@ -63,7 +63,7 @@ export function SiteDesign({
   const campaignHero = useCampaignCapability("campaign_hero");
   const campaignProducts = useCampaignCapability("campaign_products");
   const displayTypography = useCampaignCapability("display_typography");
-  const scrollStory = useCampaignCapability("campaign_scroll_story");
+  const kitchenStoryVideo = useCampaignCapability("kitchen_story_video");
   const siteTypography = useCampaignCapability("site_typography");
   const campaignLayoutControls = useCampaignCapability("campaign_layout_controls");
   const campaignSupported = campaignHero && campaignProducts && displayTypography && campaignLayoutControls;
@@ -118,11 +118,10 @@ export function SiteDesign({
       send: t("editorThemeSend"), name: t("editorThemeName"), email: t("editorThemeEmail"), message: t("editorThemeMessage"),
       coffee_title: t("editorThemeCoffeeTitle"), coffee_subtitle: t("editorThemeCoffeeSubtitle"),
     },
-    storyChapters: [1, 2, 3, 4].map(chapter => ({
-      headline: t(`editorKitchenStoryTitle${chapter}`),
-      subheadline: t(`editorKitchenStoryCopy${chapter}`),
-      imageAlt: t(`editorKitchenStoryAlt${chapter}`),
-    })),
+    kitchenStoryCopy: {
+      headline: t("editorKitchenStoryVideoTitle"),
+      subheadline: t("editorKitchenStoryVideoCopy"),
+    },
     createId: () => `section-${crypto.randomUUID()}`,
   }), [allPages, compose, ordering, restaurantName, description, image, logo, t]);
   const compositionDraft = useMemo(() => candidate ? applyRestaurantTheme(state, candidate, themeOptions) : null, [candidate, state, themeOptions]);
@@ -132,7 +131,7 @@ export function SiteDesign({
     onChange({ ...state, config: { ...state.config, ...value } });
   const themeAvailable = (theme: RestaurantTheme) => {
     if (theme.id === "pink-coffee") return campaignSupported;
-    if (theme.id === "kitchen-story") return scrollStory && campaignHero && displayTypography;
+    if (theme.id === "kitchen-story") return kitchenStoryVideo && displayTypography;
     return true;
   };
   const themeName = (theme: RestaurantTheme) => theme.id === "kitchen-story"

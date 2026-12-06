@@ -1,9 +1,8 @@
 import {test,expect,type Route} from "@playwright/test";
 import type {DraftStatePayload} from "../../src/lib/website-v3/types";
-import { campaignSlidesForSection } from "../../src/lib/website-v3/campaign";
 
-test("Kitchen Story previews, saves and publishes scroll-linked chapters", async ({ page, context, request, browser }, testInfo) => {
-  test.setTimeout(300_000);
+test("Kitchen Story previews and publishes a video within the main banner", async ({ page, context, request, browser }, testInfo) => {
+  test.setTimeout(180_000);
   await page.addInitScript(() => {
     localStorage.setItem("foody_restaurant_portal_session", "fp1p.e30.fixture.00");
     localStorage.setItem("foody_restaurant_user", JSON.stringify({ id: 1, full_name: "Demo", role: "manager", email: "demo@foody.test" }));
@@ -14,10 +13,10 @@ test("Kitchen Story previews, saves and publishes scroll-linked chapters", async
     ? route.continue()
     : route.abort();
   await context.route("**/*", localOnly);
-  const api = `http://127.0.0.1:${process.env.FOODY_WEBSITE_EDITOR_API_PORT || "18081"}/api/v1`;
-  const editorApi = `${api}/restaurants/1`;
-  const draft = async (): Promise<DraftStatePayload> => (await (await request.get(`${editorApi}/website-draft`)).json()).state;
+  const api = "http://127.0.0.1:" + (process.env.FOODY_WEBSITE_EDITOR_API_PORT || "18081") + "/api/v1";
+  const draft = async (): Promise<DraftStatePayload> => (await (await request.get(api + "/restaurants/1/website-draft")).json()).state;
   const original = await draft();
+  const videoPath = "/theme-media/kitchen-story/margherita-hero.mp4";
   const publishedSite = "http://localhost:3000/r/atelier-foody?lang=fr";
 
   await page.goto("/1/website-v3");
@@ -25,65 +24,54 @@ test("Kitchen Story previews, saves and publishes scroll-linked chapters", async
   await page.getByRole("button", { name: "Thèmes du site", exact: true }).click();
   await page.locator("article.sqe-theme-card").filter({ hasText: "En cuisine" }).getByRole("button", { name: "Aperçu", exact: true }).click();
   const preview = page.frameLocator('main iframe[title^="Aperçu de "]');
-  await expect(preview.getByRole("heading", { name: "La Margherita" })).toBeVisible();
+  const previewVideo = preview.locator("video[src$='margherita-hero.mp4']");
+  await expect(preview.getByRole("heading", { name: "La Margherita", exact: true })).toBeVisible();
+  await expect(previewVideo).toHaveAttribute("src", videoPath);
+  await expect.poll(() => previewVideo.evaluate(element => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
   expect((await draft()).sections).toEqual(original.sections);
+
   await page.getByRole("button", { name: "Appliquer le thème", exact: true }).click();
-  await expect.poll(async () => (await draft()).sections.some(section => section.settings.campaign_presentation === "scroll_story")).toBe(true);
-  const publicPages = await request.get(`${api}/public/restaurants/atelier-foody/website-pages`);
+  await expect.poll(async () => (await draft()).sections.find(section => section.section_type === "hero_banner")?.content.video_url).toBe(videoPath);
+  const publicPages = await request.get(api + "/public/restaurants/atelier-foody/website-pages");
   const publicSnapshot: { pages: { sections: DraftStatePayload["sections"] }[] } = await publicPages.json();
-  expect(publicSnapshot.pages.flatMap(page => page.sections)
-    .some(section => section.settings.campaign_presentation === "scroll_story")).toBe(false);
+  expect(publicSnapshot.pages.flatMap(published => published.sections)
+    .some(section => section.content.video_url === videoPath)).toBe(false);
 
   await page.getByRole("button", { name: "Terminé", exact: true }).click();
-  await page.getByRole("button", { name: "Bannière principale", exact: true }).click();
-  await page.getByRole("button", { name: "Cliquez ici pour modifier", exact: true }).click();
-  const panel = page.locator(".sqe-inspector");
-  await panel.getByText("Chapitre 4 · La première part", { exact: true }).click();
-  await panel.locator('[data-field-id="section.content.slides.3.headline"]').fill("La Margherita, prête à partager");
-  await expect(preview.getByRole("heading", { name: "La Margherita, prête à partager", exact: true })).toBeAttached();
-  await expect.poll(async () => {
-    const hero = (await draft()).sections.find(section => section.settings.campaign_presentation === "scroll_story");
-    return hero && campaignSlidesForSection(hero)[3]?.headline;
-  }).toBe("La Margherita, prête à partager");
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await expect(preview.getByRole("heading", { name: "La Margherita, prête à partager", exact: true })).toBeAttached();
-
   const publish = page.waitForResponse(response => response.url().endsWith("/website-publish") && response.request().method() === "POST");
   await page.getByRole("button", { name: "Publier", exact: true }).click();
   expect((await publish).ok()).toBe(true);
-  expect((await draft()).pages.find(page => page.type === "order")?.settings).toEqual(original.pages.find(page => page.type === "order")?.settings);
+  const saved = await draft();
+  expect(saved.pages.find(order => order.type === "order")?.settings).toEqual(original.pages.find(order => order.type === "order")?.settings);
+  expect(saved.sections.find(section => section.section_type === "hero_banner")?.layout).toBe("centered");
+
   const storefront = await browser.newPage({ serviceWorkers: "block" });
   await storefront.context().route("**/*", localOnly);
-  await storefront.goto(publishedSite, { waitUntil: "domcontentloaded" });
-
   for (const width of [1440, 390]) {
     await storefront.setViewportSize({ width, height: 900 });
-    await storefront.evaluate(() => window.scrollTo(0, 0));
-    const story = storefront.locator('[data-scroll-story="animated"]');
-    await expect(story.getByRole("heading", { name: "La Margherita", exact: true })).toBeInViewport();
-    const image = story.locator('[data-story-frame="0"] img');
-    await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-    await expect(story.locator('[data-story-frame="0"][data-active]')).toHaveCount(1);
-    await storefront.screenshot({ path: testInfo.outputPath(`kitchen-story-${width}.png`) });
-    await storefront.locator('[data-story-chapter="3"]').evaluate(chapter => {
-      const bounds = document.querySelector(".website-scroll-story-stage")!.getBoundingClientRect();
-      const target = window.innerWidth < 768 ? bounds.bottom : bounds.top + bounds.height / 2;
-      window.scrollBy(0, chapter.getBoundingClientRect().top - target + 20);
-    });
-    await expect(story.locator('[data-story-frame="3"][data-active]')).toHaveCount(1);
-    await expect(story.getByRole("heading", { name: "La Margherita, prête à partager", exact: true })).toBeInViewport();
+    await storefront.goto(publishedSite, { waitUntil: "domcontentloaded" });
+    const heading = storefront.getByRole("heading", { name: "La Margherita", exact: true });
+    await expect(heading).toBeInViewport();
+    const hero = storefront.locator('[data-theme-layout="kitchen-story"]').filter({ has: heading });
+    const video = hero.locator("video[src$='margherita-hero.mp4']");
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveAttribute("poster", "/theme-media/kitchen-story/margherita-hero.jpg");
+    await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).currentTime)).toBeGreaterThan(0);
+    expect((await hero.boundingBox())!.height).toBeLessThan(760);
+    await expect(storefront.locator("[data-scroll-story]")).toHaveCount(0);
     expect(await storefront.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-    await storefront.screenshot({ path: testInfo.outputPath(`kitchen-story-last-${width}.png`) });
+    await storefront.screenshot({ path: testInfo.outputPath("kitchen-video-" + width + ".png") });
+    await hero.getByRole("button", { name: "Mettre la vidéo de la bannière en pause", exact: true }).click();
+    await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).paused)).toBe(true);
   }
 
   await storefront.emulateMedia({ reducedMotion: "reduce" });
-  await expect(storefront.locator('[data-scroll-story="static"] [data-inline-image]')).toHaveCount(4);
-  await storefront.locator('[data-story-chapter="0"] a').click();
+  await storefront.reload({ waitUntil: "domcontentloaded" });
+  const accessibleVideo = storefront.locator('video[src$="margherita-hero.mp4"]');
+  await expect(storefront.getByRole("button", { name: "Lire la vidéo de la bannière" })).toBeVisible();
+  expect(await accessibleVideo.evaluate(element => (element as HTMLVideoElement).paused)).toBe(true);
+  await storefront.locator('[data-theme-layout="kitchen-story"]').getByRole("link", { name: "Commander", exact: true }).click();
   await expect(storefront).toHaveURL(/\/r\/atelier-foody\/order(?:\?|$)/);
-  const orderEntry = storefront.getByRole("dialog", { name: "Votre commande" });
-  await expect(orderEntry.getByRole("button", { name: "Commander sans compte" })).toBeVisible();
-  await orderEntry.getByRole("button", { name: "Fermer" }).click();
-  await expect(storefront.getByRole("button", { name: /Focaccia maison/ })).toBeVisible();
   await storefront.close();
 });
 

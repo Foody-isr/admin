@@ -6,7 +6,7 @@ import type {
 import { headerFromLegacy } from "./header";
 import { sectionBelongs } from "./section-operations";
 import { publicAddressForPage } from "./url-model";
-import { DEFAULT_THEME_COPY, restaurantThemeMedia, restaurantThemeSection, type StoryChapter, type ThemeCopy } from "./restaurant-theme-blueprints";
+import { DEFAULT_THEME_COPY, restaurantThemeMedia, restaurantThemeSection, type KitchenStoryCopy, type ThemeCopy } from "./restaurant-theme-blueprints";
 import { makeHomepagePage } from "./state";
 import { pageKey } from "./types";
 import { isReservedPublicWebsiteSlug } from "./public-route-segments";
@@ -197,7 +197,7 @@ export const RESTAURANT_THEMES: readonly RestaurantTheme[] = [
     heading: "Frank Ruhl Libre",
     body: "Assistant",
     mode: "dark",
-    hero: "campaign",
+    hero: "centered",
     shape: "rounded",
     ordering: false,
     sections: ["hero_banner"],
@@ -246,7 +246,7 @@ export type ApplyRestaurantThemeOptions = {
   logo?: string;
   cta: string;
   copy?: ThemeCopy;
-  storyChapters?: readonly StoryChapter[];
+  kitchenStoryCopy?: KitchenStoryCopy;
   createId: () => string;
 };
 

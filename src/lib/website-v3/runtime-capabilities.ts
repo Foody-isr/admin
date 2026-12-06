@@ -1,4 +1,5 @@
 import {sectionKey, type DraftStatePayload, type FieldError} from "./types";
+import themeMedia from "./restaurant-theme-media.json";
 
 const REQUIRED_PROTOCOL = "foody.website-v3";
 const REQUIRED_VERSION = 1;
@@ -19,6 +20,7 @@ export type WebsiteV3RuntimeCapabilities = {
   campaign_layout_controls?: 1;
   campaign_hero?: 1;
   campaign_scroll_story?: 1;
+  kitchen_story_video?: 1;
   campaign_products?: 1;
   display_typography?: 1;
   protocol: typeof REQUIRED_PROTOCOL;
@@ -48,6 +50,8 @@ export type WebsiteV3RuntimeCapabilities = {
 export function campaignRuntimeErrors(state: DraftStatePayload, capabilities: WebsiteV3RuntimeCapabilities | null, translate?: (key: string) => string): FieldError[] {
   const errors: FieldError[] = state.sections.flatMap(section => {
     if (!section.is_visible) return [];
+    const usesBuiltInKitchenVideo = section.section_type === "hero_banner"
+      && section.content.video_url === themeMedia["kitchen-story"].video;
     const layoutControls = section.section_type === "hero_banner" && section.layout === "campaign"
       ? (section.settings.controls_alignment !== undefined && section.settings.controls_alignment !== "center")
         || section.settings.show_counter === false || section.settings.show_playback_control === false
@@ -62,8 +66,10 @@ export function campaignRuntimeErrors(state: DraftStatePayload, capabilities: We
       ? section.settings.mobile_at_end === true || section.settings.reel_preview_autoplay === true
       : section.section_type === "hero_banner" && section.layout === "split"
         && (section.settings.mobile_media_first === true || section.settings.hide_video_playback_button === true);
-    const missing = section.section_type === "video" && section.layout === "carousel" && capabilities?.video_carousel !== 1
-      ? "video_carousel"
+    const missing = usesBuiltInKitchenVideo && capabilities?.kitchen_story_video !== 1
+      ? "kitchen_story_video"
+      : section.section_type === "video" && section.layout === "carousel" && capabilities?.video_carousel !== 1
+        ? "video_carousel"
       : section.section_type === "video" && section.layout === "carousel" && section.settings.web_story_player === true && capabilities?.web_story_player !== 1
         ? "web_story_player"
       : responsiveVideoSettings && capabilities?.responsive_video_sections !== 1 ? "responsive_video_sections"
@@ -83,6 +89,7 @@ export function campaignRuntimeErrors(state: DraftStatePayload, capabilities: We
       web_story_player: ["editorWebStoryPlayerUnsupported", "Mettez à jour le site public pour utiliser le lecteur Web Stories."],
       campaign_layout_controls:["campaignUnsupportedLayoutControls","Mettez à jour le rendu public avant de publier ces réglages de présentation."],
       campaign_scroll_story: ["campaignRuntimeUnavailable", "Mettez à jour Foody Web pour publier le thème En cuisine."],
+      kitchen_story_video: ["campaignRuntimeUnavailable", "Mettez à jour Foody Web pour publier le thème En cuisine."],
       campaign_hero:["campaignUnsupportedHero","Le rendu public doit être mis à jour avant de publier ce diaporama."],
       campaign_products:["campaignUnsupportedProducts","Le rendu public doit être mis à jour avant de publier ces cartes."],
       display_typography:["campaignUnsupportedDisplay","Le rendu public doit être mis à jour avant de publier ces grands titres."],

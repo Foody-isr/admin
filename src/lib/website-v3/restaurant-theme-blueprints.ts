@@ -2,14 +2,12 @@ import media from "./restaurant-theme-media.json";
 import type { RestaurantTheme } from "./restaurant-themes";
 import { squareDefaultContent, squareDefaultSettings } from "./square-components";
 
-export type StoryChapter = { headline: string; subheadline: string; imageAlt: string };
+export type KitchenStoryCopy = { headline: string; subheadline: string };
 
-const KITCHEN_STORY_CHAPTERS: readonly StoryChapter[] = [
-  { headline: "The Margherita", subheadline: "Tomato, mozzarella and basil. From the dough to the first slice.", imageAlt: "Hands stretching pizza dough on a floured counter" },
-  { headline: "The tomato sauce", subheadline: "A spiral of tomato sauce, right up to the rim.", imageAlt: "A spoon spreading tomato sauce over the pizza dough" },
-  { headline: "Mozzarella & basil", subheadline: "Pieces of mozzarella and leaves of basil.", imageAlt: "Mozzarella and basil added to the pizza" },
-  { headline: "The first slice", subheadline: "Golden crust, melted mozzarella and fresh basil.", imageAlt: "A baked Margherita pizza with one slice pulled away" },
-];
+const KITCHEN_STORY_COPY: KitchenStoryCopy = {
+  headline: "The Margherita",
+  subheadline: "Tomato sauce, mozzarella and basil.",
+};
 
 export type ThemeCopy = {
   home: string; about: string; locations: string; contact: string;
@@ -39,7 +37,7 @@ export function restaurantThemeMedia(theme: RestaurantTheme) {
 type BlueprintContext = {
   title: string; description: string; image: string; cta: string;
   copy: ThemeCopy; links: Record<string, string>;
-  storyChapters?: readonly StoryChapter[];
+  kitchenStoryCopy?: KitchenStoryCopy;
 };
 
 /** Builds an entire editable section, without inheriting a previous theme's geometry or hidden fields. */
@@ -56,29 +54,23 @@ export function restaurantThemeSection(
     ...squareDefaultSettings(type), theme_layout: theme.id,
   };
   if (theme.id === "kitchen-story" && type === "hero_banner") {
-    const chapters = context.storyChapters ?? KITCHEN_STORY_CHAPTERS;
-    const slides = chapters.map(({ headline, subheadline, imageAlt }, index) => {
-      const orderLink = index === 0 || index === chapters.length - 1 ? links.order : "";
-      return {
-        id: `kitchen-${index + 1}`,
-        headline,
-        subheadline,
-        image_url: assets.images[index] || context.image,
-        image_alt: imageAlt,
-        background_color: theme.surface,
-        cta_text: orderLink ? context.cta : "",
-        cta_link: orderLink || "",
-      };
-    });
+    const kitchenMedia = media["kitchen-story"];
     return {
-      layout: "campaign",
-      content: { ...slides[0], slides },
+      layout: "centered",
+      content: {
+        ...(context.kitchenStoryCopy ?? KITCHEN_STORY_COPY),
+        image_url: kitchenMedia.hero,
+        video_url: kitchenMedia.video,
+        cta_text: links.order ? context.cta : "",
+        cta_link: links.order || "",
+      },
       settings: {
         ...settings,
-        campaign_presentation: "scroll_story",
         color_style: "site",
+        vertical_align: "top",
         headline_size: "display",
-        image_fit: "cover",
+        headline_color: "#fff6e8",
+        subheadline_color: "#fff6e8",
         show_headline: true,
         show_subheadline: true,
         show_image_url: true,

@@ -6,6 +6,7 @@ import { CampaignSlidesEditor } from "./CampaignSlidesEditor";
 import { useRef, useState } from "react";
 import { ImageFramingControl } from "./ImageFramingControl";
 import { normalizeImageFraming } from "@/lib/website-v3/image-framing";
+import { themeMediaPreviewUrl } from "@/lib/website-v3/preview-origin";
 import type { ImageFraming } from "@/lib/website-v3/image-framing";
 import {
   SquareContentEditor,
@@ -898,6 +899,7 @@ export function ImageUploadField({
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const previewUrl = themeMediaPreviewUrl(currentUrl);
 
   async function upload(file: File | undefined) {
     if (!file) return;
@@ -923,7 +925,7 @@ export function ImageUploadField({
       {currentUrl ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
           <img
-            src={currentUrl}
+            src={previewUrl}
             alt=""
             className="max-h-44 w-full object-cover"
           />
@@ -962,7 +964,7 @@ export function ImageUploadField({
         onChange={(event) => void upload(event.target.files?.[0])}
         className="hidden"
       />
-      {currentUrl && onFramingChange && <ImageFramingControl src={currentUrl} value={framing} onChange={onFramingChange} />}
+      {previewUrl && onFramingChange && <ImageFramingControl src={previewUrl} value={framing} onChange={onFramingChange} />}
       {fieldId ? (
         <input
           type="url"

@@ -6,7 +6,6 @@ import {
   record,
 } from "../restaurant-themes";
 import { DEFAULT_THEME_COPY } from "../restaurant-theme-blueprints";
-import { campaignSlidesForSection } from "../campaign";
 import { publicAddressForPage } from "../url-model";
 import { normalizeDraftState } from "../state";
 import { recordDraftEdit, travelDraftHistory } from "../history";
@@ -70,18 +69,21 @@ const options = {
   cta: "Order",
   createId: () => `section-${++id}`,
 };
-test("Kitchen Story composes editable chapters without replacing commerce or site navigation", () => {
+test("Kitchen Story replaces the old chapter hero with an editable video banner", () => {
   const before = state();
   before.config.nav_layout = { links: [{ id: "contact", url: "/contact" }] };
+  before.sections[0].layout = "campaign";
+  before.sections[0].settings.campaign_presentation = "scroll_story";
+  before.sections[0].content.slides = [{ id: "old-chapter", headline: "Before" }];
   const theme = RESTAURANT_THEMES.find(entry => entry.id === "kitchen-story")!;
   const next = applyRestaurantTheme(before, theme, { ...options, compose: true });
   const hero = next.sections.find(section => section.id === 8)!;
-  const chapters = campaignSlidesForSection(hero);
-  assert.equal(hero.settings.campaign_presentation, "scroll_story");
-  assert.equal(chapters.length, 4);
-  assert.equal(chapters[0].cta_link, "/order");
-  assert.equal(chapters[3].cta_link, "/order");
-  assert.match(chapters[3].image_url, /margherita\.webp$/);
+  assert.equal(hero.layout, "centered");
+  assert.equal(hero.settings.campaign_presentation, undefined);
+  assert.equal(hero.content.slides, undefined);
+  assert.equal(hero.content.cta_link, "/order");
+  assert.equal(hero.content.video_url, "/theme-media/kitchen-story/margherita-hero.mp4");
+  assert.equal(hero.content.image_url, "/theme-media/kitchen-story/margherita-hero.jpg");
   assert.deepEqual(next.pages[1], before.pages[1]);
   assert.deepEqual(next.config.nav_layout, before.config.nav_layout);
   assert.deepEqual(next.config.checkout_config, before.config.checkout_config);
@@ -94,7 +96,7 @@ test("Kitchen Story gives a former single-page store its canonical order link", 
   const theme = RESTAURANT_THEMES.find(entry => entry.id === "kitchen-story")!;
   const next = applyRestaurantTheme(before, theme, { ...options, compose: true });
   assert.equal(next.pages.find(page => page.is_homepage)?.type, "landing");
-  assert.equal(campaignSlidesForSection(next.sections.find(section => section.id === 8)!)[0].cta_link, "/order");
+  assert.equal(next.sections.find(section => section.id === 8)?.content.cta_link, "/order");
 });
 
 test("renaming a theme page keeps its header, body and footer destinations connected", () => {
@@ -435,7 +437,7 @@ test("full theme application uses reference media even when the restaurant alrea
     const next = applyRestaurantTheme(state(), theme, { ...options, compose: true, image: "/existing-restaurant-cover.jpg" });
     const hero = next.sections.find((section) => section.section_type === "hero_banner" && !section.settings.theme_retired)!;
     if (theme.id === "pink-coffee") assert.equal(hero.content.image_url, "/existing-restaurant-cover.jpg");
-    else if (theme.id === "kitchen-story") assert.equal(hero.content.image_url, "/theme-media/kitchen-story/dough.webp");
+    else if (theme.id === "kitchen-story") assert.equal(hero.content.image_url, "/theme-media/kitchen-story/margherita-hero.jpg");
     else {
       assert.ok(String(hero.content.image_url).startsWith("https://"));
       assert.notEqual(hero.content.image_url, "/existing-restaurant-cover.jpg");

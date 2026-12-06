@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { uploadSectionVideo } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { themeMediaPreviewUrl } from "@/lib/website-v3/preview-origin";
 import { InspectorField, controlClass } from "./controls";
 
 /** Uploads restaurant-scoped videos for standalone sections and hero covers. */
@@ -65,8 +66,8 @@ export function VideoUploadField({
       {currentUrl ? (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
           <video
-            src={currentUrl}
-            poster={posterUrl || undefined}
+            src={themeMediaPreviewUrl(currentUrl)}
+            poster={themeMediaPreviewUrl(posterUrl) || undefined}
             muted={cover}
             loop={cover}
             playsInline

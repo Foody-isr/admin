@@ -1,3 +1,5 @@
+import { RUNTIME_WEB_URL } from "../runtime-origins";
+
 const PRODUCTION_ADMIN_HOST = "admin.foody-pos.co.il";
 const DEVELOPMENT_ADMIN_HOST = "dev-admin.foody-pos.co.il";
 const PRODUCTION_WEB_ORIGIN = "https://app.foody-pos.co.il";
@@ -33,6 +35,16 @@ export function resolveWebsiteV3PreviewOrigin(
   // Preview deployments belong to the development data plane unless they
   // explicitly declare another guest-web origin.
   return DEVELOPMENT_WEB_ORIGIN;
+}
+
+/** Resolves bundled theme media for admin-side previews while leaving stored URLs relative. */
+export function themeMediaPreviewUrl(url: string): string {
+  if (!url.startsWith("/theme-media/")) return url;
+  const origin = resolveWebsiteV3PreviewOrigin(
+    RUNTIME_WEB_URL,
+    typeof window === "undefined" ? undefined : window.location.origin,
+  );
+  return new URL(url, origin).href;
 }
 
 function httpOrigin(value: string | undefined): string | null {
