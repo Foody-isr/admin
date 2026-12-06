@@ -164,6 +164,7 @@ for (const width of [1440, 375]) test(`order details preserve a previous série,
   const date = toolbar.locator('button[aria-haspopup="dialog"]');
   await date.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Séries', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Séries précédentes', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Série du 9 oct/ }).click();
   await expect.poll(() => queries.at(-1)?.searchParams.get('series_key')).toBe('2026-10-09');
   await page.keyboard.press('Escape');

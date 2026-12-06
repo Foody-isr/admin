@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "24b5ab972f70ea910671bd6b7c5c60e1f71b4bce",
-  "documentationRevision": "809ad21ae6570d3fd1a8ea319cfc9f37e26c4f3e82de268db03abbdae56a9bcf",
+  "documentationRef": "2ba93cdcf0e31b3cc79a5671e4b2478c93ffa64b",
+  "documentationRevision": "7f2a37cfc08494ad93293b76b86bfb30e6da53cc27cefca217cb76d73b87903a",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -183,15 +183,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/analytics/dashboard.mdx",
-          "sha256": "2dd3a0bab1ac60c52a3fab8a32dc89b198009e9be7c7078ffc8aba17efdcc802"
+          "sha256": "17e3961d3e5cc75d2ee174502a403cf3ded2182ea1eaa2b0864fca5438521b00"
         },
         "fr": {
           "path": "src/content/help/fr/analytics/dashboard.mdx",
-          "sha256": "26e83cbe36f10f5a8418ff98b05dd71dd14ac72ba8b47b65cb8b1514e8b7423f"
+          "sha256": "b605191448f4fd5abe3464939707f03047995c3247e043174af57d3251bae5cf"
         },
         "he": {
           "path": "src/content/help/he/analytics/dashboard.mdx",
-          "sha256": "3b961e69ed8bf8c67b0176eba6a5c8b1a6e2c5ae6f34e25d8c991f4ee356f140"
+          "sha256": "352700b56ac2de8a9f35179b7f3e637680a93c2dd6a8933d5a415f51dd9ee7fa"
         }
       }
     },
@@ -468,15 +468,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/managing-orders.mdx",
-          "sha256": "2d8a6d8d4be04a9047790d4de661d0562f7ee06351cd4dbbf0172dbb50f0e96b"
+          "sha256": "46cba555580c4c9cbc1ff47a6e565887f40a0b711a27e786daf4b058cdf1dea0"
         },
         "fr": {
           "path": "src/content/help/fr/orders/managing-orders.mdx",
-          "sha256": "6dd6cd09263a96d10ef168ac5807201a4c4eb8134d8ca018ef5a9910ef4cfe20"
+          "sha256": "14e525a3e37631bf6766104c9569ee55a8b97b67ed115fa874dd10e194fc91f8"
         },
         "he": {
           "path": "src/content/help/he/orders/managing-orders.mdx",
-          "sha256": "ffd930eef7c49ae791ee56f60e6eb4a21d082c82343256256bd878e319a693c5"
+          "sha256": "718d194df0d2142ed8173ef9c5f06e683c1b26fd811d4fcfecbcf78c09be4299"
         }
       }
     },
@@ -734,15 +734,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/preorders-and-batches.mdx",
-          "sha256": "295af4cadad8ec19e1bbd171908961a3f0b8ca6b6d80b93998f5b44b2989af3f"
+          "sha256": "2cebf8ad612eba1e3099a01b4cf299a0347cb73c2877946b39980315112579cd"
         },
         "fr": {
           "path": "src/content/help/fr/orders/preorders-and-batches.mdx",
-          "sha256": "94a6516561463052f9cf48ddb27f2ad59a21a93a6324681cd3757c7f8fa5c479"
+          "sha256": "c30920ce76a7b1ec6aa2c862fed3c854d30fe58aa980256fb337f83f49a116d9"
         },
         "he": {
           "path": "src/content/help/he/orders/preorders-and-batches.mdx",
-          "sha256": "ced8b16ef5001ee0e9515226ab235c6533f39a64a42a0d0c18cce4835326b28c"
+          "sha256": "92757317e5cabd5bc257759453824e4d4110085676c740f96c46e3f4de12ecde"
         }
       }
     },
@@ -2007,15 +2007,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/search-and-navigation.mdx",
-          "sha256": "2dabd2f008926b5b7fea770e7829a06cb7fdfa3f1fcf60ac5a3a4e33f93d7bd1"
+          "sha256": "043480c4a2fe8ea1ca9d830f942938a8f74569ff6fc318e085cf8b4cb72002a9"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/search-and-navigation.mdx",
-          "sha256": "d80cad08558372555a16abad7929af2d2373dc78a53408359641d041cca2ce7d"
+          "sha256": "be1a7aaee37a60891c4e5e7d2610f500c994c0134c63430d20aa270405296b56"
         },
         "he": {
           "path": "src/content/help/he/getting-started/search-and-navigation.mdx",
-          "sha256": "772fbecfee99667b15fd6256988fd44ca4f558ecafe42b8166e60b648dfd8061"
+          "sha256": "d2961a076eeb6cdf879396cca5203702babb4f51321b544b1f06cc693f8af72f"
         }
       }
     },
@@ -2542,7 +2542,7 @@
       ]
     },
     "src/app/[restaurantId]/dashboard/page.tsx": {
-      "sha256": "cc674dca5aa2b9893cdccad8fa1ea9539343638663e73e12270edfe7c3e4f4cc",
+      "sha256": "2beed0435ee941fb2cda3ebac4252add248ec7d533c42bfa381d4b6eb1aa9829",
       "features": [
         "analytics-dashboard"
       ]
@@ -3983,7 +3983,7 @@
       ]
     },
     "src/components/DateRangePicker.tsx": {
-      "sha256": "b391884a2d33e6973126bc992aaff822f112d2455eaceb5576e8964eec16dc2f",
+      "sha256": "43e0bf2e7f30c8e95e8e96af82f75b45f98d9fb808d41b4663b731743b989dcd",
       "features": [
         "analytics-dashboard",
         "orders-managing-orders",
@@ -5761,7 +5761,7 @@
       ]
     },
     "src/components/orders/OrdersWorkspace.tsx": {
-      "sha256": "375a67f5e023daca35df8808cba508f60a558895391796a520f70c3c9c0b6945",
+      "sha256": "791ddeee0fb7ba9d3db83273a0f10a94566bee968613da4f9ba134e58a67bbe7",
       "features": [
         "orders-managing-orders",
         "order-detail"
@@ -7317,7 +7317,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "acfa555dc56cac3d251ec188fee896cbb416a2e5c2cca11dda08ab6374ca74af",
+      "sha256": "0a177aaad32b5a995821dbfda5fac84e5080c7640cc2848e8d8268ae3657ba4b",
       "features": [
         "account-access",
         "customers-profiles",
@@ -9687,8 +9687,7 @@
         "vsPreviousSerie"
       ],
       "actions": [
-        "load",
-        "saveDateBasis"
+        "load"
       ]
     },
     {
@@ -15761,17 +15760,19 @@
       ],
       "labels": [
         "cancel",
-        "close",
         "couldNotLoad",
         "dashboardDateFilter",
         "dashboardSeries",
         "dateBasisAria",
+        "dateBasisCreatedOption",
+        "dateBasisDefaultLabel",
         "dateBasisFulfillmentOption",
         "dateBasisResetDefault",
-        "dateBasisSaveDefault",
         "datePresetCustomize",
         "datePresetCustomizeDesc",
         "datePresetCustomizeTitle",
+        "datePresetSaveFailed",
+        "datePresetShortcuts",
         "dateSeriesAllDays",
         "dateSeriesCurrent",
         "dateSeriesEmpty",
@@ -15779,19 +15780,20 @@
         "dateSeriesIntakeStart",
         "dateSeriesMove",
         "dateSeriesNamed",
+        "dateSeriesNoUpcoming",
+        "dateSeriesPrevious",
         "displayPreferenceSaveFailed",
         "drCustom",
         "drEndDate",
         "drStartDate",
         "loading",
-        "save"
+        "retry"
       ],
       "actions": [
         "handleDayClick",
-        "handler",
         "openPresetCustomization",
-        "saveBasisPreference",
-        "savePresetCustomization"
+        "savePresetCustomization",
+        "updated"
       ]
     },
     {
@@ -21346,7 +21348,6 @@
         "handleTakePayment",
         "handleToggleForceProduction",
         "openOrder",
-        "saveDateBasis",
         "updated"
       ]
     },
