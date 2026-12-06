@@ -1,0 +1,41 @@
+{
+  "files": [
+    {
+      "path": "src/components/orders/OrdersWorkspace.tsx",
+      "baseSha256": "375a67f5e023daca35df8808cba508f60a558895391796a520f70c3c9c0b6945",
+      "sha256": "791ddeee0fb7ba9d3db83273a0f10a94566bee968613da4f9ba134e58a67bbe7",
+      "features": [
+        "order-detail"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Le nouvel enregistrement concerne les préférences du filtre de la liste Commandes. La fiche est chargée par la route de détail avec son identifiant et son contexte restaurant, indépendamment de cet enregistrement."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "acfa555dc56cac3d251ec188fee896cbb416a2e5c2cca11dda08ab6374ca74af",
+      "sha256": "0a177aaad32b5a995821dbfda5fac84e5080c7640cc2848e8d8268ae3657ba4b",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Les nouveaux libellés concernent le filtre de date commun, couvert par les guides Commandes, Accueil et Recherche et navigation. Les procédures recensées ici, dont la recherche d’un paiement par date d’encaissement, s’appuient sur des libellés et des contrôles propres à leurs actions."
+    }
+  ]
+}

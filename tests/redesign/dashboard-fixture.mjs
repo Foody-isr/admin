@@ -21,7 +21,7 @@ export function createDashboardFixture({ empty = false, denied = false, permissi
     items: [{ id: 3000 + i, menu_item_id: 1, name: 'Plat de démonstration', quantity: previous ? (i < 12 ? 12 : 11) : (i < 7 ? 13 : 12), unit_price: 48, total_price: 680, modifiers: [] }],
   }));
   const orders = empty ? [] : [...makeOrders(service, false), ...makeOrders(prior, true)];
-  let preferences = { dashboard_date_basis: 'serie', orders_date_basis: 'serie', orders_default_tab: 'scheduled', dashboard_restaurant_default: 'serie', orders_restaurant_default: 'serie' };
+  let preferences = { dashboard_date_basis: 'serie', orders_date_basis: 'serie', orders_default_tab: 'scheduled', dashboard_restaurant_default: 'serie', orders_restaurant_default: 'serie', date_preset_keys: [] };
   const scopeOrders = (q, previous = false) => {
     const from = q.get(previous ? 'prev_from' : 'from');
     const to = q.get(previous ? 'prev_to' : 'to');
@@ -40,7 +40,18 @@ export function createDashboardFixture({ empty = false, denied = false, permissi
   function response(url, method = 'GET', body = {}, restaurantId = 1) {
     const { pathname: path, searchParams: q } = new URL(url, 'http://fixture.local');
     if (path === '/api/v1/display-preferences') {
-      if (method === 'PUT') preferences = { ...preferences, ...body };
+      if (method === 'PUT') {
+        preferences = { ...preferences, ...body };
+        for (const surface of ['orders', 'dashboard']) {
+          const key = `${surface}_date_basis`;
+          if (body[`reset_${key}`]) {
+            preferences[key] = preferences[`${surface}_restaurant_default`];
+            preferences[`${key}_override`] = null;
+          } else if (body[key]) {
+            preferences[`${key}_override`] = body[key];
+          }
+        }
+      }
       return { json: preferences };
     }
     if (path === '/api/v1/restaurants/1' && method === 'GET') {

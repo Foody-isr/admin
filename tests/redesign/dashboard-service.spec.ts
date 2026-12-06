@@ -69,10 +69,11 @@ test('switching to order date changes the historical view and saves only by expl
   await page.reload();
   await expect(page.locator('.dashboard-header p')).toContainText('vendredi 9 octobre');
   await page.locator('.dashboard-header').getByRole('button', { name: /Série/ }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Date de commande', exact: true }).click();
   await page.getByRole('button', { name: 'Personnaliser', exact: true }).click();
-  await page.getByRole('button', { name: 'Utiliser cette base par défaut', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Utiliser cette base par défaut', exact: true })).toHaveCount(0);
+  const preferences = page.getByRole('dialog', { name: 'Personnaliser les filtres de date' });
+  await preferences.getByRole('combobox', { name: 'Filtre par défaut sur cette page' }).selectOption('created');
+  await preferences.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await expect(preferences).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.dashboard-volume')).toBeVisible();
   await expect(page.locator('.dashboard-header p')).toContainText('Commandes passées');
@@ -81,6 +82,7 @@ test('switching to order date changes the historical view and saves only by expl
 test('a previous service is usable while the current one stays the default on reload', async ({ page }) => {
   await install(page); await open(page);
   await page.locator('.dashboard-header').getByRole('button', { name: /Série/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Séries précédentes', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Série du 2 oct/ }).click();
   await expect(page.locator('.dashboard-metrics > div').first()).toContainText('16');
   await expect(page.locator('.dashboard-header p')).toContainText('vendredi 2 octobre');

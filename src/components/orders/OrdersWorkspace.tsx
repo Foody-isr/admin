@@ -10,7 +10,7 @@ import {
   markOrderServed, markOrderDelivered, markOrderOutForDelivery, markOrderReadyForDelivery,
   setOrderForceProduction,
   getRestaurant, getRestaurantSettings, updateRestaurantSettings, getWebsiteConfig,
-  getDisplayPreferences, updateDisplayPreferences,
+  getDisplayPreferences,
   Order, OrderStatus, PaymentStatus, ListOrdersParams, type DateBasis,
   type ManualPaymentMethod,
   type OrderCustomerDetailsInput,
@@ -839,13 +839,10 @@ export default function OrdersWorkspace() {
     closeOrderDetail();
   }, [closeOrderDetail]);
 
-  const saveDateBasis = async (nextBasis: DateBasis | null) => {
-    const preferences = await updateDisplayPreferences(rid, nextBasis
-      ? { orders_date_basis: nextBasis }
-      : { reset_orders_date_basis: true });
-    setDefaultDateField(preferences.orders_date_basis);
-    if (preferences.orders_date_basis !== dateField) setDateRange(defaultDateRange(timeZone));
-    changeDateField(preferences.orders_date_basis);
+  const applySavedDateBasis = (nextBasis: DateBasis) => {
+    setDefaultDateField(nextBasis);
+    if (nextBasis !== dateField) setDateRange(defaultDateRange(timeZone));
+    changeDateField(nextBasis);
     setPreferenceSaveFailed(false);
   };
 
@@ -899,7 +896,8 @@ export default function OrdersWorkspace() {
             triggerContent={dateLinkActive && paymentAttentionScope?.live ? t('ordersPaymentsToProcess') : undefined}
             triggerClassName={`list-filter-button ${styles.dateFilter}`}
             weekStartDay={weekStartDay} workdays={workdays}
-            restaurantId={rid} basis={dateField} onBasisChange={changeDateField} onSaveDefaultBasis={saveDateBasis} series={serieList}
+            restaurantId={rid} basis={dateField} onBasisChange={changeDateField}
+            defaultBasisPreference={{ page: 'orders', onSaved: applySavedDateBasis }} series={serieList}
             seriesStatus={seriesStatus} onSeriesUpdated={hasAnyPermission('settings.edit') ? reloadSeries : undefined} defaultToCurrentSerie={filtersReady && !dateLinkActive} />
           <ListChoiceFilter label={t('type')} options={typeOptions} value={typeFilter} onChange={value => { setTypeFilter(value); setPage(0); }} />
           <div className={styles.secondaryFilters}>

@@ -1,11 +1,13 @@
 'use client';
 
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
+import * as Popover from '@radix-ui/react-popover';
 import {
   CheckIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  HistoryIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
 import { clampWeekStartDay, getWeekStart, getWeekEnd, isoDate, restaurantCalendarDay, type WeekStartDay } from '@/lib/weeks';
@@ -15,11 +17,14 @@ import {
   getDisplayPreferences,
   updateDisplayPreferences,
   type DateBasis,
+  type DisplayPreferencePatch,
+  type DisplayPreferences,
   type FulfillmentSeries,
 } from '@/lib/api';
 import { SeriesDayEditor } from '@/components/orders/SeriesDayEditor';
+import Modal from '@/components/Modal';
 import { rangeForSeries } from '@/lib/series';
-import { buttonVariants } from '@/components/ds';
+import { Button, buttonVariants } from '@/components/ds';
 import { cn } from '@/lib/utils';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -53,19 +58,15 @@ interface DateRangePickerProps {
   workdays?: number[];
   /** Enables per-member shortcut visibility preferences for this restaurant. */
   restaurantId?: number;
-  /** Which edge of the trigger the dropdown aligns to. Default 'left' (opens
-   *  toward the right — correct for a left-aligned filter bar). Use 'right' when
-   *  the trigger sits on the right of its row (e.g. a page header) so the wide
-   *  dropdown opens inward instead of overflowing the viewport. RTL-aware. */
+  /** Preferred dropdown edge before viewport collision handling, mirrored in RTL. */
   align?: 'left' | 'right';
   /** Optional date-field selector. When supplied, it is rendered in this same
    *  popover so callers expose one coherent date filter instead of two menus. */
   basis?: DateBasis;
   onBasisChange?: (basis: DateBasis) => void;
-  /** Saves or clears the current user's explicit basis preference. */
-  onSaveDefaultBasis?: (basis: DateBasis | null) => Promise<void>;
-  /** Fulfilment dates shown when the optional "Series" calendar mode is
-   *  active. Dates must be ISO YYYY-MM-DD; newest-first is preferred. */
+  /** Which page has a personal default, and how to apply the saved basis. */
+  defaultBasisPreference?: { page: 'orders' | 'dashboard'; onSaved: (basis: DateBasis) => void };
+  /** Fulfilment dates shown in Series mode. Dates must be ISO YYYY-MM-DD. */
   series?: FulfillmentSeries[];
   seriesStatus?: 'loading' | 'ready' | 'error';
   onSeriesUpdated?: () => void;
@@ -236,7 +237,7 @@ export default function DateRangePicker({
   triggerPrefix,
   basis,
   onBasisChange,
-  onSaveDefaultBasis,
+  defaultBasisPreference,
   series = [],
   seriesStatus = 'ready',
   onSeriesUpdated,
@@ -253,12 +254,16 @@ export default function DateRangePicker({
   const workdaySet = workdays && workdays.length > 0 ? new Set(workdays) : null;
   const [open, setOpen] = useState(false);
   const [editingSeries, setEditingSeries] = useState(false);
+  const [showPreviousSeries, setShowPreviousSeries] = useState(false);
   const [customizingPresets, setCustomizingPresets] = useState(false);
-  const [visiblePresetKeys, setVisiblePresetKeys] = useState<DatePresetKey[]>(DEFAULT_DATE_PRESET_KEYS);
-  const [draftPresetKeys, setDraftPresetKeys] = useState<DatePresetKey[]>(DEFAULT_DATE_PRESET_KEYS);
+  const [preferenceState, setPreferenceState] = useState<{ restaurantId: number; value?: DisplayPreferences; failed?: boolean }>();
+  const [preferenceReload, setPreferenceReload] = useState(0);
+  const [draftPresets, setDraftPresets] = useState<DatePresetKey[]>();
+  const [draftDefaultBasis, setDraftDefaultBasis] = useState<DateBasis | ''>();
   const [presetPreferenceSaving, setPresetPreferenceSaving] = useState(false);
   const [presetPreferenceFailed, setPresetPreferenceFailed] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const previousSeriesId = useId();
 
   // Calendar state
   const [viewMonth, setViewMonth] = useState(value.to.getMonth());
@@ -269,47 +274,17 @@ export default function DateRangePicker({
   const [tempFrom, setTempFrom] = useState<Date>(value.from);
   const [tempTo, setTempTo] = useState<Date>(value.to);
 
-  // Close on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    };
-    const keyHandler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', handler);
-    document.addEventListener('keydown', keyHandler);
-    return () => {
-      document.removeEventListener('mousedown', handler);
-      document.removeEventListener('keydown', keyHandler);
-    };
-  }, []);
-
-  // Reopening the picker starts a fresh calendar selection.
-  useEffect(() => {
-    if (!open) {
-      setPicking('idle');
-      setCustomizingPresets(false);
-      setEditingSeries(false);
-    }
-  }, [open]);
-
   useEffect(() => {
     if (!restaurantId) return;
     let active = true;
-    setPresetPreferenceFailed(false);
+    setPreferenceState({ restaurantId });
     getDisplayPreferences(restaurantId)
-      .then((preferences) => {
-        if (!active) return;
-        const normalized = normalizeDatePresetKeys(preferences.date_preset_keys);
-        setVisiblePresetKeys(normalized);
-        setDraftPresetKeys(normalized);
-      })
+      .then((value) => { if (active) setPreferenceState({ restaurantId, value }); })
       .catch(() => {
-        if (active) setPresetPreferenceFailed(true);
+        if (active) setPreferenceState({ restaurantId, failed: true });
       });
     return () => { active = false; };
-  }, [restaurantId]);
+  }, [restaurantId, preferenceReload]);
 
   // Sync temp values when value prop changes
   useEffect(() => {
@@ -318,11 +293,32 @@ export default function DateRangePicker({
   }, [value]);
 
   const now = restaurantCalendarDay(timeZone);
+  const today = isoDate(now);
   const monthLabel = new Intl.DateTimeFormat(localeTag(locale), { month: 'long', year: 'numeric' })
     .format(new Date(viewYear, viewMonth, 1));
 
   const builtinEntries: Entry[] = builtinPresets(wsd, now).map((p) => ({ id: p.key, label: t(p.key), range: p.range }));
   const hasBasisControl = basis !== undefined && onBasisChange !== undefined;
+  const scopedPreferences = preferenceState?.restaurantId === restaurantId ? preferenceState : undefined;
+  const preferences = scopedPreferences?.value;
+  const visiblePresetKeys = normalizeDatePresetKeys(preferences?.date_preset_keys);
+  const draftPresetKeys = draftPresets ?? visiblePresetKeys;
+  const defaultBasisPage = defaultBasisPreference?.page;
+  const defaultBasisOverride = (defaultBasisPage === 'orders'
+    ? preferences?.orders_date_basis_override
+    : preferences?.dashboard_date_basis_override) ?? '';
+  const restaurantDefaultBasis = defaultBasisPage === 'orders'
+    ? preferences?.orders_restaurant_default
+    : preferences?.dashboard_restaurant_default;
+  const basisLabels = {
+    created: t('dateBasisCreatedOption'),
+    fulfillment: t('dateBasisFulfillmentOption'),
+    serie: t('dashboardSeries'),
+  };
+  const draftBasis = draftDefaultBasis ?? defaultBasisOverride;
+  const presetsChanged = draftPresetKeys.length !== visiblePresetKeys.length
+    || draftPresetKeys.some((key, index) => key !== visiblePresetKeys[index]);
+  const basisChanged = defaultBasisPage !== undefined && draftBasis !== defaultBasisOverride;
   const visiblePresetSet = new Set(visiblePresetKeys);
   const visibleEntries = builtinEntries.filter((entry) => visiblePresetSet.has(entry.id));
   const seriesShortcutVisible = hasBasisControl && (basis === 'serie' || (series.length > 0 && visiblePresetSet.has('series')));
@@ -342,6 +338,16 @@ export default function DateRangePicker({
     : [triggerPrefix, rangeLabel].filter(Boolean).join(' · ');
   const currentSerie = series.find(item => item.is_current);
   const selectedSerie = series.find(item => item.key === value.seriesKey);
+  const upcomingLots: { lot: FulfillmentSeries; date: string }[] = [];
+  const previousLots: { lot: FulfillmentSeries; date: string }[] = [];
+  for (const lot of series) {
+    if (lot.key === currentSerie?.key) continue;
+    const nextService = lot.days.find(day => day.date >= today);
+    if (nextService) upcomingLots.push({ lot, date: nextService.date });
+    else previousLots.push({ lot, date: lot.days.at(-1)?.date ?? lot.key });
+  }
+  const upcomingSeries = upcomingLots.sort((a, b) => a.date.localeCompare(b.date)).map(({ lot }) => lot);
+  const previousSeries = previousLots.sort((a, b) => b.date.localeCompare(a.date)).map(({ lot }) => lot);
   const labelOf = (lot: FulfillmentSeries) => {
     const dateLabel = (day: string) => new Intl.DateTimeFormat(localeTag(locale), {
       day: 'numeric', month: 'short', year: 'numeric',
@@ -395,9 +401,11 @@ export default function DateRangePicker({
   };
 
   const activateSeries = () => {
-    const defaultSerie = currentSerie ?? series[0];
-    if (!serieMode && defaultSerie) chooseSeries(defaultSerie, undefined, defaultSerie.is_current);
-    else onBasisChange?.('serie');
+    if (serieMode) return;
+    const defaultSerie = currentSerie ?? upcomingSeries[0] ?? previousSeries[0];
+    if (!defaultSerie) return;
+    setShowPreviousSeries(!currentSerie && upcomingSeries.length === 0);
+    chooseSeries(defaultSerie, undefined, defaultSerie.is_current);
   };
 
   const activateCustom = () => setPicking('idle');
@@ -409,49 +417,56 @@ export default function DateRangePicker({
     setEditingSeries(false);
   };
 
-  const saveBasisPreference = async (next: DateBasis | null) => {
-    if (!onSaveDefaultBasis) return;
-    setPresetPreferenceSaving(true);
-    setPresetPreferenceFailed(false);
-    try {
-      await onSaveDefaultBasis(next);
-      setCustomizingPresets(false);
-    } catch {
-      setPresetPreferenceFailed(true);
-    } finally {
-      setPresetPreferenceSaving(false);
+  const changeOpen = (next: boolean) => {
+    if (next) {
+      setViewMonth(value.to.getMonth());
+      setViewYear(value.to.getFullYear());
+      setTempFrom(value.from);
+      setTempTo(value.to);
+      setPicking('idle');
+      setEditingSeries(false);
+      setShowPreviousSeries(previousSeries.some(lot => lot.key === value.seriesKey));
     }
+    setOpen(next);
   };
 
   const openPresetCustomization = () => {
-    setDraftPresetKeys(visiblePresetKeys);
+    setDraftPresets(undefined);
+    setDraftDefaultBasis(undefined);
     setPresetPreferenceFailed(false);
-    setEditingSeries(false);
+    triggerRef.current?.focus({ preventScroll: true });
+    setOpen(false);
     setCustomizingPresets(true);
   };
 
-  const togglePreset = (key: DatePresetKey) => {
-    setDraftPresetKeys((current) => {
-      if (current.includes(key)) {
-        if (current.length === 1) return current;
-        return current.filter((candidate) => candidate !== key);
-      }
-      const selected = new Set([...current, key]);
-      return DATE_PRESET_KEYS.filter((candidate) => selected.has(candidate));
-    });
+  const togglePreset = (key: DatePresetKey, checked: boolean) => {
+    const selected = new Set(draftPresetKeys);
+    if (checked) selected.add(key);
+    else selected.delete(key);
+    if (selected.size > 0) setDraftPresets(DATE_PRESET_KEYS.filter(candidate => selected.has(candidate)));
   };
 
   const savePresetCustomization = async () => {
-    if (!restaurantId || draftPresetKeys.length === 0) return;
+    if (!restaurantId || !preferences || presetPreferenceSaving || (!presetsChanged && !basisChanged)) return;
+    const patch: DisplayPreferencePatch = presetsChanged ? { date_preset_keys: draftPresetKeys } : {};
+    if (basisChanged) {
+      if (defaultBasisPage === 'orders') {
+        if (draftBasis) patch.orders_date_basis = draftBasis;
+        else patch.reset_orders_date_basis = true;
+      } else if (draftBasis) {
+        patch.dashboard_date_basis = draftBasis;
+      } else {
+        patch.reset_dashboard_date_basis = true;
+      }
+    }
     setPresetPreferenceSaving(true);
     setPresetPreferenceFailed(false);
     try {
-      const preferences = await updateDisplayPreferences(restaurantId, {
-        date_preset_keys: draftPresetKeys,
-      });
-      const normalized = normalizeDatePresetKeys(preferences.date_preset_keys);
-      setVisiblePresetKeys(normalized);
-      setDraftPresetKeys(normalized);
+      const updated = await updateDisplayPreferences(restaurantId, patch);
+      setPreferenceState({ restaurantId, value: updated });
+      if (basisChanged) {
+        defaultBasisPreference?.onSaved(defaultBasisPage === 'orders' ? updated.orders_date_basis : updated.dashboard_date_basis);
+      }
       setCustomizingPresets(false);
     } catch {
       setPresetPreferenceFailed(true);
@@ -488,12 +503,6 @@ export default function DateRangePicker({
   for (let i = 0; i < firstDay; i++) calendarCells.push(null);
   for (let d = 1; d <= days; d++) calendarCells.push(d);
 
-  // 'right' aligns the wide dropdown to the trigger's end so it opens inward
-  // (used in right-aligned headers). Mirrored under RTL. Default stays left-0.
-  const dropdownAlignClass = align === 'right'
-    ? (direction === 'rtl' ? 'sm:left-0' : 'sm:right-0')
-    : 'sm:left-0';
-
   const presetButton = (entry: Entry) => {
     const isActive = !serieMode && activeId === entry.id;
     return (
@@ -501,7 +510,7 @@ export default function DateRangePicker({
         key={entry.id}
         type="button"
         onClick={() => applyRange(entry.range)}
-        className={`block w-auto shrink-0 whitespace-nowrap px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--surface-subtle)] sm:w-full sm:px-4 ${
+        className={`block w-auto shrink-0 whitespace-nowrap px-3 py-2 text-start text-sm transition-colors hover:bg-[var(--surface-subtle)] sm:w-full sm:px-4 ${
           isActive ? 'font-semibold text-fg-primary' : 'text-fg-secondary hover:text-fg-primary'
         }`}
         style={isActive ? { background: 'var(--surface-subtle)' } : undefined}
@@ -511,14 +520,34 @@ export default function DateRangePicker({
     );
   };
 
+  const seriesButton = (lot: FulfillmentSeries) => {
+    const selected = lot.key === value.seriesKey;
+    return (
+      <button key={lot.key} type="button" aria-pressed={selected}
+        className={cn(
+          'flex min-h-10 w-full items-center gap-2 rounded-standard px-3 py-2 text-start text-sm hover:bg-[var(--surface-subtle)]',
+          'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2',
+          selected && 'bg-[var(--surface-subtle)] font-semibold',
+          lot.is_current && 'border border-[var(--line)]',
+        )}
+        onClick={() => {
+          chooseSeries(lot, undefined, lot.is_current);
+          if (lot.days.length === 1) setOpen(false);
+        }}>
+        <span className="min-w-0 flex-1">{labelOf(lot)}</span>
+        {lot.is_current && <span className="shrink-0 text-xs font-medium text-fg-secondary">{t('dateSeriesCurrent')}</span>}
+        {selected && <CheckIcon aria-hidden="true" className="size-4 shrink-0" />}
+      </button>
+    );
+  };
+
   return (
-    <div className="relative" ref={ref}>
-      {/* Trigger button */}
+    <div>
+      <Popover.Root open={open} onOpenChange={changeOpen}>
+      <Popover.Trigger asChild>
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-haspopup="dialog"
         className={triggerClassName ?? (hasBasisControl
           ? cn(buttonVariants({ variant: 'secondary', size: 'md' }), 'max-w-[310px]')
           : 'flex items-center gap-2 px-3 py-2 rounded-standard text-sm text-fg-secondary hover:text-fg-primary transition-colors')}
@@ -531,21 +560,17 @@ export default function DateRangePicker({
           </>
         ) : triggerLabel)}
       </button>
+      </Popover.Trigger>
 
-      {/* Dropdown */}
-      {open && (
-        <>
-          <button
-            type="button"
-            aria-label={t('close')}
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-black/20 sm:hidden"
-          />
-          <div
-            role="dialog"
+      <Popover.Portal>
+          <Popover.Content
             aria-label={hasBasisControl ? t('dashboardDateFilter') : t('dateBasisAria')}
-            className={`fixed inset-x-3 bottom-[calc(var(--safe-bottom)+0.75rem)] z-50 flex max-h-[calc(100dvh-var(--safe-top)-1.5rem)] w-auto max-w-none flex-col overflow-y-auto overscroll-contain rounded-card shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:top-full sm:mt-1 sm:max-h-none sm:w-[500px] sm:max-w-[calc(100vw-2rem)] sm:overflow-hidden ${dropdownAlignClass}`}
-            style={{ background: 'var(--surface)', border: '1px solid var(--divider)' }}
+            dir={direction}
+            align={align === 'right' ? 'end' : 'start'}
+            sideOffset={4}
+            collisionPadding={12}
+            onCloseAutoFocus={event => { if (customizingPresets) event.preventDefault(); }}
+            className="z-50 max-h-[var(--radix-popover-content-available-height)] w-[500px] max-w-[var(--radix-popover-content-available-width)] overflow-y-auto overscroll-contain rounded-card border border-[var(--divider)] bg-[var(--surface)] text-fg-primary shadow-xl"
           >
             <div className="flex flex-col sm:flex-row">
               {/* Left: presets */}
@@ -570,7 +595,8 @@ export default function DateRangePicker({
                   type="button"
                   onClick={activateSeries}
                   aria-pressed={serieMode}
-                  className={`block w-auto shrink-0 whitespace-nowrap px-3 py-2 text-left text-sm transition-colors sm:w-full sm:px-4 ${
+                  disabled={series.length === 0}
+                  className={`block w-auto shrink-0 whitespace-nowrap px-3 py-2 text-start text-sm transition-colors sm:w-full sm:px-4 ${
                     serieMode
                       ? 'bg-[var(--brand-50)] font-semibold text-[var(--brand-700)]'
                       : series.length === 0
@@ -589,7 +615,7 @@ export default function DateRangePicker({
                 <button
                   type="button"
                   onClick={activateCustom}
-                  className={`block w-auto shrink-0 whitespace-nowrap px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--surface-subtle)] sm:w-full sm:px-4 ${
+                  className={`block w-auto shrink-0 whitespace-nowrap px-3 py-2 text-start text-sm transition-colors hover:bg-[var(--surface-subtle)] sm:w-full sm:px-4 ${
                     !serieMode && isCustomActive ? 'font-semibold text-fg-primary' : 'font-medium text-fg-primary'
                   }`}
                   style={!serieMode && isCustomActive ? { background: 'var(--surface-subtle)' } : undefined}
@@ -602,114 +628,19 @@ export default function DateRangePicker({
                 <button
                   type="button"
                   onClick={openPresetCustomization}
-                  className={cn(
-                    'flex w-12 shrink-0 items-center justify-center gap-2 border-s border-[var(--divider)] px-3 text-left text-sm transition-colors sm:w-full sm:justify-start sm:border-s-0 sm:border-t sm:py-2 sm:px-4',
-                    customizingPresets
-                      ? 'bg-[var(--brand-50)] font-semibold text-[var(--brand-700)]'
-                      : 'text-fg-secondary hover:bg-[var(--surface-subtle)] hover:text-fg-primary',
-                  )}
+                  aria-haspopup="dialog"
+                  className="flex w-12 shrink-0 items-center justify-center gap-2 border-s border-[var(--divider)] px-3 text-start text-sm text-fg-secondary hover:bg-[var(--surface-subtle)] hover:text-fg-primary focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 sm:w-full sm:justify-start sm:border-s-0 sm:border-t sm:px-4 sm:py-2"
                 >
-                  <SlidersHorizontalIcon className="size-3.5 shrink-0" />
+                  <SlidersHorizontalIcon aria-hidden="true" className="size-3.5 shrink-0" />
                   <span className="sr-only sm:not-sr-only">{t('datePresetCustomize')}</span>
                 </button>
               )}
               </div>
 
               {/* Right: calendar */}
-              {customizingPresets ? (
-                <div className="flex w-full flex-col p-4 sm:w-[326px]">
-                  <div>
-                    <h3 className="text-base font-semibold text-fg-primary">
-                      {t('datePresetCustomizeTitle')}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-fg-secondary">
-                      {t('datePresetCustomizeDesc')}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    {DATE_PRESET_KEYS.map((key) => {
-                      const selected = draftPresetKeys.includes(key);
-                      const isLastSelected = selected && draftPresetKeys.length === 1;
-                      const label = key === 'series'
-                        ? t('dashboardSeries')
-                        : key === 'custom'
-                          ? t('drCustom')
-                          : t(key);
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          role="checkbox"
-                          aria-checked={selected}
-                          disabled={isLastSelected}
-                          onClick={() => togglePreset(key)}
-                          className={cn(
-                            'flex min-h-11 items-center gap-2 rounded-standard border px-2.5 py-2 text-left text-xs transition-colors focus-visible:outline-none focus-visible:shadow-ring',
-                            selected
-                              ? 'border-[var(--brand-300)] bg-[var(--brand-50)] font-medium text-[var(--brand-800)]'
-                              : 'border-[var(--divider)] text-fg-secondary hover:bg-[var(--surface-subtle)] hover:text-fg-primary',
-                            isLastSelected && 'cursor-not-allowed',
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'flex size-4 shrink-0 items-center justify-center rounded-[4px] border',
-                              selected
-                                ? 'border-[var(--brand-600)] bg-[var(--brand-600)] text-white'
-                                : 'border-[var(--line-strong)] bg-[var(--surface)]',
-                            )}
-                          >
-                            {selected && <CheckIcon className="size-3" strokeWidth={3} />}
-                          </span>
-                          <span>{label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {onSaveDefaultBasis && basis && (
-                    <div className="mt-4 grid gap-1 border-t border-[var(--divider)] pt-3">
-                      <button type="button" disabled={presetPreferenceSaving}
-                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                        onClick={() => void saveBasisPreference(basis)}>
-                        {t('dateBasisSaveDefault')}
-                      </button>
-                      <button type="button" disabled={presetPreferenceSaving}
-                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                        onClick={() => void saveBasisPreference(null)}>
-                        {t('dateBasisResetDefault')}
-                      </button>
-                    </div>
-                  )}
-                  {presetPreferenceFailed && (
-                    <p className="mt-3 text-xs text-[var(--danger-600)]" role="status">
-                      {t('displayPreferenceSaveFailed')}
-                    </p>
-                  )}
-
-                  <div className="mt-4 flex justify-end gap-2 border-t border-[var(--divider)] pt-3">
-                    <button
-                      type="button"
-                      onClick={() => setCustomizingPresets(false)}
-                      disabled={presetPreferenceSaving}
-                      className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-                    >
-                      {t('cancel')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void savePresetCustomization()}
-                      disabled={presetPreferenceSaving}
-                      className={buttonVariants({ variant: 'primary', size: 'sm' })}
-                    >
-                      {t('save')}
-                    </button>
-                  </div>
-                </div>
-              ) : editingSeries && restaurantId && selectedSerie ? (
+              {editingSeries && restaurantId && selectedSerie ? (
                 <SeriesDayEditor restaurantId={restaurantId} series={selectedSerie}
-                  today={isoDate(now)} onCancel={() => setEditingSeries(false)}
+                  today={today} onCancel={() => setEditingSeries(false)}
                   onSaved={() => {
                     chooseSeries(selectedSerie, undefined, value.followCurrent);
                     onSeriesUpdated?.();
@@ -718,22 +649,35 @@ export default function DateRangePicker({
               ) : serieMode ? (
                 <div className="flex w-full min-w-0 flex-col gap-3 p-3 sm:w-[338px] sm:p-4">
                   {seriesStatus === 'error' && <p role="status" className="text-sm text-[var(--danger-600)]">{t('couldNotLoad')}</p>}
-                  <div className="grid max-h-56 gap-1 overflow-auto" aria-label={t('dashboardSeries')}>
-                    {seriesStatus === 'loading' && <p className="text-sm text-fg-muted">{t('loading')}</p>}
-                    {seriesStatus === 'ready' && series.length === 0 && <p className="text-sm text-fg-muted">{t('dateSeriesEmpty')}</p>}
-                    {[...series].sort((a, b) => Number(b.is_current) - Number(a.is_current)).map(lot => (
-                      <button key={lot.key} type="button" aria-pressed={lot.key === value.seriesKey}
-                        className={cn('min-h-10 rounded-standard px-3 py-2 text-start text-sm hover:bg-[var(--surface-subtle)]',
-                          lot.key === value.seriesKey && 'bg-[var(--surface-subtle)] font-semibold')}
-                        onClick={() => {
-                          chooseSeries(lot, undefined, lot.is_current);
-                          if (lot.days.length === 1) setOpen(false);
-                        }}>
-                        {labelOf(lot)}
-                        {lot.is_current && <span className="ms-2 text-xs font-medium text-fg-muted">{t('dateSeriesCurrent')}</span>}
+                  {seriesStatus === 'loading' && <p role="status" className="text-sm text-fg-muted">{t('loading')}</p>}
+                  {seriesStatus === 'ready' && series.length === 0 && <p className="text-sm text-fg-muted">{t('dateSeriesEmpty')}</p>}
+                  {currentSerie && seriesButton(currentSerie)}
+                  {!showPreviousSeries && upcomingSeries.length > 0 && (
+                    <div className="grid max-h-40 gap-0.5 overflow-y-auto overscroll-contain">
+                      {upcomingSeries.map(seriesButton)}
+                    </div>
+                  )}
+                  {!showPreviousSeries && !currentSerie && upcomingSeries.length === 0 && previousSeries.length > 0 && (
+                    <p className="px-3 text-sm text-fg-secondary">{t('dateSeriesNoUpcoming')}</p>
+                  )}
+                  {previousSeries.length > 0 && (
+                    <div className="border-t border-[var(--divider)] pt-1">
+                      <button type="button" aria-expanded={showPreviousSeries} aria-controls={previousSeriesId}
+                        onClick={() => setShowPreviousSeries(!showPreviousSeries)}
+                        className="flex min-h-10 w-full items-center gap-2 rounded-standard px-3 text-start text-sm font-medium text-fg-secondary hover:bg-[var(--surface-subtle)] hover:text-fg-primary focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2">
+                        <HistoryIcon aria-hidden="true" className="size-4 shrink-0" />
+                        <span className="flex-1">{t('dateSeriesPrevious')}</span>
+                        <ChevronDownIcon aria-hidden="true" className={cn('size-4 shrink-0', showPreviousSeries && 'rotate-180')} />
                       </button>
-                    ))}
-                  </div>
+                      <div id={previousSeriesId} hidden={!showPreviousSeries}>
+                        {showPreviousSeries && (
+                          <div className="grid max-h-40 gap-0.5 overflow-y-auto overscroll-contain">
+                            {previousSeries.map(seriesButton)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   {selectedSerie && selectedSerie.days.length > 1 && (
                     <label className="flex items-center justify-between gap-2 border-t border-[var(--divider)] pt-3 text-sm">
                       {t('dateBasisFulfillmentOption')}
@@ -759,7 +703,7 @@ export default function DateRangePicker({
                       </div>
                     </dl>
                   )}
-                  {onSeriesUpdated && selectedSerie?.days.some(day => day.date >= isoDate(now)) && (
+                  {onSeriesUpdated && selectedSerie?.days.some(day => day.date >= today) && (
                     <button type="button" className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                       onClick={() => setEditingSeries(true)}>
                       {t('dateSeriesMove')}
@@ -846,8 +790,76 @@ export default function DateRangePicker({
               </div>
               )}
             </div>
-          </div>
-        </>
+          </Popover.Content>
+      </Popover.Portal>
+      </Popover.Root>
+
+      {customizingPresets && (
+        <Modal title={t('datePresetCustomizeTitle')} icon={<SlidersHorizontalIcon />} size="xl"
+          onClose={() => setCustomizingPresets(false)}
+          closeDisabled={presetPreferenceSaving}
+          footer={(
+            <div className="space-y-3">
+              {presetPreferenceFailed && <p role="alert" className="text-sm text-[var(--danger-600)]">{t('datePresetSaveFailed')}</p>}
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button type="button" variant="secondary" disabled={presetPreferenceSaving} onClick={() => setCustomizingPresets(false)}>
+                  {t('cancel')}
+                </Button>
+                <Button type="button" disabled={!preferences || presetPreferenceSaving || (!presetsChanged && !basisChanged)}
+                  onClick={() => void savePresetCustomization()}>
+                  {t(presetPreferenceSaving ? 'saving' : 'save')}
+                </Button>
+              </div>
+            </div>
+          )}>
+          {preferences ? (
+            <div className="space-y-5">
+              {defaultBasisPage && (
+                <label className="block text-sm font-semibold text-fg-primary">
+                  {t('dateBasisDefaultLabel')}
+                  <select
+                    className="input mt-2 w-full"
+                    value={draftBasis}
+                    disabled={presetPreferenceSaving}
+                    onChange={event => setDraftDefaultBasis(event.target.value as DateBasis | '')}>
+                    <option value="">
+                      {t('dateBasisResetDefault')}{restaurantDefaultBasis && ` (${basisLabels[restaurantDefaultBasis]})`}
+                    </option>
+                    <option value="created">{basisLabels.created}</option>
+                    <option value="fulfillment">{basisLabels.fulfillment}</option>
+                    {(series.length > 0 || defaultBasisOverride === 'serie') && (
+                      <option value="serie">{basisLabels.serie}</option>
+                    )}
+                  </select>
+                </label>
+              )}
+              <fieldset disabled={presetPreferenceSaving} className="min-w-0">
+                <legend className="text-sm font-semibold text-fg-primary">{t('datePresetShortcuts')}</legend>
+                <p className="mt-1 text-sm text-fg-secondary">{t('datePresetCustomizeDesc')}</p>
+                <div className="mt-3 grid gap-x-3 gap-y-1 min-[360px]:grid-cols-2 sm:grid-cols-3">
+                  {DATE_PRESET_KEYS.map(key => {
+                    const checked = draftPresetKeys.includes(key);
+                    return (
+                      <label key={key} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-standard px-2 py-1.5 text-start text-sm hover:bg-[var(--surface-subtle)] sm:min-h-9">
+                        <input type="checkbox" checked={checked} disabled={checked && draftPresetKeys.length === 1}
+                          onChange={event => togglePreset(key, event.target.checked)}
+                          className="size-4 shrink-0 accent-[var(--action)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" />
+                        <span>{t(key === 'series' ? 'dashboardSeries' : key === 'custom' ? 'drCustom' : key)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
+          ) : scopedPreferences?.failed ? (
+            <div className="space-y-3">
+              <p role="alert" className="text-sm text-[var(--danger-600)]">{t('displayPreferenceSaveFailed')}</p>
+              <Button type="button" variant="secondary" onClick={() => setPreferenceReload(revision => revision + 1)}>
+                {t('retry')}
+              </Button>
+            </div>
+          ) : <p role="status" className="text-sm text-fg-secondary">{t('loading')}</p>}
+        </Modal>
       )}
     </div>
   );
