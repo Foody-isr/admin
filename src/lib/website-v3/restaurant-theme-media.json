@@ -60,6 +60,15 @@
       "https://146247795.cdn6.editmysite.com/uploads/1/4/6/2/146247795/YN22V4VT7PGLLUIR5OICAKEN.png?width=2400&optimize=medium"
     ]
   },
+  "kitchen-story": {
+    "hero": "/theme-media/kitchen-story/dough.webp",
+    "images": [
+      "/theme-media/kitchen-story/dough.webp",
+      "/theme-media/kitchen-story/tomato.webp",
+      "/theme-media/kitchen-story/mozzarella-basil.webp",
+      "/theme-media/kitchen-story/margherita.webp"
+    ]
+  },
   "joy-bakery": {
     "hero": "https://draft.sandbox.weebly.com/uploads/b/d8d5c838e2450d60a2f754f5b205d2d8840b957547d56680593947135cfc4e99/2023-11-14_19-46-17_1700009185.jpg?width=1600&optimize=medium&height=480&fit=cover&dpr=2",
     "images": [

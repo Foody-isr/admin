@@ -1,0 +1,31 @@
+{
+  "reviewedAt": "2026-12-06",
+  "files": [
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "0a177aaad32b5a995821dbfda5fac84e5080c7640cc2848e8d8268ae3657ba4b",
+      "sha256": "2afe51b6832283a466c73bcf43db8dd1bf26f4021d272e56c38ee96e6cc95cdf",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "This change only adds Kitchen Story labels, editor hints, and sample chapter copy in French, Hebrew, and English. The translated controls and procedures for the listed features have identical text and behavior."
+    }
+  ]
+}
