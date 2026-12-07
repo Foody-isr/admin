@@ -3405,7 +3405,7 @@ export async function updateRestaurantSettings(
 
 // ─── Server printing ─────────────────────────────────────────────────────────
 
-export type PrinterVendor = 'star' | 'epson' | 'verifone';
+export type PrinterVendor = 'star' | 'epson' | 'verifone' | 'snbc';
 export type PrinterProtocol = 'http' | 'mqtt' | 'spooler';
 export type PrinterStatus = 'unknown' | 'online' | 'offline' | 'error';
 export type PrintJobState = 'queued' | 'claimed' | 'printed' | 'failed' | 'uncertain' | 'cancelled';

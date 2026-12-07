@@ -1,0 +1,27 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "2bb1338f79a8cec6e35aced24463a2d83eaea2212bdb458a2d903b226cd372f2",
+      "sha256": "ce805a01b19362e0609dbf9d12adc6ff3757946c9cf7f291d651275d746c3a4d",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The single change adds SNBC to the printer vendor union for inventory responses. Other API calls, payloads and user flows are identical to develop."
+    }
+  ]
+}
