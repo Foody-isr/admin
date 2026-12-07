@@ -443,6 +443,7 @@ export interface RestaurantSettings {
   ai_assistant_aliases?: string;
   ai_assistant_pairings?: string;
   ai_assistant_faq?: string;
+  ai_assistant_catalog?: AssistantCatalog;
   // How the assistant proactively offers help: only when tapped, immediately
   // on load, or after a delay (if the cart is still empty).
   ai_assistant_trigger?: 'manual' | 'immediate' | 'delay';
@@ -3388,6 +3389,54 @@ export async function getRestaurantSettings(id: number): Promise<RestaurantSetti
     `/api/v1/restaurants/${id}/settings`, id
   );
   return data.settings;
+}
+
+export type AssistantLocalizedText = { en: string; fr: string; he: string };
+
+export type AssistantPairing = {
+  source_item_id: number;
+  source_variant_id?: number;
+  source_option_id?: number;
+  source_modifier_id?: number;
+  item_id?: number;
+  modifier_id?: number;
+  alternative_item_id?: number;
+  alcohol_free?: boolean;
+  reason: AssistantLocalizedText;
+  alternative_reason: AssistantLocalizedText;
+  format: AssistantLocalizedText;
+  modifier_image?: string;
+};
+
+export type AssistantMedia = {
+  item_id: number;
+  whole?: string;
+  reveal?: string;
+  plate?: string;
+  box?: string;
+  video?: string;
+};
+
+export type AssistantCatalog = {
+  discovery: number[];
+  pairings: AssistantPairing[];
+  media: AssistantMedia[];
+};
+
+export type AssistantPreview = {
+  message: string;
+  suggested_items?: { id: number; name: string; description?: string; image_url?: string; price: number; media?: AssistantMedia }[];
+  pairings?: { key: string; source_id: number; name: string; reason?: string; price_minor: number; item?: { image_url?: string }; image_url?: string; chef: boolean }[];
+};
+
+/** Try the ordering assistant with a draft and the restaurant's published menu. */
+export function previewOrderAssistant(id: number, input: {
+  message: string; locale: string; menu_id: number; order_type: "pickup" | "delivery" | "dine_in";
+  catalog: AssistantCatalog; upsell: boolean; guidance: string; aliases: string; pairings: string; faq: string;
+}, signal: AbortSignal): Promise<AssistantPreview> {
+  return apiFetch<AssistantPreview>(`/api/v1/restaurants/${id}/ai-assistant/preview`, id, {
+    method: "POST", body: JSON.stringify(input), signal,
+  });
 }
 
 export async function updateRestaurantSettings(
