@@ -1,15 +1,18 @@
 'use client';
 
 import { BooleanInput } from '@/components/ds/Selection';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
-import { getRestaurantSettings, updateRestaurantSettings, type RestaurantSettings } from '@/lib/api';
+import { getRestaurantSettings, updateRestaurantSettings, type RestaurantSettings, type Menu } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions-context';
 import { Badge, Button, ConfirmDialog, Field, NumberField, PageHead, Section, Select, Textarea } from '@/components/ds';
+import { AssistantCatalogEditor } from './AssistantCatalogEditor';
+import { AssistantPreview } from './AssistantPreview';
+import { assistantSettingsCopy } from './copy';
 
-type Draft = Required<Pick<RestaurantSettings, 'ai_assistant_enabled' | 'ai_assistant_upsell' | 'ai_assistant_auto_order' | 'ai_assistant_guidance' | 'ai_assistant_aliases' | 'ai_assistant_pairings' | 'ai_assistant_faq' | 'ai_assistant_trigger' | 'ai_assistant_trigger_delay'>>;
+type Draft = Required<Pick<RestaurantSettings, 'ai_assistant_enabled' | 'ai_assistant_upsell' | 'ai_assistant_auto_order' | 'ai_assistant_guidance' | 'ai_assistant_aliases' | 'ai_assistant_pairings' | 'ai_assistant_faq' | 'ai_assistant_trigger' | 'ai_assistant_trigger_delay' | 'ai_assistant_catalog'>>;
 const TEXT_FIELDS = [
   { key: 'ai_assistant_guidance', label: 'aiGuidance', hint: 'aiGuidanceHint', placeholder: 'aiGuidancePlaceholder', max: 1000, rows: 4 },
   { key: 'ai_assistant_aliases', label: 'aiAliases', hint: 'aiAliasesHint', placeholder: 'aiAliasesPlaceholder', max: 4000, rows: 4 },
@@ -29,6 +32,11 @@ function toDraft(settings: RestaurantSettings): Draft {
     ai_assistant_faq: settings.ai_assistant_faq ?? '',
     ai_assistant_trigger: trigger,
     ai_assistant_trigger_delay: settings.ai_assistant_trigger_delay ?? 45,
+    ai_assistant_catalog: {
+      discovery: settings.ai_assistant_catalog?.discovery ?? [],
+      pairings: settings.ai_assistant_catalog?.pairings ?? [],
+      media: settings.ai_assistant_catalog?.media ?? [],
+    },
   };
 }
 
@@ -38,7 +46,8 @@ export default function AIAssistantSettingsPage() {
   return <AssistantWorkspace key={String(restaurantId)} rid={Number(restaurantId)} />;
 }
 function AssistantWorkspace({ rid }: { rid: number }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const copy = assistantSettingsCopy(locale);
   const router = useRouter();
   const { hasAnyPermission } = usePermissions();
   const canEdit = hasAnyPermission('settings.edit');
@@ -49,9 +58,15 @@ function AssistantWorkspace({ rid }: { rid: number }) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [menus, setMenus] = useState<Menu[]>([]);
+  const [incomplete, setIncomplete] = useState(false);
   const [leaving, setLeaving] = useState<string | null>(null);
   const lock = useRef(false);
   const lifetime = useRef({ generation: 0, sequence: 0 });
+  const previewDraft = useMemo(() => draft && ({
+    catalog: draft.ai_assistant_catalog, upsell: draft.ai_assistant_upsell, guidance: draft.ai_assistant_guidance,
+    aliases: draft.ai_assistant_aliases, pairings: draft.ai_assistant_pairings, faq: draft.ai_assistant_faq,
+  }), [draft]);
   const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(baseline);
   const load = useCallback(async () => {
     const generation = lifetime.current.generation, sequence = ++lifetime.current.sequence;
@@ -74,13 +89,21 @@ function AssistantWorkspace({ rid }: { rid: number }) {
     window.addEventListener('beforeunload', guard); document.addEventListener('click', navigate, true);
     return () => { window.removeEventListener('beforeunload', guard); document.removeEventListener('click', navigate, true); };
   }, [dirty]);
-  const patch = (value: Partial<Draft>) => { if (canEdit && !lock.current) { setDraft(current => current ? { ...current, ...value } : null); setSaved(false); setSaveError(false); } };
+  const patch = (value: Partial<Draft>) => { if (canEdit && !lock.current) { setDraft(current => current ? { ...current, ...value } : null); setSaved(false); setSaveError(false); setIncomplete(false); } };
   const save = async (event: React.FormEvent) => {
     event.preventDefault(); if (!canEdit || !draft || !dirty || lock.current || loadError || loading) return;
+    const catalogChanged = JSON.stringify(draft.ai_assistant_catalog) !== JSON.stringify(baseline?.ai_assistant_catalog);
+    const hasText = (value: Record<string, string>) => Object.values(value).some(text => text.trim());
+    if (catalogChanged && draft.ai_assistant_catalog.pairings.some(rule =>
+      !rule.source_item_id || (!rule.item_id && !rule.modifier_id) || !hasText(rule.reason) ||
+      (rule.alternative_item_id && !hasText(rule.alternative_reason)))) {
+      setIncomplete(true);
+      return;
+    }
     lock.current = true; setSaving(true); setSaveError(false); setSaved(false);
     const generation = lifetime.current.generation;
     try {
-      const response = await updateRestaurantSettings(rid, draft);
+      const response = await updateRestaurantSettings(rid, { ...draft, ai_assistant_catalog: catalogChanged ? draft.ai_assistant_catalog : undefined });
       if (generation !== lifetime.current.generation) return;
       const confirmed = toDraft({ ...draft, ...response });
       setDraft(confirmed); setBaseline(confirmed); setSaved(true);
@@ -115,6 +138,10 @@ function AssistantWorkspace({ rid }: { rid: number }) {
         </div>
         {draft.ai_assistant_trigger === 'delay' && draft.ai_assistant_trigger_delay === 0 && <p className="mt-4 rounded-r-md bg-[var(--summary-bg)] p-4 text-sm text-[var(--summary-fg)]">{t('aiZeroDelayHint')}</p>}
       </Section>
+      <AssistantCatalogEditor rid={rid} catalog={draft.ai_assistant_catalog} disabled={!canEdit || saving}
+        onChange={value => patch({ ai_assistant_catalog: value })} onMenus={setMenus} />
+      {previewDraft && <AssistantPreview rid={rid} draft={previewDraft} menus={menus} disabled={!canEdit || saving} />}
+      {incomplete && <p role="alert" className="text-sm text-[var(--danger-500)]">{copy.incompleteRule}</p>}
       {saveError && <p role="alert" className="text-sm text-[var(--danger-500)]">{t('saveFailed')}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5"><p role="status" className="text-sm text-[var(--fg-muted)]">{t(saving ? 'saving' : dirty ? 'settingsUnsaved' : saved ? 'saved' : 'settingsUnchanged')}</p>{canEdit && <div className="flex gap-2"><Button type="button" variant="secondary" disabled={!dirty || saving} onClick={() => setLeaving('reset')}>{t('reset')}</Button><Button type="submit" disabled={!dirty || saving}>{t(saving ? 'saving' : 'saveChanges')}</Button></div>}</div>
     </form>}

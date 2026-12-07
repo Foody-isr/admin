@@ -131,7 +131,7 @@ test('assistant settings keep historical long content and delays instead of trun
 test('assistant settings confirm reset and protect internal navigation', async ({ page }) => {
   const state = await install(page); await page.goto('/1/settings/ai-assistant'); await guidance(page).fill('Draft');
   const reset = page.getByRole('button', { name: 'Réinitialiser', exact: true }); await reset.click(); await page.getByRole('alertdialog').getByRole('button', { name: 'Annuler', exact: true }).click(); await expect(reset).toBeFocused(); await expect(guidance(page)).toHaveValue('Draft');
-  await page.getByRole('link', { name: 'Sécurité', exact: true }).click(); await expect(page.getByRole('alertdialog')).toBeVisible();
+  await page.getByRole('link', { name: 'Commandes et disponibilité', exact: true }).click(); await expect(page.getByRole('alertdialog')).toBeVisible();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Annuler', exact: true }).click(); await expect(page).toHaveURL(/ai-assistant$/);
   await reset.click(); await page.getByRole('alertdialog').getByRole('button', { name: 'Abandonner les modifications', exact: true }).click();
   await expect(guidance(page)).toHaveValue(state.control.settings.ai_assistant_guidance); expect(await guarded(page)).toBe(false); expect(state.writes).toHaveLength(0);
@@ -206,4 +206,44 @@ test('table assistance read-only settings remain named and copyable', async ({ p
   const state = await install(page, { permissions: ['settings.view'] }); await page.goto('/1/settings/table-assistance');
   await expect(maxRequests(page)).toHaveJSProperty('readOnly', true); await expect(maxRequests(page)).toBeEnabled();
   await expect(page.getByRole('switch').first()).toBeDisabled(); await expect(save(page)).toHaveCount(0); expect(state.writes).toHaveLength(0);
+});
+
+test('configure and preview a pairing through the real settings API', async ({ page, request }) => {
+  const base = process.env.FOODY_ASSISTANT_TEST_API;
+  test.skip(!base, 'requires the disposable ordering assistant API');
+  await install(page);
+  const fixture = await (await request.get(`${base}/fixture`)).json();
+  await page.route(/\/api\/v1\/(restaurants\/1\/(settings|ai-assistant\/preview)|menu\/(items|menus))(\?|$)/, async route => {
+    const url = new URL(route.request().url());
+    const response = await route.fetch({ url: `${base}${url.pathname}${url.search}` });
+    await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': 'http://localhost:3103', 'access-control-allow-credentials': 'true' } });
+  });
+  await page.goto('/1/settings/ai-assistant');
+  await page.getByRole('button', { name: 'Ajouter un accord', exact: true }).click();
+  const rules = page.getByRole('region', { name: 'Les accords de la maison', exact: true });
+  await rules.getByRole("combobox", { name: 'Produit de départ', exact: true }).selectOption(String(fixture.dish_id));
+  await rules.getByRole("combobox", { name: 'Accord à proposer', exact: true }).selectOption(`item-${fixture.lemon_id}`);
+  await rules.getByRole('textbox', { name: 'Raison du conseil', exact: true }).fill('Le citron apporte de la fraîcheur à la pâte dorée.');
+  await rules.getByRole('switch', { name: 'Accord sans alcool', exact: true }).check();
+
+  const media = page.getByRole('region', { name: 'Photos et vidéos du conseil', exact: true });
+  await media.getByRole("combobox", { name: 'Produit de départ', exact: true }).selectOption(String(fixture.dish_id));
+  await media.getByRole("combobox", { name: 'Montrez ce qui le rend spécial', exact: true }).selectOption('/assistant-fixture/reveal.png');
+  await media.getByRole("combobox", { name: 'Emballage à emporter ou en livraison', exact: true }).selectOption('/assistant-fixture/portion.png');
+  await media.getByRole("combobox", { name: 'Assiette servie à table', exact: true }).selectOption('/assistant-fixture/portion.png');
+
+  await page.getByRole('button', { name: 'Tester la demande', exact: true }).click();
+  const preview = page.getByRole('region', { name: 'Aperçu sur votre carte', exact: true });
+  await expect(preview.getByText('Citronnade', { exact: true })).toBeVisible();
+  await preview.getByRole('button', { name: /Ajouter à l’aperçu/ }).click();
+  await expect(preview.getByText(/44\s*₪/)).toBeVisible();
+
+  const before = await (await request.get(`${base}/api/v1/restaurants/1/settings`)).json();
+  expect(before.settings.ai_assistant_catalog?.pairings ?? []).toHaveLength(0);
+  await save(page).click();
+  await expect(notice(page)).toContainText('Enregistré');
+  const after = await (await request.get(`${base}/api/v1/restaurants/1/settings`)).json();
+  expect(after.settings.ai_assistant_catalog.pairings[0]).toMatchObject({
+    source_item_id: fixture.dish_id, item_id: fixture.lemon_id, alcohol_free: true,
+  });
 });

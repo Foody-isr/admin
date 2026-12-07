@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "2ba93cdcf0e31b3cc79a5671e4b2478c93ffa64b",
-  "documentationRevision": "7f2a37cfc08494ad93293b76b86bfb30e6da53cc27cefca217cb76d73b87903a",
+  "documentationRef": "1a7ea723d29e545113176c480a8d94fbcb94074b",
+  "documentationRevision": "73afdf7f0ed419cae866650e645697088c8be48d88aaa20bb2445ca427ef35c6",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -544,15 +544,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/printers/epson-tm-u220iib.mdx",
-          "sha256": "120a1a4de37d2acf4f83dd9703d2b3faf11b50a8db8fb5679d874536cedaca21"
+          "sha256": "4a8ea43aca0c7c9a52ccd382114dbeb1fc2b437ff488e0a3040a3b45a82c60b3"
         },
         "fr": {
           "path": "src/content/help/fr/printers/epson-tm-u220iib.mdx",
-          "sha256": "286a044ab7e90badebf2f25308be6fb6f50436c16f3ce067e7ecbaa84c92d809"
+          "sha256": "097504b67cb5c5054faf37a4eff7b4d088328478e43e967e97f26cee8f4fbb36"
         },
         "he": {
           "path": "src/content/help/he/printers/epson-tm-u220iib.mdx",
-          "sha256": "ef27d44cf2f14e7a57c403c88d3b099ee3b632ba805d2394b56b83f44879cc36"
+          "sha256": "28a3c7b0b2b2310a56e53c94050451f0779056bbb35475b7f274dd1a454c78f4"
         }
       }
     },
@@ -1323,15 +1323,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/guest-order-assistant.mdx",
-          "sha256": "4766b34edf8c5fd765b6306b83048e43bc44e64960a7e253705456b262c716b4"
+          "sha256": "06459b38597e5ad56f5b11f686e5ebf09e0050faf3f5226d0d2f1091be5771a4"
         },
         "fr": {
           "path": "src/content/help/fr/settings/guest-order-assistant.mdx",
-          "sha256": "b29664b17df193dff0c9ad983521cf2dcc29bd2b5893c6ea5b8a430800b23753"
+          "sha256": "c15e5916685e7d14ffd89aa1ed2f6312c15e7faf61dcf5803886f46b545e4165"
         },
         "he": {
           "path": "src/content/help/he/settings/guest-order-assistant.mdx",
-          "sha256": "58a67ed3adb789bae3c86b9c7a1b5e1599e8a5f941cb5eb349810b23843827ea"
+          "sha256": "8449047eaae870a60932953b7069e12d31755fe522dff6fb92762a616896c7f9"
         }
       }
     },
@@ -1513,15 +1513,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/printers/profiles-and-routing.mdx",
-          "sha256": "5d5797ec56abca8539892e25da9b9ba765a56a762aa479b7121cc49099c84484"
+          "sha256": "05b9595f7bc0b547e0460a7e38d38a91749e88799a082fb281cfafb4c3c3b6c9"
         },
         "fr": {
           "path": "src/content/help/fr/printers/profiles-and-routing.mdx",
-          "sha256": "e3adc501d40f4ae40ce3c0df527692b595afb34a10fd3ee9c023d9ac6e8fcb54"
+          "sha256": "e7577305d520ab73e8029de8b146efaa8147cde21fadbd205755d356bbfbf466"
         },
         "he": {
           "path": "src/content/help/he/printers/profiles-and-routing.mdx",
-          "sha256": "06d6deb592c475e93e3641e78216a0df44e2916b73ce3bc705594e10edff8d73"
+          "sha256": "a60d93de4ffa3a6586490e9a670282e09ebcb1297101248c01b33e12acf522b0"
         }
       }
     },
@@ -1532,15 +1532,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/printers/status-and-history.mdx",
-          "sha256": "7eb92191d8f6ac9abc063c4b7c84a2ed761f385918cbed740c7a88370d9e05d3"
+          "sha256": "483faf5e98626370ea36b937226410dea425bc3658b13e073ef50c1255525753"
         },
         "fr": {
           "path": "src/content/help/fr/printers/status-and-history.mdx",
-          "sha256": "c57c8f0f857f7dccd1488a860934c429b389dada0edcaaa6b701113dcd5b1904"
+          "sha256": "c4276808ad651c1dd137a086e482bf33750237b39f64374075e7f6425783c331"
         },
         "he": {
           "path": "src/content/help/he/printers/status-and-history.mdx",
-          "sha256": "8a522b33386ff9819ec196eaed116ea865faa6b9a35406d98f4c75fcebad2ff2"
+          "sha256": "10b66fb17b732a6f013142e14bf0afddb9b3bd85a75efa20e026808eef1835e5"
         }
       }
     },
@@ -1741,15 +1741,34 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/online-ordering.mdx",
-          "sha256": "630e42488af4e7a73d347c9da5a9ce25997f4bc8ff10b8b93fb2c7a4aec37b24"
+          "sha256": "0fa647240e3e5dd2ca16309baff9d2dd7192b2859e4bfa73f5e5f554aab8fbe3"
         },
         "fr": {
           "path": "src/content/help/fr/guest/online-ordering.mdx",
-          "sha256": "e23494cbb0226e4c9e535847f65c7566353019d360eeee85ad8ec51d8ed56de1"
+          "sha256": "ad8d4d517c48947b2d4d57c305a6634f8fc0689cb8a2c070ea61c59faabd12ad"
         },
         "he": {
           "path": "src/content/help/he/guest/online-ordering.mdx",
-          "sha256": "4ee1370d9a70f2a7f9d47bdaea8b719beca49b12197c8f34c8ca44c5a95c0781"
+          "sha256": "41564fd5669feeb7f3bf090e07fa63c330c8be1f51fad01cd4e2f524851abd8e"
+        }
+      }
+    },
+    "guest/ordering-assistant": {
+      "feature": "guest-ordering-assistant",
+      "audience": "public",
+      "status": "available",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/guest/ordering-assistant.mdx",
+          "sha256": "227640ca7d1e76c8b66a78d98dc0e6e82d88be075e1749a0ef6b7e5e801e8322"
+        },
+        "fr": {
+          "path": "src/content/help/fr/guest/ordering-assistant.mdx",
+          "sha256": "9eb77f628b631145f98062f0dab66adec2480583ddb3a3cde6a41afd30d672bf"
+        },
+        "he": {
+          "path": "src/content/help/he/guest/ordering-assistant.mdx",
+          "sha256": "e03b0b0456a5612ca4a9ccabaf7d259006c79aac4415822c906669fc99f0a470"
         }
       }
     },
@@ -1779,15 +1798,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/table-qr.mdx",
-          "sha256": "4f6e8e1721d83c779780f0eff6b7f209e40fd3a3fb8400b705f6315d15e86bd0"
+          "sha256": "5bd8f94940c8b85a7029786b559860bccac1d475be19176ec0411d689c14c4c5"
         },
         "fr": {
           "path": "src/content/help/fr/guest/table-qr.mdx",
-          "sha256": "df885bc214ca8b5d3674d7a7f58088c301ed529d048bce2a7cc2883080562779"
+          "sha256": "d4e7cb5129a503209b89cc7f2f6da1db569d8823931d489f8793fa150783fad0"
         },
         "he": {
           "path": "src/content/help/he/guest/table-qr.mdx",
-          "sha256": "e25b970db024c99e89ffe3251503e30e3d3d6712ffdd96bdb48f053f1ae80d60"
+          "sha256": "f75e580e05f0a97151da89d8775f43c8a2b6603db2a7e7c04bfb52646c475755"
         }
       }
     },
@@ -2178,15 +2197,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/end-of-day.mdx",
-          "sha256": "1e9f2cd78d6b02f6b2d87d01c1010cd842e58386bcb5b8520cf6e350d94a0ec5"
+          "sha256": "4f5cbe54cae2f6b0637d54390d5893e0ddd1ff83b94b23b749b84c0595eb0e77"
         },
         "fr": {
           "path": "src/content/help/fr/payments/end-of-day.mdx",
-          "sha256": "9f6dc4ceb60013e82ceef75f3340dc7f20215ac5d78d352aaede749730cb1289"
+          "sha256": "c26cef942e57322d787153f0f8d1397436bddfc4e784b3730ed79f7c74cdcb1a"
         },
         "he": {
           "path": "src/content/help/he/payments/end-of-day.mdx",
-          "sha256": "dc418d3b17dcfd2033c86bbce09887802955b36feb5137d1a029c08dc169de63"
+          "sha256": "d2feb685233eddf75fa85f3c6af5703022647898f23affdf7f48f8e8b3921d38"
         }
       }
     },
@@ -3448,8 +3467,26 @@
         "pos-behavior"
       ]
     },
+    "src/app/[restaurantId]/settings/ai-assistant/AssistantCatalogEditor.tsx": {
+      "sha256": "92c387bd54959533010f3fd70b3992fc66fc0949ac021c8e9e33367109312992",
+      "features": [
+        "guest-ai-settings"
+      ]
+    },
+    "src/app/[restaurantId]/settings/ai-assistant/AssistantPreview.tsx": {
+      "sha256": "009b836818b13e6e1739eb3fb50a42869c7df2171337cd14286c4b194b9f2ca8",
+      "features": [
+        "guest-ai-settings"
+      ]
+    },
+    "src/app/[restaurantId]/settings/ai-assistant/copy.ts": {
+      "sha256": "ffb95f9ffda3a7d77c81320c3d4bb8d8c8ebf1a76e226a3b2fe63fc21692f0fc",
+      "features": [
+        "guest-ai-settings"
+      ]
+    },
     "src/app/[restaurantId]/settings/ai-assistant/page.tsx": {
-      "sha256": "5fad5cdc0110156ad3d4753c96c517b82749067e9d63deadabe70d53979c3f30",
+      "sha256": "553ea639fa11382e68ea8032c3954f504010f1d12b07ae3045de7b4d005c0ad6",
       "features": [
         "guest-ai-settings"
       ]
@@ -7081,7 +7118,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "2bb1338f79a8cec6e35aced24463a2d83eaea2212bdb458a2d903b226cd372f2",
+      "sha256": "29198b5352ea08ee8f727c4d400034e45ff3fe670227f74808b536c258bbfa6d",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -13390,6 +13427,38 @@
         "pos-behavior"
       ],
       "route": "/[restaurantId]/settings/adjustments"
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/settings/ai-assistant/AssistantCatalogEditor.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/[restaurantId]/settings/ai-assistant/AssistantCatalogEditor.tsx",
+      "line": 1,
+      "features": [
+        "guest-ai-settings"
+      ],
+      "labels": [
+        "loadFailed",
+        "loading",
+        "retry",
+        "saveFailed"
+      ],
+      "actions": [
+        "update"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/settings/ai-assistant/AssistantPreview.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/[restaurantId]/settings/ai-assistant/AssistantPreview.tsx",
+      "line": 1,
+      "features": [
+        "guest-ai-settings"
+      ],
+      "labels": [
+        "loadFailed",
+        "loading"
+      ],
+      "actions": []
     },
     {
       "id": "foodyadmin:src/app/[restaurantId]/settings/ai-assistant/page.tsx:next-page:1",
