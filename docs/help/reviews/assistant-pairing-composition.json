@@ -1,0 +1,24 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/settings/ai-assistant/AssistantPreview.tsx",
+      "baseSha256": "009b836818b13e6e1739eb3fb50a42869c7df2171337cd14286c4b194b9f2ca8",
+      "sha256": "e5de414c93a5cedacd305b5b4120ce3a01b34b19611e3d44a093931f809ac88e",
+      "features": [
+        "guest-ai-settings"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Matches the guest photo panel by enlarging the selected accompaniment beside the dish. The FR, HE and EN guide's test request, Add to preview and price verification procedure covers this presentation."
+    },
+    {
+      "path": "src/app/[restaurantId]/settings/ai-assistant/copy.ts",
+      "baseSha256": "ffb95f9ffda3a7d77c81320c3d4bb8d8c8ebf1a76e226a3b2fe63fc21692f0fc",
+      "sha256": "0ba8f9c2c076eca3264e465ff95a159e2031f4917eecdd22386451d9591967aa",
+      "features": [
+        "guest-ai-settings"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Localizes the suggestion headings used inside the preview card in French, Hebrew and English. The settings and preview controls that the guide instructs restaurant staff to use retain their labels."
+    }
+  ]
+}
