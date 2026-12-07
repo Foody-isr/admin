@@ -234,9 +234,24 @@ test('configure and preview a pairing through the real settings API', async ({ p
 
   await page.getByRole('button', { name: 'Tester la demande', exact: true }).click();
   const preview = page.getByRole('region', { name: 'Aperçu sur votre carte', exact: true });
-  await expect(preview.getByText('Citronnade', { exact: true })).toBeVisible();
-  await preview.getByRole('button', { name: /Ajouter à l’aperçu/ }).click();
-  await expect(preview.getByText(/44\s*₪/)).toBeVisible();
+  const card = preview.getByRole('article').filter({ hasText: 'Feuilleté épinards & feta' });
+  const composition = card.getByTestId('assistant-composition');
+  const dishPhoto = composition.getByRole('img', { name: 'Feuilleté épinards & feta', exact: true });
+  const drinkPhoto = composition.getByRole('img', { name: 'Citronnade', exact: true });
+  await expect(card.getByRole('heading', { name: 'À déguster avec', exact: true })).toBeVisible();
+  await expect(drinkPhoto).toHaveCount(0);
+  const soloPhoto = (await dishPhoto.boundingBox())!;
+  await card.getByRole('button', { name: /Ajouter à l’aperçu/ }).click();
+  await expect(card.getByText(/44\s*₪/)).toBeVisible();
+  await expect(drinkPhoto).toBeVisible();
+  const drink = (await drinkPhoto.boundingBox())!;
+  const main = (await dishPhoto.boundingBox())!;
+  expect(drink.x).toBeGreaterThan(main.x + main.width / 2);
+  expect(drink.height).toBeCloseTo(soloPhoto.height);
+  expect(drink.width).toBeGreaterThan(soloPhoto.width * 0.3);
+  await card.getByRole('button', { name: /^Retirer/ }).click();
+  await expect(drinkPhoto).toHaveCount(0);
+  expect((await dishPhoto.boundingBox())!.width).toBeCloseTo(soloPhoto.width);
 
   const before = await (await request.get(`${base}/api/v1/restaurants/1/settings`)).json();
   expect(before.settings.ai_assistant_catalog?.pairings ?? []).toHaveLength(0);

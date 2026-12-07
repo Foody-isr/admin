@@ -84,19 +84,24 @@ export function AssistantPreview({ rid, draft, menus, disabled }: {
           const options = (result.pairings ?? []).filter(pairing => pairing.source_id === item.id);
           const selected = options.find(pairing => pairing.key === added[item.id]);
           const cover = item.media?.whole || item.image_url;
+          const pairingPhoto = selected?.image_url || selected?.item?.image_url;
           return <article key={item.id} className="grid gap-4 rounded-2xl border border-[#456366] bg-[#1b2b2d] p-3 text-[#edf7f3] sm:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-            {cover && <div aria-label={copy.composer} className="relative aspect-[16/10] overflow-hidden rounded-xl bg-[#264142]">
+            {cover && <div aria-label={copy.composer} data-testid="assistant-composition"
+              className={`grid aspect-[16/10] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-xl bg-[#264142] ${pairingPhoto ? "grid-cols-[minmax(0,7fr)_minmax(0,4fr)]" : "grid-cols-1"}`}>
               {/* eslint-disable-next-line @next/next/no-img-element -- actual restaurant menu photo */}
               <img src={cover} alt={item.name} className="size-full object-cover" />
-              {selected && (selected.image_url || selected.item?.image_url) && (
-                // eslint-disable-next-line @next/next/no-img-element -- actual restaurant pairing photo
-                <img src={selected.image_url || selected.item?.image_url} alt={selected.name} className="absolute end-3 top-3 size-16 rounded-xl border-2 border-[#edf7f3] object-cover" />
+              {selected && pairingPhoto && (
+                <div className="-ms-3 min-h-0 ltr:[mask-image:linear-gradient(to_right,transparent,black_0.75rem)] rtl:[mask-image:linear-gradient(to_left,transparent,black_0.75rem)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- actual restaurant pairing photo */}
+                  <img src={pairingPhoto} alt={selected.name} className="size-full object-cover" />
+                </div>
               )}
             </div>}
             <div className="min-w-0 space-y-2">
               <h3 className="text-xl font-extrabold" dir="auto">{item.name}</h3>
               {item.description && <p className="text-sm text-[#c3d6d3]" dir="auto">{item.description}</p>}
               {options[0] && <div className="rounded-xl border border-[#587674] p-2.5">
+                <h4 className="mb-1 text-sm font-semibold text-[#d1e9e2]">{options[0].chef ? copy.enjoyWith : copy.tryWith}</h4>
                 <p className="font-bold">{options[0].name}</p>
                 <p className="text-sm text-[#c3d6d3]">{options[0].reason}</p>
                 <button type="button" className="mt-2 flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-[#c1d9d5] px-2 text-sm font-semibold"
