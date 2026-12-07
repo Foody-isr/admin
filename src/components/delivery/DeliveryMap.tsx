@@ -49,6 +49,7 @@ export interface DeliveryMapProps {
   routes?: RouteLayer[];
   /** Last received courier positions, updated without reloading the map. */
   couriers?: CourierMarker[];
+  selectedQueueOrderId?: number;
   queueOrders?: { id: number; lat: number; lng: number }[];
   onQueueClick?: (orderId: number) => void;
   onPointCountChange?: (count: number) => void;
@@ -61,6 +62,7 @@ export interface DeliveryMapProps {
   variant?: 'default' | 'courier';
   selectedStopId?: number | null;
   focusedPoint?: RouteMapPoint;
+  onFitRoute?: () => void;
   onEndpointClick?: (point: 'start' | 'end') => void;
   className?: string;
 }
@@ -119,7 +121,7 @@ function courierStopIcon(sequence: number, selected: boolean): L.DivIcon {
   if (!icon) {
     icon = L.divIcon({
       className: 'foody-courier-stop-pin',
-      html: `<div style="width:34px;height:34px;border-radius:10px 10px 10px 2px;display:grid;place-items:center;border:2px solid #245b8c;box-shadow:0 2px 6px #0003;background:${selected ? '#245b8c' : '#fff'};color:${selected ? '#fff' : '#245b8c'};font:600 14px Arial,sans-serif">${sequence}</div>`,
+      html: `<div class="foody-courier-stop-label" data-selected="${selected}" style="width:34px;height:34px;border-radius:var(--courier-pin-radius,10px 10px 10px 2px);display:grid;place-items:center;border:2px solid var(--courier-pin-edge,#245b8c);box-shadow:0 2px 6px #0003;background:${selected ? 'var(--courier-pin-current,#245b8c)' : 'var(--courier-pin-surface,#fff)'};color:${selected ? 'var(--courier-pin-current-text,#fff)' : 'var(--courier-pin-edge,#245b8c)'};font-size:14px;font-weight:700">${sequence}</div>`,
       iconSize: [34, 34], iconAnchor: [17, 34],
     });
     courierStopIconCache.set(key, icon);
@@ -216,7 +218,7 @@ function FitBounds({ points, couriers = [], request = 0, courier = false, focus,
 }
 
 export default function DeliveryMap({
-  restaurantId, geometry, routingProvider, stops, start, end, routes, couriers, queueOrders, onQueueClick, onPointCountChange, restaurant, highlightCourierId, highlightRouteId, onRouteSelect, onStopClick, variant = 'default', selectedStopId, focusedPoint, onEndpointClick, className,
+  restaurantId, geometry, routingProvider, stops, start, end, routes, couriers, queueOrders, selectedQueueOrderId, onQueueClick, onPointCountChange, restaurant, highlightCourierId, highlightRouteId, onRouteSelect, onStopClick, variant = 'default', selectedStopId, focusedPoint, onFitRoute, onEndpointClick, className,
 }: DeliveryMapProps) {
   const { t } = useI18n();
   const [provider, setProvider] = useState('unavailable');
@@ -261,7 +263,8 @@ export default function DeliveryMap({
         <DeliveryTiles restaurantId={restaurantId} onProviderChange={setProvider} />
         {restaurant && <Marker position={[restaurant.lat, restaurant.lng]} icon={HOME_ICON} />}
         {queue.map(point => <Marker key={point.id} position={[point.lat, point.lng]} title={`#${point.id}`}
-          icon={numberedIcon('+', BRAND)} eventHandlers={{ click: () => onQueueClick?.(point.id) }} />)}
+          icon={numberedIcon('+', BRAND, point.id === selectedQueueOrderId)} zIndexOffset={point.id === selectedQueueOrderId ? 1000 : 0}
+          eventHandlers={{ click: () => onQueueClick?.(point.id) }} />)}
         {layers.map((layer) => {
           const dim = highlightRouteId != null ? layer.routeId !== highlightRouteId : highlightCourierId != null && layer.courierId !== highlightCourierId;
           const seq = layer.stops.filter(isLocatedStop).sort((a, b) => a.sequence - b.sequence);
@@ -270,12 +273,13 @@ export default function DeliveryMap({
           else if (restaurant) line.push([restaurant.lat, restaurant.lng]);
           seq.forEach((s) => line.push([s.lat, s.lng]));
           if (layer.end) line.push([layer.end.lat, layer.end.lng]);
+          const pathClass = variant === 'courier' ? 'foody-courier-path' : undefined;
           return (
             <Fragment key={layer.routeId ?? layer.courierId}>
               {layer.geometry?.length ? layer.geometry.filter(leg => leg.order_id === 0 ? !!layer.end : seq.some(stop => stop.order_id === leg.order_id)).map((leg, index) => (
-                <Polyline key={`${leg.order_id}-${index}`} positions={leg.path} eventHandlers={onRouteSelect && layer.routeId ? { click: () => onRouteSelect(layer.routeId!) } : undefined} pathOptions={{ color: layer.color, opacity: dim ? 0.15 : 0.9, weight: dim ? 3 : 5 }} />
+                <Polyline key={`${leg.order_id}-${index}`} positions={leg.path} className={pathClass} eventHandlers={onRouteSelect && layer.routeId ? { click: () => onRouteSelect(layer.routeId!) } : undefined} pathOptions={{ color: layer.color, opacity: dim ? 0.15 : 0.9, weight: dim ? 3 : 5 }} />
               )) : !layer.pinsOnly && (!layer.routingProvider || layer.routingProvider === 'approximate') && line.length > 1 && (
-                <Polyline positions={line} pathOptions={{ color: layer.color, opacity: dim ? 0.2 : 0.7, dashArray: '6 8' }} />
+                <Polyline positions={line} className={pathClass} pathOptions={{ color: layer.color, opacity: dim ? 0.2 : 0.7, dashArray: '6 8' }} />
               )}
               {layer.start && <Marker position={[layer.start.lat, layer.start.lng]} icon={focusedPoint === 'start' ? SELECTED_START_ICON : START_ICON}
                 zIndexOffset={focusedPoint === 'start' ? 1000 : 0} eventHandlers={onEndpointClick ? { click: () => onEndpointClick('start') } : undefined} />}
@@ -310,10 +314,13 @@ export default function DeliveryMap({
           </Marker>
         ))}
         <FitBounds points={points} couriers={couriers} request={fitRequest} courier={variant === 'courier'} focus={focus} focusedPoint={focusedPoint} />
-        {variant === 'courier' && <CourierMapControls points={points} onFit={() => setFitRequest(value => value + 1)} />}
+        {variant === 'courier' && <CourierMapControls points={points} onFit={() => {
+          onFitRoute?.();
+          setFitRequest(value => value + 1);
+        }} />}
       </LeafletSurface>
       {sourceStop && !locatedStop && <p role="status" className="pointer-events-none absolute inset-x-16 top-4 z-[500] mx-auto w-fit rounded-r-md bg-[var(--surface)] px-4 py-2 text-center text-fs-sm text-[var(--warning-500)] shadow-1">{t('dispatchPointUnlocated')}</p>}
-      {variant === 'default' && focusedPoint === undefined && provider === 'google' && routes && !points.length && !couriers?.length && <p role="status" className="pointer-events-none absolute inset-x-3 bottom-6 z-[500] rounded-r-md bg-[var(--surface)] px-3 py-2 text-center text-fs-xs text-[var(--fg-muted)] shadow-1">{t('dispatchNoPins')}</p>}
+      {variant === 'default' && focusedPoint === undefined && provider === 'google' && routes && pointCount === 0 && <p role="status" className="pointer-events-none absolute inset-x-3 bottom-10 z-[500] rounded-r-md bg-[var(--surface)] px-3 py-2 text-center text-fs-xs text-[var(--fg-muted)] shadow-1">{t('dispatchNoPins')}</p>}
       {routes && routes.length > 1 && onRouteSelect && <div aria-label={t('mapsLegend')} className="absolute end-3 top-3 z-[500] max-h-48 max-w-[240px] overflow-auto rounded-r-md border border-[var(--line)] bg-[var(--surface)] p-2 shadow-sm">
         <p className="px-2 py-1 text-fs-xs font-semibold">{t('mapsLegend')}</p>
         <button type="button" aria-pressed={highlightRouteId == null && highlightCourierId == null} onClick={() => onRouteSelect(null)} className="w-full rounded px-2 py-2 text-start text-fs-xs focus-visible:outline focus-visible:outline-2">{t('mapsAllRoutes')}</button>

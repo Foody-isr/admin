@@ -3,7 +3,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { getPeriodSummary, getDailySeries, getDayComparison, getRestaurant, getDisplayPreferences, updateDisplayPreferences, listOrders,
+import { getPeriodSummary, getDailySeries, getDayComparison, getRestaurant, getDisplayPreferences, listOrders,
   type PeriodComparison, type DaySummary, type ComparisonResult, type DashboardRevenueMode, type DateBasis, type ListOrdersResult } from '@/lib/api';
 import { useI18n, useCurrency } from '@/lib/i18n';
 import { RestaurantTimezone } from '@/lib/restaurant-timezone-context';
@@ -151,12 +151,9 @@ export default function DashboardPage() {
   useEffect(() => { if (ready) load(); }, [ready, load]);
   useEffect(() => () => guardRef.current.invalidate(), []);
 
-  const saveDateBasis = async (next: DateBasis | null) => {
-    const preferences = await updateDisplayPreferences(rid, next
-      ? { dashboard_date_basis: next }
-      : { reset_dashboard_date_basis: true });
-    setBasis(preferences.dashboard_date_basis);
-    if (preferences.dashboard_date_basis !== basis) setDateRange(localToday(timeZone));
+  const applySavedDateBasis = (next: DateBasis) => {
+    setBasis(next);
+    if (next !== basis) setDateRange(localToday(timeZone));
     setPreferenceSaveFailed(false);
   };
   const singleDay = sameYMD(dateRange.from, dateRange.to);
@@ -167,7 +164,8 @@ export default function DashboardPage() {
   const modeLabel = t(`dashboardMode_${revenueMode}`);
   const dateControl =
     <DateRangePicker value={dateRange} onChange={setDateRange} weekStartDay={wsd} workdays={workdays} restaurantId={rid} align="right"
-      basis={basis} onBasisChange={setBasis} onSaveDefaultBasis={saveDateBasis} series={serieList} seriesStatus={seriesStatus} defaultToCurrentSerie={ready} triggerClassName="dashboard-filter" />;
+      basis={basis} onBasisChange={setBasis} defaultBasisPreference={{ page: 'dashboard', onSaved: applySavedDateBasis }}
+      series={serieList} seriesStatus={seriesStatus} defaultToCurrentSerie={ready} triggerClassName="dashboard-filter" />;
   const filterControls = <>
     {!upcomingSerie && <Menu><MenuTrigger asChild><button type="button" className="dashboard-filter" aria-label={`${t('comparison')}: ${comparisonLabel}`}><strong>{comparisonLabel}</strong><ChevronDown size={14} /></button></MenuTrigger>
       <MenuContent align="start">

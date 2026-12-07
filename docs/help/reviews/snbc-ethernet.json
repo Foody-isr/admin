@@ -2,30 +2,8 @@
   "files": [
     {
       "path": "src/lib/api.ts",
-      "baseSha256": "18d6e51444af023adb8b50898735010627156bceab05f61dc4e11a9538847740",
-      "sha256": "f89a082fa5338d9c452717313632f05189ebb20a87fb298216b65729146d1cfb",
-      "features": [
-        "customers-loyalty-program",
-        "customers-profiles",
-        "delivery-dispatch",
-        "delivery-zones",
-        "menu-product-photos",
-        "menu-subgroups",
-        "menu-variants-and-sizes",
-        "orders-events",
-        "orders-internal-sumit-checkout",
-        "payments-how-payments-work",
-        "payments-transactions",
-        "pos-payments",
-        "stancer-cash-guarantee"
-      ],
-      "disposition": "no-user-impact",
-      "reason": "The change adds the SNBC value to the compile-time printer response type. The connection and test steps are in the POS printer guides. Kitchen display registration and menu group requests use their existing types and payloads."
-    },
-    {
-      "path": "src/lib/api.ts",
-      "baseSha256": "4141c71eafad517807b90c62c213bb703c3bd6180abaf45b389fbffd2e849427",
-      "sha256": "f89a082fa5338d9c452717313632f05189ebb20a87fb298216b65729146d1cfb",
+      "baseSha256": "2bb1338f79a8cec6e35aced24463a2d83eaea2212bdb458a2d903b226cd372f2",
+      "sha256": "ce805a01b19362e0609dbf9d12adc6ff3757946c9cf7f291d651275d746c3a4d",
       "features": [
         "customers-loyalty-program",
         "customers-profiles",
@@ -43,7 +21,7 @@
         "stancer-cash-guarantee"
       ],
       "disposition": "no-user-impact",
-      "reason": "The change adds the SNBC value to the compile-time printer response type. The connection and test steps are in the POS printer guides. Kitchen display registration and menu group requests use their existing types and payloads."
+      "reason": "The single change adds SNBC to the printer vendor union for inventory responses. Other API calls, payloads and user flows are identical to develop."
     }
   ]
 }

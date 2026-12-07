@@ -20,7 +20,7 @@ async function install(page: Page, enabled: boolean, paymentPermission = true, l
     const req = route.request(); const path = new URL(req.url()).pathname;
     if (path === '/api/v1/users/me') return route.fulfill({ json: { user: { id: 1, role: 'manager' }, role_name: 'Manager', permissions: paymentPermission ? ['orders.view', 'orders.manage', 'payments.manage', 'orders.discount', 'kitchen.manage'] : ['orders.view', 'orders.manage'] } });
     if (path.endsWith('/internal-checkout-capabilities')) return route.fulfill({ json: { enabled,hold_enabled:enabled } });
-    if (path.endsWith('/staff-batch-fulfillment-config')) return route.fulfill({ json: batch ? { enabled: true, upcoming_cycles: [{ fulfillment_days: [{ date: '2026-11-06', day_name: 'Friday', pickup_window: { start: '08:00', end: '15:00' }, delivery_window: { start: '08:00', end: '15:00' } }] }] } : { enabled: false, upcoming_cycles: [] } });
+    if (path.endsWith('/staff-batch-fulfillment-config')) return route.fulfill({ json: batch ? { enabled: true, upcoming_cycles: [{ series_key: '2026-11-05', fulfillment_days: [{ date: '2026-11-06', day_name: 'Friday', pickup_window: { start: '08:00', end: '15:00' }, delivery_window: { start: '08:00', end: '15:00' } }] }] } : { enabled: false, upcoming_cycles: [] } });
     if (path === '/api/v1/menu/items') return route.fulfill({ json: { items: fixture.items } });
     if (path === '/api/v1/orders' && req.method() === 'POST') {
       created.push(req.postDataJSON());
@@ -399,6 +399,7 @@ for (const mode of ['hold', 'deposit_hold'] as const) test(`event link preserves
   await panel.getByRole('group', { name: 'Ajouter au plan de production', exact: true }).getByRole('radio', { name: 'Oui', exact: true }).check();
   await panel.getByRole('button', { name: 'Créer le lien de paiement', exact: true }).click();
   expect(state.created[0]).toMatchObject({ production_plan: true, internal_checkout: 'link', delivery_fee: 35.5, delivery_fee_fixed: true, scheduled_for: '2026-11-04', event_config: { payment_mode: mode, hold_type: 'percent', hold_value: 100 } });
+  expect(state.created[0]).not.toHaveProperty('fulfillment_series_key');
 });
 
 test('deposit errors stay in payment and open the exact field', async ({ page }) => {
@@ -437,6 +438,34 @@ test('manual delivery entry recovers from unavailable suggestions and accepts a 
   await panel.getByRole('radio', { name: 'Payer plus tard', exact: true }).check();
   await panel.getByRole('button', { name: 'Créer la commande', exact: true }).click();
   expect(state.created[0]).toMatchObject({ delivery_fee: 0, delivery_address: 'Zone gratuite', delivery_city: 'Ville démo', payment_status: 'unpaid' });
+});
+
+test('an internal delivery retains the default series without reselecting its day', async ({ page }) => {
+  const state = await install(page, false, true, 'fr', false, true);
+  await page.route('**/public/delivery/check?*', route => route.fulfill({ json: { deliverable: true, resolved: true, delivery_fee: 0 } }));
+  const panel = await checkout(page);
+  await panel.getByRole('radio', { name: 'Livraison', exact: true }).check();
+  await expect(panel.locator('#checkout-scheduledFor')).toHaveValue('2026-11-06');
+  await fillCustomer(panel);
+  await panel.getByRole('button', { name: 'Saisir l’adresse manuellement', exact: true }).click();
+  await panel.getByRole('textbox', { name: 'Adresse de livraison', exact: true }).fill('12 rue démo');
+  await panel.getByRole('textbox', { name: 'Ville', exact: true }).fill('Ville démo');
+  await expect(panel.getByRole('status').filter({ hasText: 'Frais de livraison calculés' })).toContainText('0.00');
+  await paymentStep(panel);
+  await panel.getByRole('radio', { name: 'Payer plus tard', exact: true }).check();
+  await panel.getByRole('button', { name: 'Créer la commande', exact: true }).click();
+
+  await expect.poll(() => state.created.length).toBe(1);
+  expect(state.created[0]).toMatchObject({
+    order_type: 'delivery',
+    is_scheduled: true,
+    scheduled_for: '2026-11-06',
+    fulfillment_series_key: '2026-11-05',
+    scheduled_pickup_window_start: '08:00',
+    scheduled_pickup_window_end: '15:00',
+    payment_status: 'unpaid',
+    production_plan: false,
+  });
 });
 
 test('internal delivery retries in place and preserves the typed building when Google returns only the street', async ({ page }) => {

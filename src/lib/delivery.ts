@@ -55,6 +55,8 @@ export interface DeliveryRoute {
   restaurant_id: number;
   courier_id: number;
   date: string; // YYYY-MM-DD
+  courier_name?: string;
+  courier_full_preview?: boolean;
   status: DeliveryRouteStatus;
   start_address?: string;
   start_lat?: number | null;
@@ -182,6 +184,23 @@ export function remindRouteCourier(restaurantId: number, routeId: number): Promi
   );
 }
 
+export interface RouteShareLink {
+  token: string;
+  expires_at: string;
+}
+
+/** Reuse the current link or replace it for the assigned courier. */
+export function prepareRouteShare(restaurantId: number, routeId: number, replace: boolean) {
+  return apiFetch<RouteShareLink>(`/api/v1/delivery/routes/${routeId}/share?${q(restaurantId)}`, restaurantId, {
+    method: replace ? 'POST' : 'PUT',
+  });
+}
+
+/** Invalidate a shared link. */
+export function revokeRouteShare(restaurantId: number, routeId: number) {
+  return apiFetch<void>(`/api/v1/delivery/routes/${routeId}/share?${q(restaurantId)}`, restaurantId, { method: 'DELETE' });
+}
+
 /** Record arrival on the current or owner- or superadmin-selected courier’s route. */
 export async function markArrived(restaurantId: number, routeId: number, stopId: number, courierId?: number): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
@@ -220,10 +239,10 @@ export async function unassignRouteStop(restaurantId: number, routeId: number, s
 }
 
 /** Save stop order, from the dispatcher. */
-export async function reorderStops(restaurantId: number, routeId: number, stopIds: number[]): Promise<DeliveryRoute> {
+export async function reorderStops(restaurantId: number, routeId: number, stopIds: number[], previousStopIds?: number[]): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/stops/reorder?${q(restaurantId)}`, restaurantId,
-    { method: 'PATCH', body: JSON.stringify({ stop_ids: stopIds }) },
+    { method: 'PATCH', body: JSON.stringify({ stop_ids: stopIds, previous_stop_ids: previousStopIds }) },
   );
   return data.route;
 }
@@ -232,10 +251,20 @@ export async function optimizeRoute(
   restaurantId: number,
   routeId: number,
   from?: { lat: number; lng: number },
+  preserveOrder = false,
 ): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/optimize?${q(restaurantId)}`, restaurantId,
-    { method: 'POST', body: JSON.stringify(from ? { from } : {}) },
+    { method: 'POST', body: JSON.stringify({ from, preserve_order: preserveOrder }) },
+  );
+  return data.route;
+}
+
+/** Saves the dispatcher's visibility choice for a shared courier route. */
+export async function updateCourierPreview(restaurantId: number, routeId: number, full: boolean): Promise<DeliveryRoute> {
+  const data = await apiFetch<{ route: DeliveryRoute }>(
+    `/api/v1/delivery/routes/${routeId}/courier-preview?${q(restaurantId)}`, restaurantId,
+    { method: 'PATCH', body: JSON.stringify({ courier_full_preview: full }) },
   );
   return data.route;
 }
@@ -274,6 +303,7 @@ export async function planDeliveryRoutes(
   customerWindowMinutes?: number,
   endpoints?: Array<{ courier_id: number; start_address: string; end_address: string }>,
   respectOrderWindows = false,
+  courierFullPreview?: boolean,
 ): Promise<DeliveryRoute[]> {
   const data = await apiFetch<{ routes: DeliveryRoute[] }>(
     `/api/v1/delivery/routes/plan?${q(restaurantId)}`, restaurantId,
@@ -287,6 +317,7 @@ export async function planDeliveryRoutes(
         stop_service_minutes: stopServiceMinutes,
         customer_window_minutes: customerWindowMinutes,
         respect_order_windows: respectOrderWindows,
+        courier_full_preview: courierFullPreview,
         endpoints,
       }),
     },
@@ -308,15 +339,48 @@ export async function transferRouteStop(
   return data.routes ?? [];
 }
 
+export interface RouteCourierInput {
+  courier_id: number;
+  expected_courier_id: number;
+  end_address: string;
+  target_route_id?: number;
+  optimize_remaining?: boolean;
+  resume_address?: string;
+  preview_version?: string;
+}
+
+export interface CourierHandoffEstimate {
+  version: string;
+  moved_stops: number;
+  previous_duration_s?: number;
+  updated_duration_s: number;
+  respect_order_windows?: boolean;
+}
+
+/** Compare the remaining travel of an existing plan and a proposed handoff. */
+export async function estimateCourierHandoff(
+  restaurantId: number,
+  routeId: number,
+  input: RouteCourierInput,
+): Promise<CourierHandoffEstimate> {
+  const data = await apiFetch<{ estimate: CourierHandoffEstimate }>(
+    `/api/v1/delivery/routes/${routeId}/courier/preview?${q(restaurantId)}`,
+    restaurantId,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+  return data.estimate;
+}
+
+/** Replace the courier assigned to the route's remaining stops. */
 export async function changeRouteCourier(
   restaurantId: number,
   routeId: number,
-  courierId: number,
+  input: RouteCourierInput,
 ): Promise<DeliveryRoute> {
   const data = await apiFetch<{ route: DeliveryRoute }>(
     `/api/v1/delivery/routes/${routeId}/courier?${q(restaurantId)}`,
     restaurantId,
-    { method: 'PATCH', body: JSON.stringify({ courier_id: courierId }) },
+    { method: 'PATCH', body: JSON.stringify(input) },
   );
   return data.route;
 }
@@ -421,8 +485,8 @@ export async function resolveRouteAddress(restaurantId: number, token: string): 
 }
 
 /** Current customer range; null preserves the order's saved slot for unconfigured routes. */
-export async function getDeliveryCustomerWindow(restaurantId: number, orderId: number): Promise<{ start: string; end: string; timezone?: string } | null> {
-  const data = await apiFetch<{ window: { start: string; end: string; timezone?: string } | null }>(`/api/v1/delivery/orders/${orderId}/customer-window?${q(restaurantId)}`, restaurantId);
+export async function getDeliveryCustomerWindow(restaurantId: number, orderId: number, signal?: AbortSignal): Promise<{ start: string; end: string; timezone?: string } | null> {
+  const data = await apiFetch<{ window: { start: string; end: string; timezone?: string } | null }>(`/api/v1/delivery/orders/${orderId}/customer-window?${q(restaurantId)}`, restaurantId, { signal });
   return data.window ?? null;
 }
 

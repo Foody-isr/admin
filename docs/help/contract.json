@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "e0fc3d6d484a3cdc2e9d27550b47ba72dd06b149",
-  "documentationRevision": "57d6a5f178573ac9e7c4ef7f0518f0900a942627b10e2485557696a87db76fae",
+  "documentationRef": "5cd7853fec6ba94e731d50fac94bdc11fee8e356",
+  "documentationRevision": "42843ae5e4e73ed3f152ad0cac013a887212def08837fa73ef008caabe142191",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -12,15 +12,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/first-login.mdx",
-          "sha256": "547793df69b0c13095599cf466e45b8e52a88988720f577840a00091900db029"
+          "sha256": "beb52522ab644a5b40a99c97aa6add101bd9bed6f37e6af14c9fea7562f7d522"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/first-login.mdx",
-          "sha256": "7e47a349059a8a92aed137e1dafd49a413210f469ee656cfd51a5f01d74f6104"
+          "sha256": "0a284e79e0555cfb2526ebe3d498a8940eb408cf569de53d8cfe30567014629c"
         },
         "he": {
           "path": "src/content/help/he/getting-started/first-login.mdx",
-          "sha256": "467fbbe225197032aaafcea7aaa04b9dd7dfda0000085e5eed393965c63046f2"
+          "sha256": "2aa936b9746963c778535b8362f5989b51db1c8c4b3939db766e9820e419d477"
         }
       }
     },
@@ -31,15 +31,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/security.mdx",
-          "sha256": "3dfd22b065d36197a4aea45f63ecc52c3a4e22f5514f2105b57faa61d3963999"
+          "sha256": "0cf1189e9b41a012a25311971fc23125192213e05891ce16d0de8b4327107e0e"
         },
         "fr": {
           "path": "src/content/help/fr/account/security.mdx",
-          "sha256": "a39b93b085a38b8519b0f02fe170d067ac4f521ab71c9658a49fcdce5ae0bdce"
+          "sha256": "43e59fd62bd6b8ac42824671f182b3742b17780321ceab3a87846c418dc2d2d6"
         },
         "he": {
           "path": "src/content/help/he/account/security.mdx",
-          "sha256": "82c585a4e432bf52303b88595538625a57d5d0ed6de6b4491b69a5fd450b0dff"
+          "sha256": "92d6ca7d4b4d300ae8c678b5927ff26a495a31111522bbab437d9a59755423fb"
         }
       }
     },
@@ -50,15 +50,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/invite-staff.mdx",
-          "sha256": "c16701f1d2a8d06161a37422ee2a41aa1b45c5a841828acaa51072c4d93777a0"
+          "sha256": "9ee677554840587b3fa313eec1e5d1d81731ebedd3e87dcb835da38a4dd8016e"
         },
         "fr": {
           "path": "src/content/help/fr/staff/invite-staff.mdx",
-          "sha256": "0e6a73e38b839db5c9e9c4b4b0d4cd37b80088a36ce41d9afe401549b4f42208"
+          "sha256": "2037362aef366db17cee70a10eaa003ec9375accb2bc76f6a8780c966e30e26a"
         },
         "he": {
           "path": "src/content/help/he/staff/invite-staff.mdx",
-          "sha256": "a7e947af19f2f4367fabc6132a498cd9fd99000a7f0d6c314858b24fc7aa6a16"
+          "sha256": "2b0384159041fa2cad7a6a1bee7c6d40eb84c4f158ffef0c19a7894697f1ea32"
         }
       }
     },
@@ -69,15 +69,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/roles-and-permissions.mdx",
-          "sha256": "e25f485f2cb12692b61f968be945462fe7c41dcf88e47c43e48bbb732ad9cc4d"
+          "sha256": "e9da9c42a965d01e3b6609a9ccf428fee9242f75678ed76b9f203a992a5e1068"
         },
         "fr": {
           "path": "src/content/help/fr/staff/roles-and-permissions.mdx",
-          "sha256": "b5866a42324896b9449d9dc486fdf8609c9aae33039597d7304e2948261e4d90"
+          "sha256": "ce5d9e0ec2c92f766cbbce207abc16a6939a29a7ea908274f4ccf29065c282b1"
         },
         "he": {
           "path": "src/content/help/he/staff/roles-and-permissions.mdx",
-          "sha256": "9daee6368f77511718febd9a062301ca1a4b9f977c9ddd27456be15f6967d309"
+          "sha256": "f7c2d871f094d19cae6a919e2bb31d30e62d3d5463459bec52615226fa75f52d"
         }
       }
     },
@@ -88,15 +88,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/devices-and-shifts.mdx",
-          "sha256": "533e73e5f31ac73bd833a68fd54f58d9706677160689831e3c00a991632df9ca"
+          "sha256": "f8ec4a9b5339ef216cb554af11e4f1a68ba34db8db9912a8bff7789d62bde225"
         },
         "fr": {
           "path": "src/content/help/fr/staff/devices-and-shifts.mdx",
-          "sha256": "ae0c65ac9d49dbacf58c5da7f12dae87e253333c67b352ecfbd2cb31f0d01b52"
+          "sha256": "acfc5670c400c4270c4cec38f8414a33d27f6d6e9eea7c5da709d455d37f626f"
         },
         "he": {
           "path": "src/content/help/he/staff/devices-and-shifts.mdx",
-          "sha256": "57dc2b15d6cb18b43ab91413ef9931c8915e68b0b7aaca6ff89bc9d533f839a8"
+          "sha256": "2873483be88adfe2d41b16c9931d4123ba800a3018e1dd1586293b49b678d137"
         }
       }
     },
@@ -145,15 +145,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/subscription.mdx",
-          "sha256": "be38f4a0beea0a7dabbd115c0e1f27c2a4a6239bd3e021df0a60ef567237e251"
+          "sha256": "8a21c3b1a1f7d12a4c632459b30e66ea20f064ae806a851865345d5a5be6e4f3"
         },
         "fr": {
           "path": "src/content/help/fr/account/subscription.mdx",
-          "sha256": "ddc53582c704d7bc6d26b4dfabf7442e6c8e815ff46c06cf9f6e1d8a4adaedf7"
+          "sha256": "be86d749a339b6487d8e841e82ea6f96d498a2b661b59f73537012670b0f2954"
         },
         "he": {
           "path": "src/content/help/he/account/subscription.mdx",
-          "sha256": "03263ca652efa76a918f90cedbaed3e2de3fd10a78ea7271a9b5bf94ef97ba82"
+          "sha256": "38510e4c6954e6ae91be7883de21de69a63ed4c027c038a8a654e13855b0344f"
         }
       }
     },
@@ -164,15 +164,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/foody-billing-sandbox.md",
-          "sha256": "bfab87725276d9d39147ddbf45fd584534876a1af1d9c6c639487a75698071e3"
+          "sha256": "62acb8de25ccc67f649dbf66bd80d69820e9f8089dab3eff64a98580dbb8bf8f"
         },
         "fr": {
           "path": "docs/help/internal/fr/foody-billing-sandbox.md",
-          "sha256": "483609203478b1ff1f87d4e8a65a6f421c749039c901ba8dda040553a86ca4c6"
+          "sha256": "d0cb6815b44873052f922b249581347c77cf290f19d507fea85a19903ca77a13"
         },
         "he": {
           "path": "docs/help/internal/he/foody-billing-sandbox.md",
-          "sha256": "3f321438d80f6e44b0dca0218d98768e85cdc87e0d108b52756bb56876ce3a53"
+          "sha256": "ac6a1bbb36a7e46a49ed3d175cf7c69284373758c9997196becb8b81b8215b6e"
         }
       }
     },
@@ -183,15 +183,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/analytics/dashboard.mdx",
-          "sha256": "2dd3a0bab1ac60c52a3fab8a32dc89b198009e9be7c7078ffc8aba17efdcc802"
+          "sha256": "17e3961d3e5cc75d2ee174502a403cf3ded2182ea1eaa2b0864fca5438521b00"
         },
         "fr": {
           "path": "src/content/help/fr/analytics/dashboard.mdx",
-          "sha256": "26e83cbe36f10f5a8418ff98b05dd71dd14ac72ba8b47b65cb8b1514e8b7423f"
+          "sha256": "b605191448f4fd5abe3464939707f03047995c3247e043174af57d3251bae5cf"
         },
         "he": {
           "path": "src/content/help/he/analytics/dashboard.mdx",
-          "sha256": "3b961e69ed8bf8c67b0176eba6a5c8b1a6e2c5ae6f34e25d8c991f4ee356f140"
+          "sha256": "352700b56ac2de8a9f35179b7f3e637680a93c2dd6a8933d5a415f51dd9ee7fa"
         }
       }
     },
@@ -240,15 +240,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/using-support.mdx",
-          "sha256": "cf59faf12f256649ec546137be36ad60c4b1d8495b3158a52ea883311c0c9976"
+          "sha256": "47ef2ed5522e845c0f3da6a5d339d74588af6be06265b453fba1f8cb4bc87d18"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/using-support.mdx",
-          "sha256": "35ebce36d9ec9394388564a96e1e3de6d69e5c85bebb498f35ae959d685b2316"
+          "sha256": "aceb9e2c750bd93975e5c14a91a0755580bb7cf3167ef12c677d76c599d8409b"
         },
         "he": {
           "path": "src/content/help/he/getting-started/using-support.mdx",
-          "sha256": "9a1586f62dbb3421547b4f83e1fc6bc2ada47e9f12be3f098ec9e8cc1e10071a"
+          "sha256": "ddbcfcf6848dcf29d83567f614eb64eb39bf29d70723105da532dbe41d4b3c0d"
         }
       }
     },
@@ -468,15 +468,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/managing-orders.mdx",
-          "sha256": "6037d407e26a61fcfd2815913eb26eb1de6e294b6df01c5d51ff63d82dd692fb"
+          "sha256": "46cba555580c4c9cbc1ff47a6e565887f40a0b711a27e786daf4b058cdf1dea0"
         },
         "fr": {
           "path": "src/content/help/fr/orders/managing-orders.mdx",
-          "sha256": "fec1fbbe276f04f335ad8314c3e381f4c7c40668b3fa60606951cba4b2a637a8"
+          "sha256": "14e525a3e37631bf6766104c9569ee55a8b97b67ed115fa874dd10e194fc91f8"
         },
         "he": {
           "path": "src/content/help/he/orders/managing-orders.mdx",
-          "sha256": "0b0eb731cb6117dab0495cb19ab6c7105f88cff2b5d470f7a957458972cdabc2"
+          "sha256": "718d194df0d2142ed8173ef9c5f06e683c1b26fd811d4fcfecbcf78c09be4299"
         }
       }
     },
@@ -487,15 +487,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/how-payments-work.mdx",
-          "sha256": "7016a5a95ddcfce2ea6806b486737afd5266a098f81106c57c2bf2c321a85fd7"
+          "sha256": "9f2194e9ec55bfe5d4c8b5610eaaed44b2bd0802c123316b5b3a50400539ab12"
         },
         "fr": {
           "path": "src/content/help/fr/payments/how-payments-work.mdx",
-          "sha256": "7f51a729f7979937ef7dba83b675512795445fe9a22eeeb9aacfcbe508d8e432"
+          "sha256": "521ce7d3313ecf019c612ee23717550e3e8b78a5dfd351ee3653421a7e3e99e0"
         },
         "he": {
           "path": "src/content/help/he/payments/how-payments-work.mdx",
-          "sha256": "6c3e0052a3b54c95830ee7d0702af924d48b6a592e3f5620a766eed24e83eead"
+          "sha256": "341ec7b9df227159291e5edddd5b9bb37ba78718a5309790dc0e1128839426fc"
         }
       }
     },
@@ -601,15 +601,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/order-types.mdx",
-          "sha256": "8211360020cf6f5c5c14f57c6f487c9d24dabe5c690b5520f4313e6cc8a93853"
+          "sha256": "53f42dac6c9f55b708e59f741b7d82c953646c90faea20dec2233dee76ecec08"
         },
         "fr": {
           "path": "src/content/help/fr/orders/order-types.mdx",
-          "sha256": "cdec87c7b5d2c25070ca04b11117d3934fce0c4581fb8e64f93275e7bd2d6982"
+          "sha256": "4ad7a981a5ebdeec675af578273b26fb1039642efdeacb1d36ad8167a52dd39f"
         },
         "he": {
           "path": "src/content/help/he/orders/order-types.mdx",
-          "sha256": "9aa81c6009bcf53e00f0f1b346f71a5f7d351db0bf4921d92d9f08d88c3582de"
+          "sha256": "7ac20a7a3e87ec2ff273fc9ce80c8768d60a30068baf9581ef49b838d8e2c46b"
         }
       }
     },
@@ -620,15 +620,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/taking-an-order-pos.mdx",
-          "sha256": "5b21e92780cf3a32247ad0ea54e241324ab15a850046b9a04c4a6d578216661e"
+          "sha256": "8477534877090bad207ca9860594358ab301e66bc5eddc1b5614f7b1b6dbb233"
         },
         "fr": {
           "path": "src/content/help/fr/orders/taking-an-order-pos.mdx",
-          "sha256": "585715f536d30b8030861488a617f2f602d33f2112c12cb47c078f72a79984dd"
+          "sha256": "cc8ba8aec80ea6e619549d80d1f3f8926d0e31304cc9943a45876d4c8f785033"
         },
         "he": {
           "path": "src/content/help/he/orders/taking-an-order-pos.mdx",
-          "sha256": "7a869903b9667be8d32c4e5a2193847d939c91dc71d64effb46029920a125f54"
+          "sha256": "2cd7e81ab7080af69ace3baafdba5f4b533839096508dec2379c395707c20e09"
         }
       }
     },
@@ -677,15 +677,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/tables-floors/floor-plans.mdx",
-          "sha256": "f45319023d52c820b3f933b5a89966461d779a80a0149497b3acab3c32d68116"
+          "sha256": "f6487e40c63c09a82ad49111b75a9c3305f1955bf5d00e80b51ae83de53a0177"
         },
         "fr": {
           "path": "src/content/help/fr/tables-floors/floor-plans.mdx",
-          "sha256": "a85443c5825de899140e31ee267832b6394971c6b65fbda132947a3340709b76"
+          "sha256": "10a8bd22ecd4be9793323afd3d42f24bd9004b91427394f94002fc0a993e37c6"
         },
         "he": {
           "path": "src/content/help/he/tables-floors/floor-plans.mdx",
-          "sha256": "e6a8e50cabf64d4c7aabbde07ae99c92c0d32c4d8ad72d375da6aeb58472a9d2"
+          "sha256": "0bdf145b63b04c04b046b5ee602d8648bfc38d4ad07ee91577eadcb08154a3ad"
         }
       }
     },
@@ -734,15 +734,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/preorders-and-batches.mdx",
-          "sha256": "a39b71d75d5ec44fcb0ffe2d7f7c5307b278344cba108b29479c2de195f33157"
+          "sha256": "2cebf8ad612eba1e3099a01b4cf299a0347cb73c2877946b39980315112579cd"
         },
         "fr": {
           "path": "src/content/help/fr/orders/preorders-and-batches.mdx",
-          "sha256": "53bbd4bc01e0bf4767cdd1b2e8d0d59ebb9c015b13f6f64fb06d34646843a834"
+          "sha256": "c30920ce76a7b1ec6aa2c862fed3c854d30fe58aa980256fb337f83f49a116d9"
         },
         "he": {
           "path": "src/content/help/he/orders/preorders-and-batches.mdx",
-          "sha256": "4a4b60b9c4c63d8906257ffd654b307dbb6f1d7e8e97b090e74082e803db03f8"
+          "sha256": "92757317e5cabd5bc257759453824e4d4110085676c740f96c46e3f4de12ecde"
         }
       }
     },
@@ -791,15 +791,34 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/dispatch-and-routes.mdx",
-          "sha256": "1821f671eab705381ed1b0d0bd15cf86573d6e6a2739843fc83469599da358a3"
+          "sha256": "bff8f0b9ebd498a4b49e053273a8dc9e24b802464336e4881ba6604b08ff979f"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/dispatch-and-routes.mdx",
-          "sha256": "74cd6102647db5415e1ae11857de727e38da34643e9fa10bce1c13dc6c87fef3"
+          "sha256": "b356e11c9d7208967cf565f69c38d564088cc6cab6eab535e0083e9b0feac92e"
         },
         "he": {
           "path": "src/content/help/he/delivery/dispatch-and-routes.mdx",
-          "sha256": "385408df256150dd29775e76c0d3c4d219adaf664e124cf4e8177f667a9fe582"
+          "sha256": "81f01a149e14e29d567c428b4438dab1d7b460f3b4336a06925639440b9eebb9"
+        }
+      }
+    },
+    "delivery/compare-routes": {
+      "feature": "delivery-route-overview",
+      "audience": "public",
+      "status": "available",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/delivery/compare-routes.mdx",
+          "sha256": "96bc3d19391cea5bae34886c3ac993305caab17c222945f88aa9a2f5e668fdc9"
+        },
+        "fr": {
+          "path": "src/content/help/fr/delivery/compare-routes.mdx",
+          "sha256": "acf4ccffef5a3ba3277638406596f910129f7f9b07a3236f999c35b11a9ec391"
+        },
+        "he": {
+          "path": "src/content/help/he/delivery/compare-routes.mdx",
+          "sha256": "53c185d90e0b195cc4b5fb31dcaed352cbb4f80b48faf5332cfccf60993d1d60"
         }
       }
     },
@@ -810,15 +829,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/courier-workspace.mdx",
-          "sha256": "0a777d38f54b9d55efcf7feb53a11484ed720e4fdde2f9089cac8285355a3ccf"
+          "sha256": "b972c7165bc993ca7ef1e7f31754f4b4e9fe22b1338b38c843f62d1d04b05058"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/courier-workspace.mdx",
-          "sha256": "916074be122e8f85eb4dd6b1a96b71807d654bbdddd9c0342bb1cfd9af264980"
+          "sha256": "09dede47b5640b661e20467ce73a77f0ffb12b708ad3a9cddcd1a05b7f37fd93"
         },
         "he": {
           "path": "src/content/help/he/delivery/courier-workspace.mdx",
-          "sha256": "2aea8e3361c253fdb28938a691ce389379a7fe8340f62ceaaf81cebce5a64de7"
+          "sha256": "ef8e8c189908fc4c19643689e56f34f1899681b677dba953f91400f537a04df8"
         }
       }
     },
@@ -905,15 +924,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/menu/pos-discounts.mdx",
-          "sha256": "e37e371e817bdf0cf8427de1d82c37a9bb58baf893ea2299bfeb745c07e73707"
+          "sha256": "f075ab9639d76fa700954a00cb5ea502693910451f7475f6682ecbc07b2a8c36"
         },
         "fr": {
           "path": "src/content/help/fr/menu/pos-discounts.mdx",
-          "sha256": "06572f722338e159e8289b7410e80c9e404f4255781487079b7b720c81af7c1d"
+          "sha256": "db1819881008dd4198e9adb49d7c8d25375d297e6f1cdab7297dd29a09d94fa5"
         },
         "he": {
           "path": "src/content/help/he/menu/pos-discounts.mdx",
-          "sha256": "46282cd7b2707d4592087f956eb7a30324a6517eb0a8a6a459b6c34cf57b8785"
+          "sha256": "08575e617c575833b9b9ade357de55db87bdf164b2e6a59ac1fb600659b400c9"
         }
       }
     },
@@ -1133,15 +1152,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/restaurant-profile.mdx",
-          "sha256": "5ca342f32882c123618672d09d93fc469786ad74ec5f2a89171cd98e5d2e79ba"
+          "sha256": "0d1e4bfb48f4fdfe080cc9a352b01c53b3df57649c718232e80fba7c26ad87eb"
         },
         "fr": {
           "path": "src/content/help/fr/settings/restaurant-profile.mdx",
-          "sha256": "d5622d1d1b125aeff365c29d5590e95c8aa196a832d499138694399a4c62c874"
+          "sha256": "346e4a1306d92f4877aa52bb932a8fdc6f9cc50539a71ceb13fbd305e301ef0a"
         },
         "he": {
           "path": "src/content/help/he/settings/restaurant-profile.mdx",
-          "sha256": "759fdcd9e54580d709f60db2869a3130f8e71d30c064aed90c57caafa0e904bb"
+          "sha256": "a289101ad01803e67bdd7041a62b1c2ab777dd4b1490b17a3c593a3d01f7b53e"
         }
       }
     },
@@ -1152,15 +1171,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/fulfillment-and-ordering.mdx",
-          "sha256": "11b26c150067421a9b44ea0f9e1a36f7578f6f4d55f394c1a55752f8d3582f95"
+          "sha256": "49373e6dbc383bae5f7960b455d7a60ee62d26aa826d31f8ac47c6adb3129e70"
         },
         "fr": {
           "path": "src/content/help/fr/settings/fulfillment-and-ordering.mdx",
-          "sha256": "b422661c4a1d470790efd4d1dc0e06223f8942fd62ad146f9754c342a1588100"
+          "sha256": "0d3b1c99c0fbe77846a79b01ad379affe7b094d806f6afeef401a83b2b707873"
         },
         "he": {
           "path": "src/content/help/he/settings/fulfillment-and-ordering.mdx",
-          "sha256": "7c5032ed8ab61ec071ee8be74153e0cfba1af2da82c9315a878235a4f70b9577"
+          "sha256": "ca9792ce299a6fd97a34049d8d83f97355bf771923b77a3650025aeb77055d5c"
         }
       }
     },
@@ -1171,15 +1190,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/pos-behavior.mdx",
-          "sha256": "2245b21d7a9c7044d8fc7f5636072d654ff28d6b39bd63081746b51cf04bb11b"
+          "sha256": "ce7eccd9e7d8ac205ac6c73566f6f1e479c0431b5a3309f5b45f912ac8e440ab"
         },
         "fr": {
           "path": "src/content/help/fr/settings/pos-behavior.mdx",
-          "sha256": "ba25ce155234e4eac3a60214d755c94c69b43b851e27b1eb71902158c981c943"
+          "sha256": "c6f5820dbdee38146bd8a36030f75d662bc7c6d9f54b9620b8f6c063db077f30"
         },
         "he": {
           "path": "src/content/help/he/settings/pos-behavior.mdx",
-          "sha256": "f23ea59f16fc18d93a7e843328a45451f167401a1404af029ee048011d4879b9"
+          "sha256": "ea9671cbeba061d3e0bf67b92f3a9936c9b0186fe49b69615b1a921bf4fb1c8a"
         }
       }
     },
@@ -1190,15 +1209,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/tables-floors/staff-and-assistance.mdx",
-          "sha256": "56a8fe0ad97855292917b42bcec361bc8574c1263d0d7955379b2c815d5c4a72"
+          "sha256": "a3e06af2ed4b0b9271f64cdfe37d372d09cece93ce6d61e2880e01711a564c83"
         },
         "fr": {
           "path": "src/content/help/fr/tables-floors/staff-and-assistance.mdx",
-          "sha256": "9d84f8bc5bd979323fc20aae84d4368664a0177b5d71537014bbab30e4dc02d3"
+          "sha256": "ad17a5aaabdb67156e5784bc13195e294f04b52faf0f03484d2f03c44e4fc2e3"
         },
         "he": {
           "path": "src/content/help/he/tables-floors/staff-and-assistance.mdx",
-          "sha256": "0df29858ee56d18fa03655c7c53e284f7e5e6a383b7c542a437946a7bc4dc684"
+          "sha256": "11c21363d57250ef442168dbb4cd10b95e78c7355407b3db44ef9d850fc744c0"
         }
       }
     },
@@ -1209,15 +1228,72 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "c3cb56017e19e451f70b8bfbcefb15873e54b0b04ad37cf62137dc4e39df3135"
+          "sha256": "28b5869621e7cc3fc8ede31040acd46c969d4a5de09cd3a9ab73dbd0c1fc78ca"
         },
         "fr": {
           "path": "src/content/help/fr/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "5b2ce53bb6d00de2b346b771a1b27a245f529e4ffb3c4a9b26d8a38a019db773"
+          "sha256": "3c606a40038668e5eadf871eb78d726e9c60c49a63efdc9282c3dd5a5a30c0df"
         },
         "he": {
           "path": "src/content/help/he/settings/devices-and-kitchen-displays.mdx",
-          "sha256": "4dd3c05b2acf229ccf2242dff8533ca58e1e1386984348b1ccda7e7f506624b4"
+          "sha256": "75833d85db2a4bb2a82fe0e5b8406ba0f3f1efaf0372a4e0dc046e3888f2955e"
+        }
+      }
+    },
+    "settings/kitchen-display-tickets": {
+      "feature": "kitchen-display-tickets",
+      "audience": "public",
+      "status": "available",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/settings/kitchen-display-tickets.mdx",
+          "sha256": "1ec0b100034f7afcf221bbbaec8ae160dc87adaf5ea7e2833d5e374f307dba98"
+        },
+        "fr": {
+          "path": "src/content/help/fr/settings/kitchen-display-tickets.mdx",
+          "sha256": "b0798ca480a9e6978a0c890d5cdb06df09b2aad23c1d89688203dc1ec41ce27f"
+        },
+        "he": {
+          "path": "src/content/help/he/settings/kitchen-display-tickets.mdx",
+          "sha256": "d8903a3646671f6441f87972de9d2956dea96e016b825b10a45607e3d1e54a93"
+        }
+      }
+    },
+    "settings/kitchen-display-settings": {
+      "feature": "kitchen-display-settings",
+      "audience": "public",
+      "status": "available",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/settings/kitchen-display-settings.mdx",
+          "sha256": "5781e40b369175dfd0fb593e21c0c4bb3908c31d1faef7f06e25e790d85c2970"
+        },
+        "fr": {
+          "path": "src/content/help/fr/settings/kitchen-display-settings.mdx",
+          "sha256": "11f921a80ceff5a74eb8db5fbcd503ace20adf10bb6beb1b0865d85fa1c92fc3"
+        },
+        "he": {
+          "path": "src/content/help/he/settings/kitchen-display-settings.mdx",
+          "sha256": "b828fdcbf4229712f6aac72fc07e054653a7bb88763b7e57b78a391ecc6f2e69"
+        }
+      }
+    },
+    "settings/pos-hardware": {
+      "feature": "pos-hardware",
+      "audience": "public",
+      "status": "available",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/settings/pos-hardware.mdx",
+          "sha256": "41ecdb5a6d63b9266e784389fd9189c714c2f9b6f07385791fb5e59430440762"
+        },
+        "fr": {
+          "path": "src/content/help/fr/settings/pos-hardware.mdx",
+          "sha256": "4696c73b1b20bfd076e0ece8864595a558af4d7348d9647d550666aa02bb4235"
+        },
+        "he": {
+          "path": "src/content/help/he/settings/pos-hardware.mdx",
+          "sha256": "f19f5b089bac363d5bc016ce1850d2b6afdce679ca62064d6a6af7b8c4282753"
         }
       }
     },
@@ -1285,15 +1361,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/split-bills.mdx",
-          "sha256": "29c123a4102de807c93a8f06170a12105f445aae2fee608c9fefae01b69d5ff6"
+          "sha256": "95c3d4794d6ff19da556b7b504ea605f08bdc055ea7218c95735ddbff3ffa2be"
         },
         "fr": {
           "path": "src/content/help/fr/orders/split-bills.mdx",
-          "sha256": "fe1dd33526aa51c4722277fccc2b45e95a8c152763ba4cc344710b7081fedf9a"
+          "sha256": "bf2dc36c65aa202a2553bf15cf6f93c60a050e5528771ef6eb0191ce10dd4995"
         },
         "he": {
           "path": "src/content/help/he/orders/split-bills.mdx",
-          "sha256": "4a6cf40dfed4c56b910579fef834f724d7fefa8d43c50672079f42f495e856f7"
+          "sha256": "56dc71806ff2b1e08e072b32277013c7198d982b0947ff24331281f19942a6d3"
         }
       }
     },
@@ -1304,15 +1380,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/move-and-merge-bills.mdx",
-          "sha256": "3cc07bf87c9a740ebf8f0bea35f02e90dee6e5381a36de1f1ed3dca92acfc74f"
+          "sha256": "6c835ca5ded5edde02ce1806dfb4603640eee3539badb48580d952f4b0691b49"
         },
         "fr": {
           "path": "src/content/help/fr/orders/move-and-merge-bills.mdx",
-          "sha256": "3e7391e8b70d34f1c3bc335f091bbd591a3a8b2be3b205d3a82116a2f28c5a1f"
+          "sha256": "d22be80ba99d6163e3453d59a0e19f0046e5707e71a83cfd2f36007302366ebe"
         },
         "he": {
           "path": "src/content/help/he/orders/move-and-merge-bills.mdx",
-          "sha256": "f0a22d1065a385565c60f3c797d7e768456e863d6f22a457e7aed5cc7b6302c3"
+          "sha256": "41744e62d3e7e50adc3c2781ea2ff6086e348cda0e6c37390f0610d80355b883"
         }
       }
     },
@@ -1361,15 +1437,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/pos-checkout.mdx",
-          "sha256": "1d5ea08d6e8e75adb004f6e1dbe3b839e68e17008420b1aa0e49e163a69ad89a"
+          "sha256": "5abbf0b269f283d2ef8eb017f5b5eb70dac4e33c732e55e34201dfab4b0e1c48"
         },
         "fr": {
           "path": "src/content/help/fr/payments/pos-checkout.mdx",
-          "sha256": "1939d06d6e9a12e5616e6561e7d66884e22ac096069c181f20cba7a481cf5063"
+          "sha256": "84070028a2e8c6d30cd97664e51d102472f93fe646126cd6872f915cbd72c981"
         },
         "he": {
           "path": "src/content/help/he/payments/pos-checkout.mdx",
-          "sha256": "ea61e9ae250bfececcdf940efe5a9ba2e239531cb9ea7f7bd7b4b59bc2a5401f"
+          "sha256": "b231f2b696b280002c33a351653c97546cad3e724e3728d9e500549503f77dad"
         }
       }
     },
@@ -1380,15 +1456,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/victa-mini.mdx",
-          "sha256": "0741626eeb15729095426e34c98dac99fb34e8214e865579707421ce21e59b64"
+          "sha256": "a5cd97bdb3656ab39681515d7c0d70922095b24eb50c68cd83589c5541e5fd40"
         },
         "fr": {
           "path": "src/content/help/fr/payments/victa-mini.mdx",
-          "sha256": "510f739015d257c9f672a81fc20e6bba9817788c9a81c69a1aa2809699b369e0"
+          "sha256": "2f167d868bce9b2eb0cbeebae1526bb9b38f3bf3b7e254b082fa05bdf21b3a41"
         },
         "he": {
           "path": "src/content/help/he/payments/victa-mini.mdx",
-          "sha256": "a1c969a834ae88cc94df5522703e03751abb8cd5c47edaee23f5f9db656a7f68"
+          "sha256": "1d4d4561c497c2ed5c5ce9cbb115e628df47fbd4629d70dd23188f4f9040a4af"
         }
       }
     },
@@ -1399,15 +1475,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/cash-access.mdx",
-          "sha256": "2d62ee439f985e9a44a0fe0fef1cd6ddf0d9a6460cad75c14b613599b94e673b"
+          "sha256": "5abc4d74e7360263d89b9c615eb6e2261c1ed40d625125f08258863a9cbfbf2b"
         },
         "fr": {
           "path": "src/content/help/fr/payments/cash-access.mdx",
-          "sha256": "6104bfa27ac10b2369564f2993ae8494b448ecd9e626050b664ac9f9a657e9e1"
+          "sha256": "3f0cc8ad93f2e8b4bbeda8d7ab92fd38f805e385d29932a4ee67796da65e6648"
         },
         "he": {
           "path": "src/content/help/he/payments/cash-access.mdx",
-          "sha256": "1d55e53c02e8db7e5666dbe0d99c6671bd9162a72ef81a6735694d8cb115c764"
+          "sha256": "72411e951fd16ccd05bfdfd9b78fd6e0368faf2737e1d2c46f161a9b0c9c65b3"
         }
       }
     },
@@ -1418,15 +1494,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/pos-workspace.mdx",
-          "sha256": "228ff01786cc4d0e2c0f423d90b8a2031b4b7a4f42cdc48c76f617d0a8f5265d"
+          "sha256": "4a71e367ab01599ae720b743b62832f1ad5836f9b99167ab6bd329edb0a990c6"
         },
         "fr": {
           "path": "src/content/help/fr/settings/pos-workspace.mdx",
-          "sha256": "eff23e32140e056514641bef4dbc61982d8b44a30979610c9659f8ec48e59d40"
+          "sha256": "f6c9264e7a9a88e78ae9e9eb0d868fb83a3a3f318fa5ff2c66c90e2fd68becfd"
         },
         "he": {
           "path": "src/content/help/he/settings/pos-workspace.mdx",
-          "sha256": "b3106f600cd766dae8a98c75aa986033cddbf2e14ffabc87980f38f072f38fa6"
+          "sha256": "c86de21ec5944fbc890eda66751dbe8820812c934fa73e3fab8994f1e8cb8172"
         }
       }
     },
@@ -1437,15 +1513,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/printers/profiles-and-routing.mdx",
-          "sha256": "8753a2afbd4d750dca44448de592b38eff61a2a31ef5180929c7b91c0dfd1bb0"
+          "sha256": "05b9595f7bc0b547e0460a7e38d38a91749e88799a082fb281cfafb4c3c3b6c9"
         },
         "fr": {
           "path": "src/content/help/fr/printers/profiles-and-routing.mdx",
-          "sha256": "feb2d07612b19fc6e7e152df7bfaf3bc9f3086304115745356b2b1d6744d4877"
+          "sha256": "e7577305d520ab73e8029de8b146efaa8147cde21fadbd205755d356bbfbf466"
         },
         "he": {
           "path": "src/content/help/he/printers/profiles-and-routing.mdx",
-          "sha256": "0f2b5284f4369d98b5d263d218de071c6b20e2a7b399dd1c047af71258ae52f2"
+          "sha256": "a60d93de4ffa3a6586490e9a670282e09ebcb1297101248c01b33e12acf522b0"
         }
       }
     },
@@ -1589,15 +1665,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/providers-and-cibus.mdx",
-          "sha256": "ee0e1e790c92745352c106776f1697083773179f720a63ccb13b82c7b3cedd52"
+          "sha256": "cf21e4bfa2dbce8b44fc907702ed4357426583ad2920b91e11bc298a53ca2ec8"
         },
         "fr": {
           "path": "src/content/help/fr/payments/providers-and-cibus.mdx",
-          "sha256": "712460bd5a087f98b66608684e48f50171b3030b51a779015ef75506017d563a"
+          "sha256": "9eb0ae7dc415e06f1168519f87d896ba7d2303a6bdd8d277bdea8882d0d620cb"
         },
         "he": {
           "path": "src/content/help/he/payments/providers-and-cibus.mdx",
-          "sha256": "cedec7a5a0551ac400d4f7ccd1b6b48e7ef5ac78fac392a488b940d5a161940b"
+          "sha256": "f7eb27462285cf61461672b8f9aa800beb7686a93a9890d38a20313ac9d87237"
         }
       }
     },
@@ -1665,15 +1741,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/online-ordering.mdx",
-          "sha256": "2c200f9fe23d99d35dbaec4e65c47047fbe1367369c01c0bc86b2b1f7f92a05f"
+          "sha256": "630e42488af4e7a73d347c9da5a9ce25997f4bc8ff10b8b93fb2c7a4aec37b24"
         },
         "fr": {
           "path": "src/content/help/fr/guest/online-ordering.mdx",
-          "sha256": "b907b6f86f14a8cdc70def763a5cad234dd2e259cd3614e69d53026c73704494"
+          "sha256": "e23494cbb0226e4c9e535847f65c7566353019d360eeee85ad8ec51d8ed56de1"
         },
         "he": {
           "path": "src/content/help/he/guest/online-ordering.mdx",
-          "sha256": "a633e6d65def68d8a1a95b32b1a301c6316a8bd4ea0987d080e8a6958827d9cb"
+          "sha256": "4ee1370d9a70f2a7f9d47bdaea8b719beca49b12197c8f34c8ca44c5a95c0781"
         }
       }
     },
@@ -1760,15 +1836,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/access-and-dashboard.md",
-          "sha256": "b40c9e9045784c49e1946961952ad1bf73f6a971fd2db1a7c65c44d17de3c30f"
+          "sha256": "4043957c5ead885006cd0e41522866b2106415b2954ec7387edfb3edb3f0f03e"
         },
         "fr": {
           "path": "docs/help/internal/fr/access-and-dashboard.md",
-          "sha256": "e7310a05004813f97bb1f999cd9ecf96ef6296aa9eabed132897ed163775261c"
+          "sha256": "e1e0632ce622946019ba09d6769cf7d74967e9919b64d7820be55cdbfc814132"
         },
         "he": {
           "path": "docs/help/internal/he/access-and-dashboard.md",
-          "sha256": "b41b536b2c86652eb251636ba3a11b1c21e3953fd33f763aec724f9cf3da6a23"
+          "sha256": "eefa656c51776fdc41f261c1cee4248ff71775048ec055e3dd521e7e8b143b23"
         }
       }
     },
@@ -1779,15 +1855,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/restaurant-onboarding.md",
-          "sha256": "e9ad64f5a6585c536cbcb3b3bcb26bb5cefab3c28659b136849f434ce6479b66"
+          "sha256": "3d229929ea86cf0f09b96f40aaa870e7ee88104ac07bf16798902b10111e5493"
         },
         "fr": {
           "path": "docs/help/internal/fr/restaurant-onboarding.md",
-          "sha256": "305fe19cb0b7eba03f54cf5ecdb52133e7c3d6fd29e5b8a1bae700adb7b0930a"
+          "sha256": "88849cf3449aaf03a720da7f3797e0534f59fdcb0843c492ef25670131a302c6"
         },
         "he": {
           "path": "docs/help/internal/he/restaurant-onboarding.md",
-          "sha256": "c7cfe1e3865d9d55887de5922809e33549100bb0e6060642d73b0f4c878b235d"
+          "sha256": "3d4f6805e46294f0dc7843b3e9b2209e122f2700a70be8e5c743541ad5f4a91a"
         }
       }
     },
@@ -1798,15 +1874,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/features-and-payments.md",
-          "sha256": "e23f35b009ea4ec80bcb543d3fb59a4bd63358ba69c3ff1c6cda49044f8a0bfb"
+          "sha256": "28b9b82e6cc57f1cc5584408f3d84c0ee33acaeb5b9d68c9f6965c018ee63aa5"
         },
         "fr": {
           "path": "docs/help/internal/fr/features-and-payments.md",
-          "sha256": "20b2d1735f7d6a926f6dd283c3933b19e2c6c4670afd0c036299199526f22470"
+          "sha256": "8a8cb39c4b7ef247b7e9a58cb6a9eda77eae93369852bf3505944e392c9f60a5"
         },
         "he": {
           "path": "docs/help/internal/he/features-and-payments.md",
-          "sha256": "ff10903a9a04204f35c87e9f5a2d0f3cec64f8b533c436bcdf96f795ba85bae6"
+          "sha256": "b944987e067072f4b8d1908a80ad0e5fe10821d3c9a9563735c95c378be193bf"
         }
       }
     },
@@ -1874,15 +1950,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/api-and-release.md",
-          "sha256": "e95c568c2873f3f01f44aebfde857ae5c2d4559744f2596b324d1e802eb4e1bb"
+          "sha256": "0e715355d31edde1a7ee1deb64b0f5d37b568b31b7fb9c92e6d4553bf31061a2"
         },
         "fr": {
           "path": "docs/help/internal/fr/api-and-release.md",
-          "sha256": "2a027218f42641ecf5db8c1580a345254f8fc7e5da4fcf7403f607f4ae9c12ec"
+          "sha256": "07b584814cd7defec299f6ca5ba271b848c3c8b446e2bcebeb0df07c8aa7875d"
         },
         "he": {
           "path": "docs/help/internal/he/api-and-release.md",
-          "sha256": "ff76435eb86e8a7d46ef8652b92c8aea737056e9f1a3db0b13091d327c60d389"
+          "sha256": "a9e7017273e90f2ffb1cb027da05e8b27642ab231adbca19f7b0d741be943b27"
         }
       }
     },
@@ -1912,15 +1988,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/shared-runtime.md",
-          "sha256": "1a5cd105def2b55b39615ec78d56e90b35fd661e3e99bbb8d507d6d7458c5ad3"
+          "sha256": "b599634861e69bcb988e115158a63642dde9163c178556741c477a7f8f2a3934"
         },
         "fr": {
           "path": "docs/help/internal/fr/shared-runtime.md",
-          "sha256": "3c813f10091fa7facf742ecfc2f51d6be521fc8ba7c27b9634c19954455f4151"
+          "sha256": "51e8729412e3affec1d6adcb168390dc1bf492f23dc73ada66fd4b5fbb1cbe72"
         },
         "he": {
           "path": "docs/help/internal/he/shared-runtime.md",
-          "sha256": "b13762d4312e77f8a1f1722a03355aea15e1e18157d5d4d486a66027c6f4994b"
+          "sha256": "6cdf706d28e5c76ff03846cb7cfb9c91ef67e76c3800523524add0012a51b57f"
         }
       }
     },
@@ -1931,15 +2007,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/search-and-navigation.mdx",
-          "sha256": "2dabd2f008926b5b7fea770e7829a06cb7fdfa3f1fcf60ac5a3a4e33f93d7bd1"
+          "sha256": "043480c4a2fe8ea1ca9d830f942938a8f74569ff6fc318e085cf8b4cb72002a9"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/search-and-navigation.mdx",
-          "sha256": "d80cad08558372555a16abad7929af2d2373dc78a53408359641d041cca2ce7d"
+          "sha256": "be1a7aaee37a60891c4e5e7d2610f500c994c0134c63430d20aa270405296b56"
         },
         "he": {
           "path": "src/content/help/he/getting-started/search-and-navigation.mdx",
-          "sha256": "772fbecfee99667b15fd6256988fd44ca4f558ecafe42b8166e60b648dfd8061"
+          "sha256": "d2961a076eeb6cdf879396cca5203702babb4f51321b544b1f06cc693f8af72f"
         }
       }
     },
@@ -2102,15 +2178,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/end-of-day.mdx",
-          "sha256": "734813fec2e73b99a983a1e193ee28e83499e185c0b67ce3597d7c805797a7bb"
+          "sha256": "4f5cbe54cae2f6b0637d54390d5893e0ddd1ff83b94b23b749b84c0595eb0e77"
         },
         "fr": {
           "path": "src/content/help/fr/payments/end-of-day.mdx",
-          "sha256": "05102ec7ac6290f45f2975608a0da0cd2ec180e5ca8bad55d335f45a271146ff"
+          "sha256": "c26cef942e57322d787153f0f8d1397436bddfc4e784b3730ed79f7c74cdcb1a"
         },
         "he": {
           "path": "src/content/help/he/payments/end-of-day.mdx",
-          "sha256": "3410042c3c3f43fb4866229c4009c49e630d6e7d54f6ffbecfd95ca0a4d31fcc"
+          "sha256": "d2feb685233eddf75fa85f3c6af5703022647898f23affdf7f48f8e8b3921d38"
         }
       }
     },
@@ -2140,15 +2216,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/transactions.mdx",
-          "sha256": "4ce38c6b1613f94b264281ed231f6d125ae0feb975231f26b73adb23e225ec1b"
+          "sha256": "71f1356e825af99b5d90a9ac0e1760a1c770949fa81b0d5a36fab0218ab31851"
         },
         "fr": {
           "path": "src/content/help/fr/payments/transactions.mdx",
-          "sha256": "13f0657b9c85ed1b8db6225bba07a9cf15246d4242749771a5f70c79addfad66"
+          "sha256": "00233a187e38f8686c2723833f564a731937788fcdf5b20ac0429667df083f41"
         },
         "he": {
           "path": "src/content/help/he/payments/transactions.mdx",
-          "sha256": "ac3d1daaebcbcf451898b5366b8b986195f0332ba5b0ecad182d9521bc0845ad"
+          "sha256": "c4bb91aad9d5ade2725d90c66fb432f8cfdee55af1e14d52b355c541c24a4a3e"
         }
       }
     },
@@ -2159,15 +2235,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "6f57d281c90a92ccb9f0d2cbbf283239eb1e21bd14a7a8c97454f68566f667ee"
+          "sha256": "36537c6cc75b2c7a0cfce369ccff66d2bb3ac6e2c8a90748323ade15582c2a35"
         },
         "fr": {
           "path": "src/content/help/fr/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "1a57417c619fd2c42673e2dd53348d8672a8920a73f8047c694edf7015d59b3e"
+          "sha256": "03a2dba23de5cc103ce7fe23f292095917669a02ab7801e56aa601dc7a2c4c68"
         },
         "he": {
           "path": "src/content/help/he/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "d774351ca71f8e364ddfdef13b6ab94711ffe7a7b05a196916e113a18014a1c8"
+          "sha256": "7a1c97404acf2abaa60cd931375add0545dad07b1e77ed6f7cec0183b7d8e36d"
         }
       }
     },
@@ -2225,6 +2301,25 @@
         "he": {
           "path": "docs/help/internal/he/commercial-documents.md",
           "sha256": "676a29d9d906289f17cef7d46062b0d99ac666ef32882976acc3852d2b855e6f"
+        }
+      }
+    },
+    "internal/foody-online-background-printing": {
+      "feature": "pos-online-background-printing",
+      "audience": "internal",
+      "status": "local-release-unverified",
+      "translations": {
+        "en": {
+          "path": "docs/help/internal/en/foody-online-background-printing.md",
+          "sha256": "39836d4fcb80a17ed506d347e65b2d0d177339dbf1ef44647b98b99c833b82f5"
+        },
+        "fr": {
+          "path": "docs/help/internal/fr/foody-online-background-printing.md",
+          "sha256": "c28db7f2807f6cd52af4b0bfc35dc2e98d12c637fd00e33a158e1fa1a2f11485"
+        },
+        "he": {
+          "path": "docs/help/internal/he/foody-online-background-printing.md",
+          "sha256": "877800854b8844743e787df1ba790f64931df8353aa7a465636bfddeb3ffe891"
         }
       }
     }
@@ -2285,7 +2380,7 @@
       ]
     },
     "src/app/[restaurantId]/billing/BillingPortal.tsx": {
-      "sha256": "c8c29863d88cba17c2b0eafbceeeebd06e920510d8911df6b5684403d08ac1e5",
+      "sha256": "6109ba477105a561d735049adc0d17683d72f450d7ae67d744193d8a40557011",
       "features": [
         "foody-billing-sandbox"
       ]
@@ -2297,7 +2392,7 @@
       ]
     },
     "src/app/[restaurantId]/billing/PrivateBilling.tsx": {
-      "sha256": "a37421ab3cdd84f8e6d4aae80563b2a8caf29e745d27b4394d9a0c5f9fb86218",
+      "sha256": "49d6aebf412ab1156361e1f56b0c9a80277d9e0a63bc4b97d7636a2cf677fb92",
       "features": [
         "foody-billing-sandbox"
       ]
@@ -2447,7 +2542,7 @@
       ]
     },
     "src/app/[restaurantId]/dashboard/page.tsx": {
-      "sha256": "cc674dca5aa2b9893cdccad8fa1ea9539343638663e73e12270edfe7c3e4f4cc",
+      "sha256": "2beed0435ee941fb2cda3ebac4252add248ec7d533c42bfa381d4b6eb1aa9829",
       "features": [
         "analytics-dashboard"
       ]
@@ -2902,8 +2997,9 @@
       ]
     },
     "src/app/[restaurantId]/layout.tsx": {
-      "sha256": "3eece0484411cbc478f5f1fdeaf48e34d00b8c2efabc69acf1dcbde116c0ca68",
+      "sha256": "1178b9a143273b447954d5378e870a8b7b0e866af6e07bb804f4c6c38ae7e4bb",
       "features": [
+        "account-security",
         "delivery-dispatch",
         "payments-transactions"
       ]
@@ -3341,7 +3437,7 @@
       ]
     },
     "src/app/[restaurantId]/roles/page.tsx": {
-      "sha256": "84fc03d7c2152da4ee2460a652b550eaee0b2a5afff27c71d27f58c6cb33ca49",
+      "sha256": "441230e124282de5ad017fd651481c5e4a454368928a31c35e17a70245ec1358",
       "features": [
         "staff-roles"
       ]
@@ -3395,9 +3491,10 @@
       ]
     },
     "src/app/[restaurantId]/settings/devices/page.tsx": {
-      "sha256": "c767c183f5b4ada883a860aad3f00c273fb405f89b35ab52c3e65afda7870659",
+      "sha256": "e2e971cd701be17269b9d2a405516e3f56debfe1356d0174b6c48d28c94f2b70",
       "features": [
-        "device-kds"
+        "device-kds",
+        "pos-hardware"
       ]
     },
     "src/app/[restaurantId]/settings/fulfillment/page.tsx": {
@@ -3710,7 +3807,7 @@
       ]
     },
     "src/app/[restaurantId]/staff/page.tsx": {
-      "sha256": "ece0aaf0aba93d1b61d6d11cf730e645cf05a267244e828effdad23c842b441b",
+      "sha256": "0baf1a336f8a6df9bff893d8fd371ef64eb50d7c733fe9710f4cc763e8555f49",
       "features": [
         "staff-invitations"
       ]
@@ -3725,6 +3822,12 @@
       "sha256": "62e6c4e09f2220c8b415711d7533cf18a528976e1ac128d8b0b10619556d69b3",
       "features": [
         "table-service-policy"
+      ]
+    },
+    "src/app/[restaurantId]/support/page.tsx": {
+      "sha256": "ac50c272ce4fb00534c97a689442935018a9beb774e7a5e7e3d3619cba75ad3a",
+      "features": [
+        "account-security"
       ]
     },
     "src/app/[restaurantId]/transactions/ashrait-receipt.tsx": {
@@ -3765,6 +3868,12 @@
         "chains"
       ]
     },
+    "src/app/courier-route/page.tsx": {
+      "sha256": "2f0bd4e00cb17868a142792eb767e09559f1e9adaab5743657ec20f26804a8f6",
+      "features": [
+        "courier"
+      ]
+    },
     "src/app/design-system/SelectionExamples.tsx": {
       "sha256": "8ab650170085394db3a2587786afda8d2fad35d6dc8e035d908b5798854746a3",
       "features": [
@@ -3795,6 +3904,12 @@
         "design-sandboxes"
       ]
     },
+    "src/app/forgot-password/page.tsx": {
+      "sha256": "5bef39d0531b24b7c87637a4ff7b517e35faf13e978a0d1492ab45c7d82c33fd",
+      "features": [
+        "account-access"
+      ]
+    },
     "src/app/global-error.tsx": {
       "sha256": "596adc47fb6661a2c86924eec565406f675f66b143416cc2c62515b0bd984ca0",
       "features": [
@@ -3808,19 +3923,19 @@
       ]
     },
     "src/app/layout.tsx": {
-      "sha256": "19e04896870ce5ec885a3b5fab0c1216c78b72ac8a637dbc2170d62ce102e718",
+      "sha256": "afe03698eddb7829e42e2c4534f1c25fcc901455727ba3e70220cca727840eb4",
       "features": [
-        "shared-runtime"
+        "account-security"
       ]
     },
     "src/app/login/page.module.css": {
-      "sha256": "0dbe281191cb2db03e282a25374b418c2e041e74824e941b8d1ee2d4072a265b",
+      "sha256": "90878be20bdb766b82738fca7186bdf5076d71fbeadc3ac2adc6994462506d6c",
       "features": [
         "account-access"
       ]
     },
     "src/app/login/page.tsx": {
-      "sha256": "491f7efed04716a4eabcd055d8eba30a8afe70acd17edb203c40d5950066f239",
+      "sha256": "0938d23a5dbf0497696b1033ee01e5cbe51399d192c62ad3f002155f19b0f920",
       "features": [
         "account-access"
       ]
@@ -3832,25 +3947,43 @@
       ]
     },
     "src/app/reset-password/page.tsx": {
-      "sha256": "d7b1f859876ab3d7fa6c76f7e3e38bed13c21a1288e3e8c6df58e4b5986bf0ba",
+      "sha256": "94c38e960e88d57ceebe43de0c4cea93cbbe209700d9ec5bd5a10fe9cac35a66",
       "features": [
         "account-access"
       ]
     },
     "src/app/select-restaurant/page.tsx": {
-      "sha256": "55b839f3b4cc7b9d81a22ae6292ad18f26c651a8dc0d384ecfd3142d5b3efbb8",
+      "sha256": "57d7045bbd2cd94d14f27fbd8bc21cfe25ac14740a36e30744c9914b9e36a778",
+      "features": [
+        "account-access"
+      ]
+    },
+    "src/app/setup-account/SetupLayout.tsx": {
+      "sha256": "b6ed70d80aae78f5bab21e9636d7917d592e13b6397cf2662de8e104ee795a24",
       "features": [
         "account-access"
       ]
     },
     "src/app/setup-account/page.tsx": {
-      "sha256": "4ab5942925fe881316bd0e96c5279e8de3c60497f933440b29ff796ca4fbe839",
+      "sha256": "984918403a39de7516b722920c2917e80a185c46f83d99cd01ee06dc7ad74ab8",
       "features": [
         "account-access"
       ]
     },
+    "src/app/setup-account/setup-account.css": {
+      "sha256": "34c4b373ea4d0e3fc7696b81885532efd42cd5bd48cc50c6cc144bba06982cbe",
+      "features": [
+        "account-access"
+      ]
+    },
+    "src/components/AdminSessionTimeout.tsx": {
+      "sha256": "487ed53e436cdae08fac1e3f023dd4d79fe3f64680c5c01cf9bcc17fffce42b6",
+      "features": [
+        "account-security"
+      ]
+    },
     "src/components/DateRangePicker.tsx": {
-      "sha256": "b391884a2d33e6973126bc992aaff822f112d2455eaceb5576e8964eec16dc2f",
+      "sha256": "43e0bf2e7f30c8e95e8e96af82f75b45f98d9fb808d41b4663b731743b989dcd",
       "features": [
         "analytics-dashboard",
         "orders-managing-orders",
@@ -3881,20 +4014,14 @@
         "shared-runtime"
       ]
     },
-    "src/components/IdleModal.tsx": {
-      "sha256": "386ae9a82cf03908469694c2d4e5a91750c5874cae892cd510cd17eb394eb9b9",
-      "features": [
-        "account-access"
-      ]
-    },
     "src/components/MFAChallenge.tsx": {
-      "sha256": "3e22503e0b8f2a77f3887f7ffa5ad1c72420a527386b2de5887380c0dd68bada",
+      "sha256": "3be8c330661bff0772df4b05a8ed8e8944c62adc349f0f72bb4d4903a429aab7",
       "features": [
         "account-security"
       ]
     },
     "src/components/MFASettings.tsx": {
-      "sha256": "ee9714a76634707518e157da37711f33a83bc0edad2ca7fe52a7d12a16c00ab4",
+      "sha256": "7ca2d6bec03e980c5cd730896ea9eacb21ca139c8fb78f9c3d1529d93c909e91",
       "features": [
         "account-security"
       ]
@@ -3937,8 +4064,14 @@
         "shared-runtime"
       ]
     },
+    "src/components/PlatformSupport.tsx": {
+      "sha256": "3b021839e91d5c745b6f2b41cd9cc3a519460c6a111cf81a8d7dbf41faed9ee3",
+      "features": [
+        "account-security"
+      ]
+    },
     "src/components/RestaurantAccountMenu.tsx": {
-      "sha256": "70ff8e06518e4515ef28af34f3c855c33dc29df2b14fe53ff9780503d331d600",
+      "sha256": "617fe2cda821c74f4f273612d183ec48970f7db67e9efd3656d1cabe1c85a5d0",
       "features": [
         "account-access"
       ]
@@ -3956,7 +4089,7 @@
       ]
     },
     "src/components/SearchableSelect.tsx": {
-      "sha256": "2d1eaf276287ae5a07bfa5ba424cd783c430251b469b5515c451936072b0b106",
+      "sha256": "cf943cad09372e431d6c9a9e5410079171172e9c30fc2d046919acea249363bb",
       "features": [
         "shared-runtime"
       ]
@@ -3981,6 +4114,18 @@
       "sha256": "75729c67aa7c62bc78e8061f04925b75dbd661b132fabbf23cab2d5fc7a01b6f",
       "features": [
         "shared-runtime"
+      ]
+    },
+    "src/components/SupportPresence.tsx": {
+      "sha256": "c546d3707e95ad94b14e68746f3ea5b28a6efd65f581bbeb21179136994849fe",
+      "features": [
+        "account-security"
+      ]
+    },
+    "src/components/SupportWorkspace.tsx": {
+      "sha256": "575c7368697b5963ef15cc6eb44cb0bc283010d0384cf182105e2131a24edef9",
+      "features": [
+        "account-security"
       ]
     },
     "src/components/TopBar.tsx": {
@@ -4228,15 +4373,21 @@
         "global-search"
       ]
     },
+    "src/components/delivery/ChangeRouteCourierDialog.tsx": {
+      "sha256": "c4b78de2df9d878292ff81aef4526f1546197ad59c7c5747aed8979be6ee9abb",
+      "features": [
+        "delivery-dispatch"
+      ]
+    },
     "src/components/delivery/CourierItinerary.module.css": {
-      "sha256": "952f6c01cbc968cf85a5c87ddb2ad470e7176f89d1a851ee25bd1ce69b87553f",
+      "sha256": "30f3df647988a521dc966cc17e38a86cc3fbb5f88c5b866898d74a1451cbe579",
       "features": [
         "delivery-dispatch",
         "courier"
       ]
     },
     "src/components/delivery/CourierItineraryView.tsx": {
-      "sha256": "3022647cb2250365ebce45acfe63a134e5be381df57e50c8f99760e3567d84f2",
+      "sha256": "82f0492031cf59335cdbe7aaefff282610db6ba1943bf48d43dcab73684cc73f",
       "features": [
         "delivery-dispatch",
         "courier"
@@ -4249,11 +4400,24 @@
         "courier"
       ]
     },
+    "src/components/delivery/CourierPreviewField.tsx": {
+      "sha256": "9bef72e6ae98818eeb57f8a1abb987ba8efe14a072fd02091b1273ac94bdf583",
+      "features": [
+        "delivery-dispatch",
+        "courier"
+      ]
+    },
     "src/components/delivery/CourierShell.tsx": {
       "sha256": "93b50eaa62fdfc94baceb4190a0533ce5e30c2957756d20f3350a0c64c01be7f",
       "features": [
         "delivery-dispatch",
         "courier"
+      ]
+    },
+    "src/components/delivery/CreateCourierProfile.tsx": {
+      "sha256": "f9464a8ef2f3a73090a02b294a6e14708d3a9e7f4e7e47c4f86ef9614a2e3725",
+      "features": [
+        "delivery-dispatch"
       ]
     },
     "src/components/delivery/CustomerWindowField.tsx": {
@@ -4275,7 +4439,7 @@
       ]
     },
     "src/components/delivery/DeliveryMap.tsx": {
-      "sha256": "7cee35eca90e506aa16aec9799726f8cf697c620ffdb62f5f8d4fd5beffc78f5",
+      "sha256": "45bf94a19d0a2ceeaa0baa75b324d873e04e1887669add82e85e67b2106ba19b",
       "features": [
         "delivery-dispatch"
       ]
@@ -4287,34 +4451,41 @@
       ]
     },
     "src/components/delivery/DeliveryTiles.tsx": {
-      "sha256": "fd3d91c0093299abe6ab2aa924f412e311ea4535bcd76b163f5e6f505b8f49d0",
+      "sha256": "4f790f337ce5c9d1f2c90f7b3c71ce8bd4512bc59e5dde6914c00acca37eb7ad",
       "features": [
         "delivery-dispatch",
         "maps-usage"
       ]
     },
+    "src/components/delivery/DeliveryUpdateDrawer.tsx": {
+      "sha256": "32f42849134240b829fff77f2e5fa09872a1a12cb8fc12d2798f582d271f0f6a",
+      "features": [
+        "delivery-dispatch"
+      ]
+    },
     "src/components/delivery/DeliveryWhatsAppDrawer.tsx": {
-      "sha256": "0fd2533b5bc9c859a329ade57e76022633e47789e27ab7510d27f697f108b22e",
+      "sha256": "8bb82eebd39ebb32b0e9b3f498f14a705b504f10d17c09262e5133366d55bca5",
       "features": [
         "delivery-dispatch"
       ]
     },
     "src/components/delivery/DispatchRouteMap.tsx": {
-      "sha256": "c6ece2fd64dfbebcbd51d60638634a421c799741f59d7060e2b186ef2d3d73fa",
+      "sha256": "8365db0a9f47f6c7d62dbff374a882bfc3b3da2867282fd5c6953cdb9b765078",
       "features": [
         "delivery-dispatch"
       ]
     },
     "src/components/delivery/DispatchWorkspace.module.css": {
-      "sha256": "8443d8e07bbe7d594b072d051fe031b870176a64e200ea5b3dd0f1e7972dbe30",
+      "sha256": "b217b07b8a2fa276225bd47ea2b360720280bbb9f754e5f6b0e92fa3f7812dee",
       "features": [
         "delivery-dispatch"
       ]
     },
     "src/components/delivery/DispatcherView.tsx": {
-      "sha256": "d4f7663675415a716def80ad630f435f54ae0cfb80bb971de087ab3789a92316",
+      "sha256": "a7ea07c644bacb88cec5c4cb28291bfa58b16b564876699e4443919b1750372e",
       "features": [
-        "delivery-dispatch"
+        "delivery-dispatch",
+        "delivery-route-overview"
       ]
     },
     "src/components/delivery/InsertDeliveryDrawer.tsx": {
@@ -4353,6 +4524,19 @@
       "sha256": "09d1953290f272aa191ec2686dfb69f86b9df57f8b16559abb547632ea06db75",
       "features": [
         "delivery-dispatch"
+      ]
+    },
+    "src/components/delivery/RouteShareDialog.tsx": {
+      "sha256": "9a5b0422941cb1cdc7b0c7b2801b7e31386937eeda701a6ec0925d32f898d0b5",
+      "features": [
+        "delivery-dispatch"
+      ]
+    },
+    "src/components/delivery/SharedCourierPage.tsx": {
+      "sha256": "1a4cafaff5df67132316ac9a324e60541288229aab52ccb9d9934c6d162597f7",
+      "features": [
+        "delivery-dispatch",
+        "courier"
       ]
     },
     "src/components/delivery/StopServiceField.tsx": {
@@ -5511,7 +5695,7 @@
       ]
     },
     "src/components/orders/FulfillmentSection.tsx": {
-      "sha256": "6ff52e98906f63fd99f25062ff8fdf3128952cab459df72b4e4e3ca7e6bb00ec",
+      "sha256": "c17477990ff9c8b65ed819f1b28869d1007856a0727fe542f5935e62efd88520",
       "features": [
         "orders-managing-orders",
         "order-detail"
@@ -5527,11 +5711,12 @@
       ]
     },
     "src/components/orders/NewOrderCheckoutPanel.tsx": {
-      "sha256": "d8fcb0eb29b1829876264fcbfe6ce174d40985e8c90d0a28fb3ab5f82f467e61",
+      "sha256": "c6321eddaff8fb874d0ef101b7e8b2ec2886d5f40d9eecac8d528a9609db3df6",
       "features": [
         "orders-managing-orders",
         "order-payment-links",
         "order-detail",
+        "preorders",
         "orders-internal-sumit-checkout",
         "orders-events"
       ]
@@ -5576,7 +5761,7 @@
       ]
     },
     "src/components/orders/OrdersWorkspace.tsx": {
-      "sha256": "375a67f5e023daca35df8808cba508f60a558895391796a520f70c3c9c0b6945",
+      "sha256": "791ddeee0fb7ba9d3db83273a0f10a94566bee968613da4f9ba134e58a67bbe7",
       "features": [
         "orders-managing-orders",
         "order-detail"
@@ -6039,7 +6224,7 @@
       ]
     },
     "src/components/staff/StaffProfileEditor.tsx": {
-      "sha256": "56e4dd97a6adb71106e93ec71199a00e24aad4b530b0942f82704851fc172249",
+      "sha256": "080f358d656e383657dccc5897d51cdbc24c8442c613f5002396f5367f52e321",
       "features": [
         "staff-invitations"
       ]
@@ -6116,6 +6301,26 @@
         "floor-plans"
       ]
     },
+    "src/components/team/EmployeeInvitation.tsx": {
+      "sha256": "876e848956b046d69c25f051d27fabaf9b0ba2ed02b3742b7b148641baf481ab",
+      "features": [
+        "staff-invitations",
+        "staff-roles"
+      ]
+    },
+    "src/components/team/PermissionSetEditor.tsx": {
+      "sha256": "67d0f59acca5ad4ae4dc9a4ba76aabe7b12e2c41c31e04f32ade854cd5fd9b26",
+      "features": [
+        "staff-invitations",
+        "staff-roles"
+      ]
+    },
+    "src/components/team/StaffJobsFields.tsx": {
+      "sha256": "b594ddb28186dd3a3e554137879953effab0a24b518bef47c21df59caec33b66",
+      "features": [
+        "staff-invitations"
+      ]
+    },
     "src/components/team/TeamPasscodesDrawer.tsx": {
       "sha256": "26265568ec24370b010b2c8838235ed61a43fb90ad1abfbdb86354932b87ba26",
       "features": [
@@ -6123,13 +6328,13 @@
       ]
     },
     "src/components/team/TeamWorkspace.tsx": {
-      "sha256": "a73eab4527530ad9fe9c384ff380180f3a7a661c1f2cd8419e11231eb7d344ec",
+      "sha256": "f786efe0de259be23b34c60d3d59e0945c0687fdb205127f5deb846bd3a2099f",
       "features": [
         "staff-invitations"
       ]
     },
     "src/components/team/team.css": {
-      "sha256": "d5be2b81c1d432c4c9c059ca8ff226e1b43762bd79d40c78c991f78e7f26b0b2",
+      "sha256": "923e7553f52b5ff6cea3c3ab6d87839fbd0d3c08d900e4b45d9dc275446b458e",
       "features": [
         "staff-invitations"
       ]
@@ -6851,7 +7056,7 @@
       ]
     },
     "src/instrumentation.ts": {
-      "sha256": "d1f815848553e9b50c94eb15541a8357c38d011c7dfa87c7754836d9de37ad0f",
+      "sha256": "5966e23ca99d717b11d18276135fc446d63fcb94c1e9f66f2e35f351c5e1be1e",
       "features": [
         "shared-runtime"
       ]
@@ -6876,7 +7081,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "f89a082fa5338d9c452717313632f05189ebb20a87fb298216b65729146d1cfb",
+      "sha256": "ce805a01b19362e0609dbf9d12adc6ff3757946c9cf7f291d651275d746c3a4d",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -6904,8 +7109,9 @@
       ]
     },
     "src/lib/auth-context.tsx": {
-      "sha256": "5cb6fdca937565b9e021e05c7e260ec528fa5f06b2df856047ff1ca2c8de5872",
+      "sha256": "7d9cb9c84869d0a46c3c014ad75d4e733ece8133fa3a988fc9c8844278c39c8e",
       "features": [
+        "account-security",
         "shared-runtime"
       ]
     },
@@ -6962,6 +7168,13 @@
     "src/lib/courier-access.ts": {
       "sha256": "2758054dab2641a893be873a87605df8dd512d449d63710e29566d3775bcd455",
       "features": [
+        "shared-runtime"
+      ]
+    },
+    "src/lib/courier-route-access.ts": {
+      "sha256": "e369352a9276a496772714fc04fd01d96d98d91211a54639fa07ccf32a80f973",
+      "features": [
+        "courier",
         "shared-runtime"
       ]
     },
@@ -7024,7 +7237,7 @@
       ]
     },
     "src/lib/delivery-planning.ts": {
-      "sha256": "7cd8a4673bb7e4ab18269f06db66aa3424c4a1f9610a60b4dcce07878ea5e056",
+      "sha256": "5ffbd0bb3b09ff4b424fe5f924a06b71971c5064f2163136f407cf6d2190bd21",
       "features": [
         "delivery-dispatch",
         "shared-runtime"
@@ -7046,14 +7259,14 @@
       ]
     },
     "src/lib/delivery.ts": {
-      "sha256": "dc32c9cdc872f4286f58748aeb9a579d550caca23a368e382c3d598accf3c084",
+      "sha256": "7fcacbc62e71d26ec9efcc02c253f80a65da2c4af55b00d8eb05e2d4b8899513",
       "features": [
         "delivery-dispatch",
         "shared-runtime"
       ]
     },
     "src/lib/device-management.ts": {
-      "sha256": "d31cbf49883041983f8e9d8847b0137ee2041101dd541552d1dfa9927fc3674d",
+      "sha256": "a1ed8daaa020f8c63b7834a8b8b543f0b12c624a0246a0f548d06327dd224778",
       "features": [
         "shared-runtime"
       ]
@@ -7104,8 +7317,9 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "e54a76899048ac0d737c8ab967fbe7358bedd9388fef2564cb1c7a1e89b4573f",
+      "sha256": "0a177aaad32b5a995821dbfda5fac84e5080c7640cc2848e8d8268ae3657ba4b",
       "features": [
+        "account-access",
         "customers-profiles",
         "menu-menus-and-groups",
         "menu-variants-and-sizes",
@@ -7273,7 +7487,7 @@
       ]
     },
     "src/lib/mfa.ts": {
-      "sha256": "0812332d44c18af45a4b4672f931f80d2053b786acad53ad2a846bc6b183abc8",
+      "sha256": "7c9265b46a81c0eef62f6a07b40288b0bfd8e93af5a512114adf10d2af5d94f8",
       "features": [
         "account-security",
         "shared-runtime"
@@ -7334,9 +7548,10 @@
       ]
     },
     "src/lib/orders/delivery-reminder.ts": {
-      "sha256": "7bd8007e6ffabb504323e5998953233bdfeffefc552f289bd6555e5be0a634a5",
+      "sha256": "fea4b9e191614701b286ab36ecc0f5f0bd1e790642afeeeec72a0431e2f06e40",
       "features": [
         "order-detail",
+        "delivery-dispatch",
         "shared-runtime"
       ]
     },
@@ -7376,7 +7591,7 @@
       ]
     },
     "src/lib/orders/fulfillment.ts": {
-      "sha256": "0cde4c67fdf8929448ad6654b2ce5afce7da27183f1e70fa4fc40b3a2748e391",
+      "sha256": "5dbef50a3a124a62d7c91cba71f60b9fda144b55c6d52cd005b9aafd811fc94b",
       "features": [
         "order-detail",
         "shared-runtime"
@@ -7598,7 +7813,7 @@
       ]
     },
     "src/lib/permission-i18n.ts": {
-      "sha256": "1e3b401354c5cf55a48fdf386c61195a42cc9b25be285fcdb729544a832d0476",
+      "sha256": "e5c2962558ff21cd4ccfbed8abc40276418d73506bf2777671ef271f21d7ebd3",
       "features": [
         "shared-runtime"
       ]
@@ -7618,9 +7833,10 @@
       ]
     },
     "src/lib/portal-session.ts": {
-      "sha256": "063f5327c199c56851620aae90ee392a2eab1dcb0ab2f683c236eda853b1fe98",
+      "sha256": "28c587279b778e19004e34749de7fa3666986de5754051c582ae6698274e58c6",
       "features": [
         "account-access",
+        "account-security",
         "shared-runtime"
       ]
     },
@@ -7759,7 +7975,7 @@
       ]
     },
     "src/lib/route-permissions.ts": {
-      "sha256": "4225af7234a6282d9d733eb53b8511a2517862fbac4b6d267131696d9244b05f",
+      "sha256": "4e3f21436d8ec188b90a4a304809487a75f556f40bf3ed4bbd4375c8fa9b0044",
       "features": [
         "staff-roles",
         "pos-payments",
@@ -7794,7 +8010,7 @@
       ]
     },
     "src/lib/sentry.ts": {
-      "sha256": "22f92ec85529ec75de8de251fe1eb11b7da50fa2c121b3363532dc8b88a6e555",
+      "sha256": "e65bf73270724d527a3f742b1eea0d5b53d3e67f3ff478dda53769ef5f984e15",
       "features": [
         "shared-runtime"
       ]
@@ -7894,6 +8110,14 @@
         "shared-runtime"
       ]
     },
+    "src/lib/use-fiscal-mfa-only.ts": {
+      "sha256": "cd66998c90e2d7d44696fed40ba832c41dba8cd802a666d577f112b71dd6a4f2",
+      "features": [
+        "account-access",
+        "account-security",
+        "shared-runtime"
+      ]
+    },
     "src/lib/use-global-search.ts": {
       "sha256": "1946d8bbe7975412543b6eeefd99e247796ee4604b6e4afd4c0c34ae1d30be2d",
       "features": [
@@ -7901,8 +8125,9 @@
       ]
     },
     "src/lib/use-idle-timeout.ts": {
-      "sha256": "3ecce2f87a1ab33eb05e6d5705baffc60e060236d008ef23304747619830ee4a",
+      "sha256": "d5c7d9857e56842614e5c05ee3f7e4753968e1aedb29dcdaa1fa5eb8772f1289",
       "features": [
+        "account-security",
         "shared-runtime"
       ]
     },
@@ -7925,7 +8150,7 @@
       ]
     },
     "src/lib/useLocationReporter.ts": {
-      "sha256": "6722fbb917959cc32b75cdbc7fb7484e4a4e09842bcb692aedb869886cc8baef",
+      "sha256": "9c5f1999eadc4eb45959b996904f653abe747a94777044ad37ec03f919a43210",
       "features": [
         "courier",
         "shared-runtime"
@@ -8294,8 +8519,9 @@
       ]
     },
     "src/lib/ws-context.tsx": {
-      "sha256": "536e83f71dc784208c459b9954e29bf39f686c734c3abf50b3c72c42d4cc531c",
+      "sha256": "e2af684cf48ad5a0fc2981004b174af935e87034b056e7b4c4452726517154bf",
       "features": [
+        "account-security",
         "shared-runtime"
       ]
     },
@@ -9461,8 +9687,7 @@
         "vsPreviousSerie"
       ],
       "actions": [
-        "load",
-        "saveDateBasis"
+        "load"
       ]
     },
     {
@@ -11261,6 +11486,7 @@
       "source": "src/app/[restaurantId]/layout.tsx",
       "line": 1,
       "features": [
+        "account-security",
         "delivery-dispatch",
         "payments-transactions"
       ],
@@ -13134,24 +13360,12 @@
         "staff-roles"
       ],
       "labels": [
-        "cancel",
-        "cannotDeleteWithUsers",
         "couldNotLoad",
-        "deleteRole",
-        "deleteRoleConfirm",
-        "description",
-        "discardChanges",
-        "discardUnsavedChanges",
-        "failedToDeleteRole",
-        "failedToSaveRole",
         "listTools",
         "loading",
         "name",
-        "nameIsRequired",
         "retry",
-        "selectAll",
-        "selectAtLeastOnePermission",
-        "systemDefaultNoRename",
+        "roleMfaTitle",
         "teamAccess",
         "teamCreatePermissions",
         "teamFilterPermissions",
@@ -13160,15 +13374,11 @@
         "teamPasscodes",
         "teamPasscodesDescription",
         "teamPermissions",
-        "teamPermissionsName"
+        "teamRightCount"
       ],
       "actions": [
-        "created",
-        "handleDelete",
-        "handleSave",
         "openCreate",
-        "openEdit",
-        "updated"
+        "openEdit"
       ]
     },
     {
@@ -13487,7 +13697,8 @@
       "source": "src/app/[restaurantId]/settings/devices/page.tsx",
       "line": 1,
       "features": [
-        "device-kds"
+        "device-kds",
+        "pos-hardware"
       ],
       "route": "/[restaurantId]/settings/devices"
     },
@@ -13497,7 +13708,8 @@
       "source": "src/app/[restaurantId]/settings/devices/page.tsx",
       "line": 1,
       "features": [
-        "device-kds"
+        "device-kds",
+        "pos-hardware"
       ],
       "labels": [
         "actions",
@@ -13507,7 +13719,9 @@
         "cancel",
         "columns",
         "deviceAliasHint",
+        "deviceAssignCashCounter",
         "deviceAutoRefreshHint",
+        "deviceCashCounterTitle",
         "deviceForgetFullHint",
         "deviceLastError",
         "deviceManagementActiveMode",
@@ -14988,9 +15202,7 @@
         "close",
         "email",
         "export",
-        "failedToInvite",
         "floorService",
-        "fullName",
         "listNoMatches",
         "listState",
         "listTools",
@@ -14998,7 +15210,6 @@
         "name",
         "noStaffYet",
         "phone",
-        "phoneOptional",
         "posAccess",
         "posCode",
         "refresh",
@@ -15018,15 +15229,16 @@
         "status",
         "teamAddEmployee",
         "teamEmployees",
-        "teamInviteDescription",
         "teamJob",
-        "teamProfile"
+        "teamPermissionSet",
+        "teamPermissions",
+        "teamReference"
       ],
       "actions": [
-        "handleInvite",
         "handleRemove",
         "handleResendInvite",
-        "handleRoleChange"
+        "handleRoleChange",
+        "saveJob"
       ]
     },
     {
@@ -15138,6 +15350,16 @@
         "loadedAssignments",
         "saved"
       ]
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/support/page.tsx:next-page:1",
+      "kind": "next-page",
+      "source": "src/app/[restaurantId]/support/page.tsx",
+      "line": 1,
+      "features": [
+        "account-security"
+      ],
+      "route": "/[restaurantId]/support"
     },
     {
       "id": "foodyadmin:src/app/[restaurantId]/transactions/ashrait-receipt.tsx:ui-controls:1",
@@ -15270,6 +15492,16 @@
       ]
     },
     {
+      "id": "foodyadmin:src/app/courier-route/page.tsx:next-page:1",
+      "kind": "next-page",
+      "source": "src/app/courier-route/page.tsx",
+      "line": 1,
+      "features": [
+        "courier"
+      ],
+      "route": "/courier-route"
+    },
+    {
       "id": "foodyadmin:src/app/design-system/SelectionExamples.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/app/design-system/SelectionExamples.tsx",
@@ -15309,6 +15541,37 @@
       "route": "/design-system"
     },
     {
+      "id": "foodyadmin:src/app/forgot-password/page.tsx:next-page:1",
+      "kind": "next-page",
+      "source": "src/app/forgot-password/page.tsx",
+      "line": 1,
+      "features": [
+        "account-access"
+      ],
+      "route": "/forgot-password"
+    },
+    {
+      "id": "foodyadmin:src/app/forgot-password/page.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/forgot-password/page.tsx",
+      "line": 1,
+      "features": [
+        "account-access"
+      ],
+      "labels": [
+        "backToLogin",
+        "email",
+        "forgotStaffPassword",
+        "restaurantPortal",
+        "staffPasswordLinkPrompt",
+        "staffPasswordLinkRequested",
+        "staffPasswordLinkUnavailable"
+      ],
+      "actions": [
+        "submit"
+      ]
+    },
+    {
       "id": "foodyadmin:src/app/login/page.tsx:next-page:1",
       "kind": "next-page",
       "source": "src/app/login/page.tsx",
@@ -15329,7 +15592,9 @@
       "labels": [
         "edit",
         "email",
+        "forgotStaffPassword",
         "language",
+        "loading",
         "loginExploreFoody",
         "loginFailed",
         "loginGetStarted",
@@ -15337,11 +15602,12 @@
         "loginPromotionDescription",
         "loginPromotionTitle",
         "loginWithPasskey",
+        "mfaEmailOptIn",
+        "mfaEmailWait",
         "noRestaurantAssigned",
         "or",
         "passkeyLoginFailed",
         "password",
-        "rememberMe",
         "signingIn"
       ],
       "actions": [
@@ -15374,7 +15640,6 @@
         "backToLogin",
         "confirmPassword",
         "enterNewPasswordFor",
-        "goToLogin",
         "invalidResetLink",
         "loading",
         "newPassword",
@@ -15384,6 +15649,7 @@
         "passwordUpdated",
         "passwordsDoNotMatch",
         "repeatPassword",
+        "requestStaffPasswordLink",
         "resetPassword",
         "resetYourPassword",
         "resetting",
@@ -15417,10 +15683,24 @@
         "loading",
         "noLinkedRestaurants",
         "restaurant",
-        "restaurantDetailsUnavailable",
         "restaurantPortal",
         "retry",
         "signOut"
+      ],
+      "actions": []
+    },
+    {
+      "id": "foodyadmin:src/app/setup-account/SetupLayout.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/setup-account/SetupLayout.tsx",
+      "line": 1,
+      "features": [
+        "account-access"
+      ],
+      "labels": [
+        "completeYourSetup",
+        "language",
+        "setupInvitation"
       ],
       "actions": []
     },
@@ -15443,62 +15723,30 @@
         "account-access"
       ],
       "labels": [
-        "accountSetupFailed",
         "address",
-        "addressPlaceholder",
         "areReady",
         "back",
         "chooseYourPOS",
-        "completeSetup",
-        "completeYourSetup",
         "confirmPOSCode",
         "confirmPasswordRequired",
-        "continue",
-        "createPOSCode",
-        "createYourPassword",
         "downloadMacOS",
         "fullNameRequired",
-        "goToDashboard",
         "goToLogin",
-        "invalidInvitation",
-        "loading",
-        "mfaSetupResume",
-        "minCharsPlaceholder",
         "passwordRequired",
         "passwordsMismatch",
-        "phone",
-        "phonePlaceholder",
+        "phoneOptional",
         "posCode",
-        "posCodeSetupHint",
         "posCodesMismatch",
-        "posDownloadUnavailable",
-        "reenterPassword",
-        "restaurantDetails",
-        "restaurantNamePlaceholder",
         "restaurantNameRequired",
         "restaurantPhone",
-        "restaurantPortal",
-        "settingUp",
-        "setupComplete",
-        "setupRestaurantInfo",
-        "stepPOS",
-        "stepPOSCode",
-        "stepPassword",
-        "stepRestaurant",
-        "stepYourInfo",
-        "tellUsAboutYourself",
+        "retry",
+        "setupPasswordTooLong",
+        "signIn",
         "validatingInvitation",
-        "welcomeSetPassword",
-        "whichDevice",
         "yourAccountAnd",
-        "yourFullName",
-        "yourInformation",
         "youreAllSet"
       ],
-      "actions": [
-        "handleComplete",
-        "handleNext"
-      ]
+      "actions": []
     },
     {
       "id": "foodyadmin:src/components/DateRangePicker.tsx:ui-controls:1",
@@ -15512,17 +15760,19 @@
       ],
       "labels": [
         "cancel",
-        "close",
         "couldNotLoad",
         "dashboardDateFilter",
         "dashboardSeries",
         "dateBasisAria",
+        "dateBasisCreatedOption",
+        "dateBasisDefaultLabel",
         "dateBasisFulfillmentOption",
         "dateBasisResetDefault",
-        "dateBasisSaveDefault",
         "datePresetCustomize",
         "datePresetCustomizeDesc",
         "datePresetCustomizeTitle",
+        "datePresetSaveFailed",
+        "datePresetShortcuts",
         "dateSeriesAllDays",
         "dateSeriesCurrent",
         "dateSeriesEmpty",
@@ -15530,19 +15780,20 @@
         "dateSeriesIntakeStart",
         "dateSeriesMove",
         "dateSeriesNamed",
+        "dateSeriesNoUpcoming",
+        "dateSeriesPrevious",
         "displayPreferenceSaveFailed",
         "drCustom",
         "drEndDate",
         "drStartDate",
         "loading",
-        "save"
+        "retry"
       ],
       "actions": [
         "handleDayClick",
-        "handler",
         "openPresetCustomization",
-        "saveBasisPreference",
-        "savePresetCustomization"
+        "savePresetCustomization",
+        "updated"
       ]
     },
     {
@@ -15561,21 +15812,6 @@
       "actions": []
     },
     {
-      "id": "foodyadmin:src/components/IdleModal.tsx:ui-controls:1",
-      "kind": "ui-controls",
-      "source": "src/components/IdleModal.tsx",
-      "line": 1,
-      "features": [
-        "account-access"
-      ],
-      "labels": [
-        "idleDescription",
-        "idleDismiss",
-        "idleTitle"
-      ],
-      "actions": []
-    },
-    {
       "id": "foodyadmin:src/components/MFAChallenge.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/MFAChallenge.tsx",
@@ -15585,12 +15821,15 @@
       ],
       "labels": [
         "mfaCancel",
+        "mfaEmailHint",
+        "mfaEmailResend",
         "mfaEnroll",
         "mfaFailed",
         "mfaManualKey",
         "mfaPinEnroll",
         "mfaQrLabel",
-        "mfaScanHint"
+        "mfaScanHint",
+        "mfaUseEmail"
       ],
       "actions": [
         "submit"
@@ -15605,10 +15844,11 @@
         "account-security"
       ],
       "labels": [
+        "mfaAddEmail",
         "mfaFailed",
+        "mfaMethod",
         "mfaPassword",
-        "mfaReplaced",
-        "mfaSettingsHint",
+        "mfaReplace",
         "mfaSettingsTitle",
         "mfaUnavailable"
       ],
@@ -15675,6 +15915,49 @@
         "backToDashboard"
       ],
       "actions": []
+    },
+    {
+      "id": "foodyadmin:src/components/PlatformSupport.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/PlatformSupport.tsx",
+      "line": 1,
+      "features": [
+        "account-security"
+      ],
+      "labels": [
+        "cancel",
+        "loading",
+        "refresh",
+        "retry",
+        "save",
+        "signOut",
+        "supportChoose",
+        "supportDeviceName",
+        "supportDevices",
+        "supportEmpty",
+        "supportEnd",
+        "supportLastContact",
+        "supportLastUse",
+        "supportLoadError",
+        "supportNever",
+        "supportRename",
+        "supportRoleEmpty",
+        "supportRoles",
+        "supportSearch",
+        "supportStart",
+        "supportTerminals",
+        "supportTicket",
+        "supportTicketHint",
+        "supportUntil",
+        "supportVisitInfo",
+        "supportWorkspace"
+      ],
+      "actions": [
+        "close",
+        "onVisibility",
+        "open",
+        "save"
+      ]
     },
     {
       "id": "foodyadmin:src/components/RestaurantAccountMenu.tsx:ui-controls:1",
@@ -15761,6 +16044,42 @@
         "menu"
       ],
       "actions": []
+    },
+    {
+      "id": "foodyadmin:src/components/SupportPresence.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/SupportPresence.tsx",
+      "line": 1,
+      "features": [
+        "account-security"
+      ],
+      "labels": [
+        "supportMerchantActive"
+      ],
+      "actions": []
+    },
+    {
+      "id": "foodyadmin:src/components/SupportWorkspace.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/SupportWorkspace.tsx",
+      "line": 1,
+      "features": [
+        "account-security"
+      ],
+      "labels": [
+        "close",
+        "loading",
+        "retry",
+        "supportDiagnostics",
+        "supportEnd",
+        "supportLoadError",
+        "supportRestricted",
+        "supportUntil",
+        "supportWorkspace"
+      ],
+      "actions": [
+        "close"
+      ]
     },
     {
       "id": "foodyadmin:src/components/TopBar.tsx:ui-controls:1",
@@ -16586,6 +16905,41 @@
       "actions": []
     },
     {
+      "id": "foodyadmin:src/components/delivery/ChangeRouteCourierDialog.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/delivery/ChangeRouteCourierDialog.tsx",
+      "line": 1,
+      "features": [
+        "delivery-dispatch"
+      ],
+      "labels": [
+        "deliveryHandoffAfter",
+        "deliveryHandoffBefore",
+        "deliveryHandoffConfirmMerge",
+        "deliveryHandoffEstimate",
+        "deliveryHandoffEstimateFailed",
+        "deliveryHandoffOptimize",
+        "deliveryHandoffOrigin",
+        "deliveryHandoffStops",
+        "deliveryHandoffTarget",
+        "deliveryPlanChangeCourier",
+        "deliveryPlanConfirmCourierChange",
+        "deliveryPlanCourierChangeFailed",
+        "deliveryPlanFinishAtLastStop",
+        "deliveryPlanReuseCourier",
+        "dispatchStopCount",
+        "loading",
+        "mapsRoute",
+        "respectOrderWindowsEnabled",
+        "routeSettingsEndAddress",
+        "selectCourier"
+      ],
+      "actions": [
+        "submit",
+        "updated"
+      ]
+    },
+    {
       "id": "foodyadmin:src/components/delivery/CourierItineraryView.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/delivery/CourierItineraryView.tsx",
@@ -16606,6 +16960,7 @@
         "courierConfirmDepartureBody",
         "courierCurrentDelivery",
         "courierDeliveryProgress",
+        "courierDepartureOn",
         "courierEstimatedFinish",
         "courierFinishCurrentRoute",
         "courierFutureDeparture",
@@ -16637,6 +16992,8 @@
         "deliveryPlanStops",
         "deliveryPlanTotalDuration",
         "deliveryPlanWhatsApp",
+        "deliveryShareExpired",
+        "dispatchRouteFor",
         "loading",
         "markArrived",
         "markDelivered",
@@ -16656,6 +17013,7 @@
         "unitMin"
       ],
       "actions": [
+        "closeSearch",
         "load",
         "onArrived",
         "onDelivered",
@@ -16686,6 +17044,23 @@
       ]
     },
     {
+      "id": "foodyadmin:src/components/delivery/CourierPreviewField.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/delivery/CourierPreviewField.tsx",
+      "line": 1,
+      "features": [
+        "delivery-dispatch",
+        "courier"
+      ],
+      "labels": [
+        "courierPreviewAccess",
+        "courierPreviewFull",
+        "courierPreviewNewRoutes",
+        "courierPreviewProgressive"
+      ],
+      "actions": []
+    },
+    {
       "id": "foodyadmin:src/components/delivery/CourierShell.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/delivery/CourierShell.tsx",
@@ -16707,6 +17082,29 @@
         "switchRestaurant"
       ],
       "actions": []
+    },
+    {
+      "id": "foodyadmin:src/components/delivery/CreateCourierProfile.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/delivery/CreateCourierProfile.tsx",
+      "line": 1,
+      "features": [
+        "delivery-dispatch"
+      ],
+      "labels": [
+        "deliveryCourierContactAddress",
+        "deliveryCourierDefaultDestination",
+        "deliveryCourierPhoneHint",
+        "deliveryShareAddCourier",
+        "deliveryShareProfileCreated",
+        "deliveryShareProfileError",
+        "fullName",
+        "optional",
+        "phone"
+      ],
+      "actions": [
+        "submit"
+      ]
     },
     {
       "id": "foodyadmin:src/components/delivery/CustomerWindowField.tsx:ui-controls:1",
@@ -16814,6 +17212,28 @@
       ]
     },
     {
+      "id": "foodyadmin:src/components/delivery/DeliveryUpdateDrawer.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/delivery/DeliveryUpdateDrawer.tsx",
+      "line": 1,
+      "features": [
+        "delivery-dispatch"
+      ],
+      "labels": [
+        "customer",
+        "deliveryShareWhatsApp",
+        "deliveryUpdateAction",
+        "deliveryUpdateHint",
+        "deliveryUpdateUnavailable",
+        "deliveryWhatsAppPreview",
+        "loading",
+        "retry"
+      ],
+      "actions": [
+        "closedDeliveryStatuses"
+      ]
+    },
+    {
       "id": "foodyadmin:src/components/delivery/DeliveryWhatsAppDrawer.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/delivery/DeliveryWhatsAppDrawer.tsx",
@@ -16871,6 +17291,7 @@
         "dispatchStop",
         "dispatchStopCount",
         "dispatchWindow",
+        "mapsAllRoutes",
         "mapsRoute",
         "overview",
         "productionExitFullscreen",
@@ -16879,6 +17300,7 @@
       ],
       "actions": [
         "onFullscreenChange",
+        "onlyTour",
         "open",
         "openMap"
       ]
@@ -16889,9 +17311,11 @@
       "source": "src/components/delivery/DispatcherView.tsx",
       "line": 1,
       "features": [
-        "delivery-dispatch"
+        "delivery-dispatch",
+        "delivery-route-overview"
       ],
       "labels": [
+        "actions",
         "address",
         "allOrders",
         "cancel",
@@ -16900,6 +17324,7 @@
         "couldNotLoad",
         "couldNotSave",
         "courier",
+        "courierPreviewSaveFailed",
         "courierReportedIssues",
         "courierResultPending",
         "courierReviewOrder",
@@ -16919,6 +17344,8 @@
         "deliveryNextPlannedDay",
         "deliveryNotes",
         "deliveryPlanAvailableCount",
+        "deliveryPlanChangeCourier",
+        "deliveryPlanCourierEndpointsHint",
         "deliveryPlanCouriers",
         "deliveryPlanDate",
         "deliveryPlanDeparture",
@@ -16936,12 +17363,13 @@
         "deliveryPlanProgress",
         "deliveryPlanRecalculate",
         "deliveryPlanRecalculateFailed",
+        "deliveryPlanRemoveCourier",
         "deliveryPlanResetDeparture",
         "deliveryPlanReturnConfirmBody",
         "deliveryPlanReturnConfirmTitle",
         "deliveryPlanReturnToPool",
+        "deliveryPlanReuseCourier",
         "deliveryPlanStepTwo",
-        "deliveryPlanStepTwoHint",
         "deliveryPlanUnassignConfirmBody",
         "deliveryPlanUnassignConfirmTitle",
         "deliveryPlanUnassignRoute",
@@ -16949,15 +17377,25 @@
         "deliveryPlanUnplanned",
         "deliveryPlanWhatsApp",
         "deliveryPlanZoneCount",
+        "deliveryReoptimize",
+        "deliveryReorderFailed",
+        "deliveryReorderHint",
+        "deliveryReorderSaved",
+        "deliveryReorderSaving",
+        "deliveryReorderStop",
         "deliveryRouteApproximate",
         "deliveryRouteDateMismatch",
+        "deliveryUpdateAction",
         "deliveryWhatsAppTitle",
         "dispatchAddDelivery",
+        "dispatchAddresses",
         "dispatchChooseRoute",
         "dispatchDisplayedCount",
+        "dispatchEstimate",
         "dispatchMapDetail",
         "dispatchMapFor",
         "dispatchOrder",
+        "dispatchPartialEstimate",
         "dispatchQueue",
         "dispatchRouteFor",
         "dispatchRouteSettings",
@@ -16973,21 +17411,21 @@
         "mapsRoute",
         "nextDay",
         "noAddress",
-        "noCouriersHint",
         "previousDay",
         "refresh",
         "retry",
         "routeSettingsEndAddress",
         "routeSettingsEndPlaceholder",
-        "routeSettingsHint",
         "routeSettingsSaveFailed",
         "routeSettingsStartAddress",
         "routeSettingsStartPlaceholder",
         "selectAll",
         "selectCourier",
+        "status",
         "today"
       ],
       "actions": [
+        "cancelRoute",
         "confirmUndo",
         "createPlan",
         "load",
@@ -16996,12 +17434,18 @@
         "openArchive",
         "openRouteByOrderId",
         "openRouteRows",
+        "removePlannerCourier",
         "saveAddressCorrection",
+        "saveCourierPreview",
         "saveRouteSettings",
+        "saveStopOrder",
         "saved",
         "savedCourierEndpoints",
         "sendCourierReminder",
         "transferSelectedStop",
+        "updateRoute",
+        "updateRoutes",
+        "updateTarget",
         "updated"
       ]
     },
@@ -17114,6 +17558,49 @@
       "actions": [
         "submit"
       ]
+    },
+    {
+      "id": "foodyadmin:src/components/delivery/RouteShareDialog.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/delivery/RouteShareDialog.tsx",
+      "line": 1,
+      "features": [
+        "delivery-dispatch"
+      ],
+      "labels": [
+        "deliveryShareAction",
+        "deliveryShareCopy",
+        "deliveryShareCreate",
+        "deliveryShareError",
+        "deliveryShareExpiry",
+        "deliveryShareHelp",
+        "deliveryShareLink",
+        "deliveryShareReplace",
+        "deliveryShareRevoke",
+        "deliveryShareRoute",
+        "deliveryShareWhatsApp",
+        "dispatchRouteFor",
+        "loading"
+      ],
+      "actions": [
+        "handleShare",
+        "onOpenChange"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/components/delivery/SharedCourierPage.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/delivery/SharedCourierPage.tsx",
+      "line": 1,
+      "features": [
+        "delivery-dispatch",
+        "courier"
+      ],
+      "labels": [
+        "courierMode",
+        "retry"
+      ],
+      "actions": []
     },
     {
       "id": "foodyadmin:src/components/delivery/StopServiceField.tsx:ui-controls:1",
@@ -20190,6 +20677,30 @@
       "actions": []
     },
     {
+      "id": "foodyadmin:src/components/orders/BulkOrderStatusDialog.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/orders/BulkOrderStatusDialog.tsx",
+      "line": 1,
+      "features": [
+        "orders-managing-orders",
+        "order-detail"
+      ],
+      "labels": [
+        "bulkChooseStatus",
+        "bulkMarkAs",
+        "bulkResult",
+        "orderNumber",
+        "saving",
+        "status"
+      ],
+      "actions": [
+        "close",
+        "confirmed",
+        "saved",
+        "submitted"
+      ]
+    },
+    {
       "id": "foodyadmin:src/components/orders/CancelOrderDialog.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/orders/CancelOrderDialog.tsx",
@@ -20537,6 +21048,7 @@
         "orders-managing-orders",
         "order-payment-links",
         "order-detail",
+        "preorders",
         "orders-internal-sumit-checkout",
         "orders-events"
       ],
@@ -20836,7 +21348,6 @@
         "handleTakePayment",
         "handleToggleForceProduction",
         "openOrder",
-        "saveDateBasis",
         "updated"
       ]
     },
@@ -22410,7 +22921,8 @@
         "staffProfileHomeRequired",
         "staffProfileLoginEmail",
         "staffProfileLoginHint",
-        "staffProfileSameAddress"
+        "staffProfileSameAddress",
+        "teamEmployeeReference"
       ],
       "actions": [
         "close",
@@ -22763,6 +23275,126 @@
       ]
     },
     {
+      "id": "foodyadmin:src/components/team/EmployeeInvitation.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/team/EmployeeInvitation.tsx",
+      "line": 1,
+      "features": [
+        "staff-invitations",
+        "staff-roles"
+      ],
+      "labels": [
+        "cancel",
+        "couldNotLoad",
+        "discardChanges",
+        "discardUnsavedChanges",
+        "editRole",
+        "failedToInvite",
+        "listNoMatches",
+        "phoneNumber",
+        "restaurant",
+        "roleMfaAccountNote",
+        "roleMfaTitle",
+        "staffProfileInvalid",
+        "teamAccessPoints",
+        "teamAlreadyMember",
+        "teamAssignSet",
+        "teamChooseSet",
+        "teamCreatePermissions",
+        "teamFamilyName",
+        "teamFilterPermissions",
+        "teamIncompleteJob",
+        "teamInviteEmail",
+        "teamInviteEmailInfo",
+        "teamInviteFirstNameInfo",
+        "teamInvitePhoneInfo",
+        "teamInviteReference",
+        "teamLocation",
+        "teamNoJob",
+        "teamPermissionSet",
+        "teamPreferredName",
+        "teamRightCount",
+        "teamSendInvitation"
+      ],
+      "actions": [
+        "close",
+        "loadingRights",
+        "openSetEditor",
+        "submit",
+        "update"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/components/team/PermissionSetEditor.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/team/PermissionSetEditor.tsx",
+      "line": 1,
+      "features": [
+        "staff-invitations",
+        "staff-roles"
+      ],
+      "labels": [
+        "cancel",
+        "cannotDeleteWithUsers",
+        "deleteRole",
+        "deleteRoleConfirm",
+        "description",
+        "discardUnsavedChanges",
+        "failedToDeleteRole",
+        "failedToSaveRole",
+        "listNoMatches",
+        "name",
+        "nameIsRequired",
+        "next",
+        "roleMfaEnforce",
+        "roleMfaTitle",
+        "selectAtLeastOnePermission",
+        "teamAccessPoints",
+        "teamCustomSelection",
+        "teamCustomize",
+        "teamLevel",
+        "teamLevelFull",
+        "teamLevelFullHint",
+        "teamPermissionLevel",
+        "teamPermissions",
+        "teamPermissionsName",
+        "teamRightCount",
+        "teamSearchRights"
+      ],
+      "actions": [
+        "close",
+        "remove",
+        "save",
+        "saved",
+        "updateKeys"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/components/team/StaffJobsFields.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/team/StaffJobsFields.tsx",
+      "line": 1,
+      "features": [
+        "staff-invitations"
+      ],
+      "labels": [
+        "remove",
+        "teamChooseJob",
+        "teamCreateJob",
+        "teamInviteCreateJob",
+        "teamInviteJobPlaceholder",
+        "teamInvitePrimaryJobInfo",
+        "teamJobTitle",
+        "teamNoJob",
+        "teamSharedJob"
+      ],
+      "actions": [
+        "open",
+        "save",
+        "saved"
+      ]
+    },
+    {
       "id": "foodyadmin:src/components/team/TeamPasscodesDrawer.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/team/TeamPasscodesDrawer.tsx",
@@ -22789,7 +23421,7 @@
         "staff-invitations"
       ],
       "labels": [
-        "close"
+        "teamAddEmployee"
       ],
       "actions": []
     },
@@ -26614,6 +27246,19 @@
       ]
     },
     {
+      "id": "foodyadmin:src/instrumentation-client.ts:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/instrumentation-client.ts",
+      "line": 1,
+      "features": [
+        "shared-runtime"
+      ],
+      "labels": [],
+      "actions": [
+        "onRouterTransitionStart"
+      ]
+    },
+    {
       "id": "foodyadmin:src/lib/ai-context.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/lib/ai-context.tsx",
@@ -26678,6 +27323,7 @@
         "createCateringService",
         "createChainBranch",
         "createCustomUnit",
+        "createDeliveryCourier",
         "createDeliveryZone",
         "createDiscount",
         "createFloorPlan",
@@ -26787,6 +27433,7 @@
         "saveProductionColumnOrder",
         "saveProductionPortioning",
         "saveRestaurantCalendarEvent",
+        "saveStaffJob",
         "saveWalletStudio",
         "saveWebsiteDraft",
         "saved",
@@ -26873,6 +27520,7 @@
       "source": "src/lib/auth-context.tsx",
       "line": 1,
       "features": [
+        "account-security",
         "shared-runtime"
       ],
       "labels": [],
@@ -26928,6 +27576,7 @@
       "actions": [
         "cancelDeliveryRoute",
         "transferRouteStop",
+        "updateCourierPreview",
         "updateRouteSettings"
       ]
     },
@@ -27353,12 +28002,29 @@
       ]
     },
     {
+      "id": "foodyadmin:src/lib/permission-i18n.ts:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/lib/permission-i18n.ts",
+      "line": 1,
+      "features": [
+        "shared-runtime"
+      ],
+      "labels": [
+        "roleMfaApp",
+        "roleMfaEmail",
+        "roleMfaNone",
+        "roleMfaRequired"
+      ],
+      "actions": []
+    },
+    {
       "id": "foodyadmin:src/lib/portal-session.ts:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/lib/portal-session.ts",
       "line": 1,
       "features": [
         "account-access",
+        "account-security",
         "shared-runtime"
       ],
       "labels": [],
@@ -27522,11 +28188,16 @@
       "source": "src/lib/use-idle-timeout.ts",
       "line": 1,
       "features": [
+        "account-security",
         "shared-runtime"
       ],
       "labels": [],
       "actions": [
-        "handler"
+        "onInteraction",
+        "onStorage",
+        "onVisible",
+        "sendActivity",
+        "sendInterval"
       ]
     },
     {
@@ -27758,48 +28429,12 @@
       "source": "src/lib/ws-context.tsx",
       "line": 1,
       "features": [
+        "account-security",
         "shared-runtime"
       ],
       "labels": [],
       "actions": [
         "removeProcessingGuard"
-      ]
-    },
-    {
-      "id": "foodyadmin:src/instrumentation-client.ts:ui-controls:1",
-      "kind": "ui-controls",
-      "source": "src/instrumentation-client.ts",
-      "line": 1,
-      "features": [
-        "shared-runtime"
-      ],
-      "labels": [],
-      "actions": [
-        "onRouterTransitionStart"
-      ]
-    },
-    {
-      "id": "foodyadmin:src/components/orders/BulkOrderStatusDialog.tsx:ui-controls:1",
-      "kind": "ui-controls",
-      "source": "src/components/orders/BulkOrderStatusDialog.tsx",
-      "line": 1,
-      "features": [
-        "orders-managing-orders",
-        "order-detail"
-      ],
-      "labels": [
-        "bulkChooseStatus",
-        "bulkMarkAs",
-        "bulkResult",
-        "orderNumber",
-        "saving",
-        "status"
-      ],
-      "actions": [
-        "close",
-        "confirmed",
-        "saved",
-        "submitted"
       ]
     }
   ]

@@ -1,0 +1,41 @@
+{
+  "reviewedAt": "2026-12-02",
+  "reason": "Review the delivery-only workflow and preserve the existing procedures matched by shared sources.",
+  "files": [
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "725075ee55d70e5def9a60c70964ef5bb8158a8c04c0c918cdd8678c4a00562e",
+      "baseSha256": "1b955bd3e356fc9099954311d2b201c9f234773f5bb33eabbe8afc1dd65969bf",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only localized delivery-dispatch labels for courier handoff, route estimates and the individual change message were added. The labels and workflows of the other matched screens are unchanged."
+    },
+    {
+      "path": "src/lib/orders/delivery-reminder.ts",
+      "sha256": "fea4b9e191614701b286ab36ecc0f5f0bd1e790642afeeeec72a0431e2f06e40",
+      "baseSha256": "7bd8007e6ffabb504323e5998953233bdfeffefc552f289bd6555e5be0a634a5",
+      "features": [
+        "order-detail"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new change-message formatter is used only by the dispatch drawer. The existing reminder due-date check, context and template continue serving the order detail and reminder workflows."
+    }
+  ]
+}

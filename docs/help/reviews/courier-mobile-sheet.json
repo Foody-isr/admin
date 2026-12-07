@@ -1,0 +1,60 @@
+{
+  "files": [
+    {
+      "path": "src/components/delivery/CourierItinerary.module.css",
+      "baseSha256": "952f6c01cbc968cf85a5c87ddb2ad470e7176f89d1a851ee25bd1ce69b87553f",
+      "sha256": "132d68ba49269625665577aeea2fdb32d81bd98f6b0d62101de66bca0f1f12d4",
+      "features": [
+        "delivery-dispatch"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Reviewed the exact diff. The mobile courier view adds a draggable stops panel and a clear way to frame the route. The listed features use the same operations, permissions and ordering rules. The changed courier procedure was reviewed in French, Hebrew and English."
+    },
+    {
+      "path": "src/components/delivery/CourierItineraryView.tsx",
+      "baseSha256": "b8ce5251b8bb6a4a7ad823e65915ad6c18b5c180f526e91923008d81130d8c1c",
+      "sha256": "8115e7d3ae4418096e86af931c836381ed22cb48545cf995864cceb3bb2541c8",
+      "features": [
+        "delivery-dispatch"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Reviewed the exact diff. The mobile courier view adds a draggable stops panel and a clear way to frame the route. The listed features use the same operations, permissions and ordering rules. The changed courier procedure was reviewed in French, Hebrew and English."
+    },
+    {
+      "path": "src/components/delivery/DeliveryMap.tsx",
+      "baseSha256": "86951f4b3676250047ad07af64669753c67fab35e60f1884a3120d0230e0e7ae",
+      "sha256": "45bf94a19d0a2ceeaa0baa75b324d873e04e1887669add82e85e67b2106ba19b",
+      "features": [
+        "delivery-dispatch"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Reviewed the exact diff. The mobile courier view adds a draggable stops panel and a clear way to frame the route. The listed features use the same operations, permissions and ordering rules. The changed courier procedure was reviewed in French, Hebrew and English."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "fc9c5f6efc636c311a62de66b4d84f868d4dc104031cdf81777d463364fc643a",
+      "sha256": "a537f137c05ceacbb6920a36cec61d20de9b26b198c487a896cd797603b01659",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Reviewed the exact diff. The mobile courier view adds a draggable stops panel and a clear way to frame the route. The listed features use the same operations, permissions and ordering rules. The changed courier procedure was reviewed in French, Hebrew and English."
+    }
+  ]
+}

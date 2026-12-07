@@ -532,7 +532,7 @@ for (const variant of [{locale:'fr',theme:'light',width:375,height:812},{locale:
     expect(payload).toMatchObject({token:'owner-demo',password:'local-demo-only',full_name:'Responsable de démonstration',restaurant_name:'Atelier Foody de démonstration',pos_platform:'both'});
     expect(payload).not.toHaveProperty('pos_pin');
     await page.screenshot({path:testInfo.outputPath('setup-success.png'),fullPage:true,animations:'disabled'});
-    await page.locator('.card button').click();
+    await page.locator('main a[href="/select-restaurant"]').click();
     await expect(page).toHaveURL(/\/select-restaurant$/);
     await expect(page.getByRole('button',{name:/Atelier Foody/})).toBeVisible();
     await page.screenshot({path:testInfo.outputPath('restaurant-picker.png'),fullPage:true,animations:'disabled'});
@@ -579,13 +579,13 @@ for (const variant of [{locale:'fr',theme:'light',width:375,height:812},{locale:
     await page.screenshot({path:testInfo.outputPath('setup-staff-pin.png'),fullPage:true,animations:'disabled'});
     let fail=true;let payload:Record<string,unknown>={};
     await page.route('**/api/v1/auth/setup-account',async route=>{payload=route.request().postDataJSON();if(fail)return route.fulfill({status:503,json:{error:'Activation indisponible (test)'}});return route.fallback();});
-    await page.locator('form button[type="submit"]').click();await expect(page.locator('main').getByRole('alert')).toContainText('Activation indisponible');
+    await page.locator('form button[type="submit"]').click();await expect(page.locator('main').getByRole('alert')).toContainText(variant.locale==='fr'?'La configuration du compte n’a pas abouti':'לא ניתן להשלים את הגדרת החשבון');
     await expect(page.locator('#setup-posPin')).toHaveValue('123456');
     fail=false;await page.locator('form button[type="submit"]').click();
     await expect(page.locator('main h1')).toBeVisible();await expect(page.locator('#setup-posPin')).toHaveCount(0);
     expect(payload).toEqual({token:'staff-demo',password:'local-demo-only',full_name:'Équipe démo',pos_pin:'123456'});
     expect(await page.evaluate(()=>localStorage.getItem('foody_restaurant_portal_session'))).toBeNull();
-    await expect(page.locator('.card button')).toHaveCount(0);
+    await expect(page.locator('main a[href="/login"]')).toBeVisible();
     await page.screenshot({path:testInfo.outputPath('setup-staff-ready.png'),fullPage:true,animations:'disabled'});
     expect(fixture.unhandled).toEqual([]);
   });
@@ -607,7 +607,9 @@ test('missing or expired access links never submit a credential change',async({p
   const fixture=await install(page,{authenticated:false});
   for(const path of ['/setup-account','/reset-password','/setup-account?token=expired-demo','/reset-password?token=expired-demo']){
     await page.goto(path);await expect(page.locator('main').getByRole('alert')).toBeVisible();
-    await expect(page.locator('input[type="password"]')).toHaveCount(0);await expect(page.getByRole('link',{name:'Retour à la connexion',exact:true})).toBeVisible();
+    await expect(page.locator('input[type="password"]')).toHaveCount(0);
+    const recoveryUrl=path.startsWith('/reset-password')?'/forgot-password':'/login';
+    await expect(page.locator(`main a[href="${recoveryUrl}"]`)).toBeVisible();
   }
   expect(fixture.writes).toEqual([]);
   await page.goto('/select-restaurant');await expect(page).toHaveURL(/\/login$/);
@@ -620,7 +622,7 @@ test('owner setup reports an unavailable download without undoing successful act
   await page.locator('input[value="macos"]').check();await page.locator('form button[type="submit"]').click();
   await expect(page.getByRole('heading',{name:'Tout est prêt !',exact:true})).toBeVisible();
   await expect(page.getByRole('status').filter({hasText:'Le lien de téléchargement'})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Aller au tableau de bord',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Aller au tableau de bord',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>!!localStorage.getItem('foody_restaurant_portal_session'))).toBe(true);
 });
 

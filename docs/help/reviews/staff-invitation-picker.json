@@ -1,0 +1,14 @@
+{
+  "files": [
+    {
+      "path": "src/components/SearchableSelect.tsx",
+      "sha256": "9a7388bb9c434d2b846b5998d03009a6b4767ea8fa024622593f4983d47edaf4",
+      "baseSha256": "2d1eaf276287ae5a07bfa5ba424cd783c430251b469b5515c451936072b0b106",
+      "features": [
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The shared picker changes focus labels and viewport sizing. Existing recipes, suppliers, and ingredient procedures use the same search and selection steps. The staff invitation guide covers its use in the Access step."
+    }
+  ]
+}

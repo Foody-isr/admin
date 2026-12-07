@@ -1,0 +1,27 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "2bb1338f79a8cec6e35aced24463a2d83eaea2212bdb458a2d903b226cd372f2",
+      "baseSha256": "4dcac2fe0d054cc5c0a5112b24d6cbd22d2ac2e84a17cb37184789e6f45b329b",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The shared client diff adds timing to the software subscription snapshot and to its explicit checkout consent. These selected feature scopes cover other API operations."
+    }
+  ]
+}

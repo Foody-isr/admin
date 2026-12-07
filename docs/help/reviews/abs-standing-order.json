@@ -1,0 +1,27 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "c82bfb034e4d470f295ef8aa1daeff6cbe2dad80a28c934c1c97d5ffd7830aa5",
+      "baseSha256": "011c2dee8df73f7f646a6aac584a41f04153139a894166884a8521073b9c3b12",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The diff adds the standing-order consent and schedule fields to the owner software billing client. Routes and request bodies for restaurant payments, POS, delivery, menus, orders, customers and loyalty retain their existing contracts."
+    }
+  ]
+}

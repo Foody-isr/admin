@@ -19,6 +19,90 @@ async function install(page: Page, { locale = 'en', passkey = true, theme = 'lig
   return fixture;
 }
 
+for (const membershipIds of [[], [1]]) {
+  test(`support account can select a restaurant outside its ${membershipIds.length} memberships`, async ({ page }) => {
+    await install(page);
+    const claims = Buffer.from(JSON.stringify({
+      sub: 'user-auth', admin_sid: 'synthetic-support', restaurant_ids: membershipIds,
+      exp: Math.floor(Date.now() / 1000) + 86_400,
+    })).toString('base64url');
+    await page.addInitScript(({ ids, reference }) => {
+      localStorage.setItem('foody_restaurant_portal_session', reference);
+      localStorage.setItem('foody_restaurant_user', JSON.stringify({ id: 92, full_name: 'Foody Support', role: 'superadmin' }));
+      localStorage.setItem('foody_restaurant_ids', JSON.stringify(ids));
+    }, { ids: membershipIds, reference: `fp1p.${claims}.fixture.00` });
+    await page.route('**/api/v1/auth/portal-session/activity', route => route.fulfill({
+      json: { remaining_ms: 30 * 60 * 1000, tracks_activity: true },
+    }));
+    const restaurant = { id: 2, name: 'Synthetic support restaurant', country_code: 'IL', currency: 'ILS', timezone: 'Asia/Jerusalem', is_active: true, address: 'Test address' };
+    let open = false;
+    let device = 'Front tablet';
+    let writes = 0;
+    await page.route('**/api/v1/restaurants/2', async route => {
+      expect(route.request().headers()['x-foody-support-visit']).toBe('visit-1');
+      expect(route.request().headers()['x-restaurant-id']).toBe('2');
+      if (route.request().method() === 'PUT') {
+        expect(route.request().postDataJSON()).toEqual({ name: 'Updated support restaurant' });
+        restaurant.name = 'Updated support restaurant';
+        writes++;
+      }
+      return route.fulfill({ json: { restaurant } });
+    });
+    await page.route('**/api/v1/platform-support/**', async route => {
+      const path = new URL(route.request().url()).pathname.split('/platform-support/')[1];
+      const method = route.request().method();
+      if (path === 'restaurants') return route.fulfill({ json: { restaurants: [restaurant] } });
+      if (path === 'sessions' && method === 'POST') {
+        expect(route.request().postDataJSON()).toEqual({ restaurant_id: 2, ticket: 'SUP-42' });
+        open = true;
+      }
+      if (path === 'sessions/visit-1/devices/tablet-1/name' && method === 'PATCH') {
+        device = route.request().postDataJSON().name;
+        return route.fulfill({ status: 204 });
+      }
+      if (path === 'sessions/visit-1' && method === 'DELETE') {
+        open = false;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ json: open ? {
+        session: { id: 'visit-1', restaurant_id: 2, ticket: 'SUP-42', expires_at: new Date(Date.now() + 1_800_000).toISOString() },
+        restaurant, terminals: [], devices: [{id:'tablet-1', name:device, last_seen_at:null}], roles: [],
+      } : { session: null } });
+    });
+    await page.goto(membershipIds.length ? '/2/dashboard' : '/login');
+    await expect(page).toHaveURL('/select-restaurant');
+    await page.getByRole('combobox', {name: 'Choose a restaurant'}).selectOption('2');
+    await expect(page.getByRole('button', {name:'Start support session'})).toBeDisabled();
+    await page.getByLabel('Support ticket reference').fill('SUP-42');
+    await page.getByRole('button', {name:'Start support session'}).click();
+    await expect(page).toHaveURL('/2/dashboard');
+    await expect(page.locator('[data-workspace-shell]')).toBeVisible();
+    await expect(page.getByRole('complementary', {name: 'Foody support'})).toContainText(restaurant.name);
+    await page.getByRole('button', {name: 'Staff', exact: true}).click();
+    await page.getByRole('link', {name: 'Staff Members', exact: true}).click();
+    await expect(page).toHaveURL('/2/staff');
+    await page.goto('/2/settings');
+    await page.getByLabel('Name', { exact: true }).fill('Updated support restaurant');
+    await page.getByRole('button', {name:/save changes/i}).click();
+    await expect.poll(() => writes).toBe(1);
+    await page.reload();
+    await expect(page.getByLabel('Name', { exact:true })).toHaveValue('Updated support restaurant');
+    await page.goto('/select-restaurant');
+    await expect(page).toHaveURL('/2/dashboard');
+    await page.getByRole('link', { name: 'Device diagnostics' }).click();
+    await page.getByRole('button', {name:'Rename device'}).click();
+    await page.getByLabel('Device name').fill('Bar tablet');
+    await page.getByRole('button', {name:'Save', exact:true}).click();
+    await expect(page.getByText('Bar tablet', {exact:true})).toBeVisible();
+    await page.getByRole('complementary', {name:'Foody support'}).getByRole('button', {name:'End support session'}).click();
+    await expect(page.getByRole('combobox', {name: 'Choose a restaurant'})).toBeVisible();
+    expect(open).toBe(false);
+    await page.goto('/2/menu/items');
+    await expect(page).toHaveURL('/select-restaurant');
+    expect(writes).toBe(1);
+  });
+}
+
 test('login reference geometry and empty/filled floating labels', async ({ page }, info) => {
   const fixture = await install(page);
   await page.setViewportSize({ width: 1440, height: 718 });
@@ -60,20 +144,61 @@ test('email step validates locally, focuses password and allows changing identit
   expect(fixture.writes).toEqual([]);
 });
 
-for (const remember of [true, false]) test(`password sign-in remembers session: ${remember}`, async ({ page }) => {
+test('FoodyAdmin reopens a remembered browser after several days without asking for credentials', async ({ page }) => {
+  const day = 24 * 60 * 60 * 1000;
+  const start = Date.now();
+  const sessionReference = (expiry: number) => {
+    const claims = Buffer.from(JSON.stringify({
+      admin_sid: 'synthetic-browser', admin_persistent: true, auth_time: Math.floor(start / 1000),
+      restaurant_ids: [1, 2], exp: Math.floor(expiry / 1000),
+    })).toString('base64url');
+    return `fp1p.${claims}.fixture.00`;
+  };
+  const firstReference = sessionReference(start + day);
   await install(page, { passkey: false });
+  await page.route('**/api/v1/auth/portal-session', route => {
+    expect(route.request().postDataJSON()).toEqual({ remember: true });
+    return route.fulfill({ json: { session: firstReference } });
+  });
+  await page.route('**/api/v1/auth/portal-session/activity', route => route.fulfill({
+    json: { remaining_ms: 30 * day, tracks_activity: false },
+  }));
+  await page.clock.setFixedTime(new Date(start));
   await page.goto('/login');
   await page.getByLabel('Email', { exact: true }).fill('demo@foody.test');
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByLabel('Password', { exact: true }).fill('demo-local');
-  await page.getByLabel('Keep me signed in').setChecked(remember);
-  const outgoing = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/auth/login');
+  await expect(page.getByLabel('Keep me signed in')).toHaveCount(0);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  const credentials = (await outgoing).postDataJSON();
-  expect({ email: credentials.email === 'demo@foody.test', password: credentials.password === 'demo-local' })
-    .toEqual({ email: true, password: true });
   await expect(page).toHaveURL('/select-restaurant');
-  expect(await page.evaluate(() => ({ local: !!localStorage.getItem('foody_restaurant_portal_session'), session: !!sessionStorage.getItem('foody_restaurant_portal_session') }))).toEqual({ local: remember, session: !remember });
+
+  const reopened = await page.context().newPage();
+  await page.close();
+  await install(reopened, { passkey: false });
+  await reopened.clock.setFixedTime(new Date(start + 10 * day));
+  const refreshedReference = sessionReference(start + 11 * day);
+  let renewals = 0;
+  let freshSignIns = 0;
+  await reopened.route('**/api/v1/auth/login', route => {
+    freshSignIns++;
+    return route.fulfill({ status: 401, json: {} });
+  });
+  await reopened.route('**/api/v1/auth/refresh', route => {
+    expect(route.request().headers().authorization).toBe('Bearer ' + firstReference);
+    renewals++;
+    return route.fulfill({ json: { token: refreshedReference } });
+  });
+  await reopened.route('**/api/v1/auth/portal-session/activity', route => {
+    expect(route.request().headers().authorization).toBe('Bearer ' + refreshedReference);
+    return route.fulfill({ json: { remaining_ms: 20 * day, tracks_activity: false } });
+  });
+  await reopened.route('**/api/v1/auth/portal-session', route => route.fulfill({ status: 204 }));
+  await reopened.goto('/login');
+  await expect(reopened).toHaveURL('/select-restaurant');
+  expect(renewals).toBe(1);
+  expect(freshSignIns).toBe(0);
+  await reopened.getByRole('button', { name: 'Sign Out', exact: true }).click();
+  await expect(reopened.getByLabel('Email', { exact: true })).toBeVisible();
 });
 
 test('passkey failure leaves email and password sign-in available', async ({ page }) => {

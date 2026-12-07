@@ -16,6 +16,8 @@ export function DeliveryTiles({ restaurantId, onProviderChange }: { restaurantId
   const [config, setConfig] = useState<MapConfig | null>(null);
   const [copyright, setCopyright] = useState('');
   const [failed, setFailed] = useState(false);
+  const [tilesUnavailable, setTilesUnavailable] = useState(false);
+  const tileBatch = useRef({ loaded: false, failed: false });
   const request = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -53,8 +55,13 @@ export function DeliveryTiles({ restaurantId, onProviderChange }: { restaurantId
 
   return <>
     {config && <TileLayer url={API_URL + config.tile_url} maxZoom={20} attribution={escapeAttribution(copyright)}
-      eventHandlers={{ tileerror: () => setFailed(true), load: () => setFailed(false) }} />}
+      eventHandlers={{
+        loading: () => { tileBatch.current = { loaded: false, failed: false }; },
+        tileload: () => { tileBatch.current.loaded = true; },
+        tileerror: () => { tileBatch.current.failed = true; },
+        load: () => setTilesUnavailable(tileBatch.current.failed && !tileBatch.current.loaded),
+      }} />}
     {config && <a href="https://maps.google.com" aria-label="Google Maps" className="absolute bottom-2 start-3 z-[500] rounded bg-white px-[10px] pb-[5px] pt-[10px]"><Image unoptimized alt="Google Maps" src="/google-maps/attribution.svg" width={98} height={18} /></a>}
-    {failed && <div role="status" className="absolute bottom-9 start-3 end-3 z-[500] rounded-r-md bg-[var(--surface)] p-2 text-fs-xs text-[var(--fg)]">{t('deliveryZoneTilesUnavailable')}</div>}
+    {(failed || tilesUnavailable) && <div role="status" className="absolute bottom-9 start-3 end-3 z-[500] rounded-r-md bg-[var(--surface)] p-2 text-fs-xs text-[var(--fg)]">{t('deliveryZoneTilesUnavailable')}</div>}
   </>;
 }

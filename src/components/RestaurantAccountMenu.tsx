@@ -21,7 +21,7 @@ export default function RestaurantAccountMenu({ restaurantId, restaurantName, co
   onNavigate?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { restaurantIds, logout } = useAuth();
+  const { restaurantIds, user, logout } = useAuth();
   const { hasAnyPermission, roleName } = usePermissions();
   const { t, direction, locale, setLocale } = useI18n();
   const { theme, toggleTheme } = useTheme();
@@ -56,7 +56,7 @@ export default function RestaurantAccountMenu({ restaurantId, restaurantName, co
               {SUPPORTED_LOCALES.map(value => <option key={value} value={value} lang={value}>{LOCALE_LABELS[value]}</option>)}
             </select>
           </label>
-          {restaurantIds.length > 1 && <Link href="/select-restaurant" onClick={closeForNavigation}>{t('switchRestaurant')}</Link>}
+          {(user?.role === 'superadmin' || restaurantIds.length > 1) && <Link href={user?.role === 'superadmin' ? '/select-restaurant?switch=1' : '/select-restaurant'} onClick={closeForNavigation}>{t('switchRestaurant')}</Link>}
           <button type="button" onClick={() => { closeForNavigation(); logout(); }}>{t('signOut')}</button>
         </nav>
       </Dialog.Content>

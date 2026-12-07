@@ -1,0 +1,51 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "860501ca9fee39f17208e06f9b7b207cd08d3fbd9964b5c74bdc35f8063ad695",
+      "baseSha256": "502f13b1fce8e10772b725a6556211da9843ca1a7c46b374d5a917e251c74c69",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "device-kds",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "reason": "Only the link-based courier creation payload gained two profile address fields. Other Admin requests and their existing procedures are independent of this payload."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "1b955bd3e356fc9099954311d2b201c9f234773f5bb33eabbe8afc1dd65969bf",
+      "baseSha256": "7a902fff6bd83d133b8070ab5f7ce833c947ae590c89d84abc1d6086beb3a627",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "reason": "Changed translation keys are confined to selecting, creating and replacing couriers in Dispatch. All localized wording for the listed features is untouched."
+    }
+  ]
+}

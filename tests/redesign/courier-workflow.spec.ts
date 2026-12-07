@@ -44,6 +44,9 @@ async function install(page: Page, options: { active?: boolean; unopened?: boole
     state.requests.push(path);
     const courierId = url.searchParams.get('courier_id');
     state.courierRequests.push({ path, courierId, rid });
+    if (path === '/api/v1/platform-support/session' && options.role === 'superadmin') {
+      return intercepted.fulfill({ json: { session: { id: 'visit-1', restaurant_id: 1, ticket: 'SUP-1', expires_at: new Date(Date.now() + 1_800_000).toISOString() }, restaurant: { id: 1, name: 'Foody test' }, devices: [], terminals: [], roles: [] } });
+    }
     if (path === '/api/v1/users/me') return intercepted.fulfill({ json: { role_name: options.roleName ?? (options.role === 'superadmin' ? 'Super Admin' : options.role === 'owner' ? 'Owner' : options.role === 'manager' ? 'Manager' : 'Courier'), permissions: options.role === 'superadmin' || options.role === 'owner' || options.role === 'manager' ? ['orders.view', 'orders.manage'] : ['orders.view'], user: { id: 91, role: options.role ?? 'courier' } } });
     if (path.match(/\/restaurants\/\d+\/staff$/)) return intercepted.fulfill({ json: { staff: [{ id: 91, full_name: 'Livreur Alpha', role: 'courier' }, { id: 92, full_name: 'Livreur Beta', role: 'waiter', role_name: 'Courier' }, { id: 93, full_name: 'Manager démo', role: 'manager' }] } });
     if (path === '/api/v1/delivery/routes/mine/all') return intercepted.fulfill({ json: { routes: state.routes.filter(route => courierId === null || route.courier_id === Number(courierId)).filter(route => route.stops.some(stop => stop.status !== 'delivered' && stop.status !== 'skipped')).map(route => ({ ...courierView(route), restaurant_id: Number(rid) })) } });
@@ -380,6 +383,11 @@ function useDemoRoute(state: Awaited<ReturnType<typeof install>>) {
 test('mobile map, search and adjustable panel keep the departure actions visible', async ({ page }, info) => {
   const state = await install(page); useDemoRoute(state); await demoTiles(page);
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/1/orders/deliveries');
+  const map = run(page).locator('.leaflet-container');
+  const grip = run(page).getByRole('slider', { name: 'Ajuster la hauteur de la liste' });
+  await expect(grip).toHaveAttribute('aria-valuetext', 'Carte et arrêts');
+  await expect(map).toBeVisible();
+  await expect(run(page).getByRole('button', { name: /^(Carte|Liste)$/ })).toHaveCount(0);
   await expect(run(page).locator('.foody-courier-stop-pin')).toHaveCount(0);
   const dock = run(page).getByTestId('courier-action-dock');
   await expect(dock.getByRole('button', { name: 'Démarrer la tournée', exact: true })).toBeInViewport();
@@ -399,16 +407,22 @@ test('mobile map, search and adjustable panel keep the departure actions visible
   await run(page).getByRole('searchbox', { name: 'Rechercher un arrêt' }).fill('');
   await card(page, 7).getByRole('button', { name: /Sélectionner l’arrêt/ }).click();
   await expect(card(page, 7).getByRole('button', { name: /Sélectionner l’arrêt/ })).toHaveAttribute('aria-pressed', 'true');
-  await run(page).getByRole('button', { name: 'Carte', exact: true }).click();
-  const grip = run(page).getByRole('slider', { name: 'Ajuster la hauteur de la liste' });
-  await grip.focus(); await grip.press('End'); await expect(grip).toHaveAttribute('aria-valuenow', '86');
+  await grip.focus(); await grip.press('End'); await expect(grip).toHaveAttribute('aria-valuetext', 'Liste des arrêts');
+  await expect(map).toBeHidden();
+  await expect(map).toHaveCount(1);
   await expect(dock.getByRole('button', { name: 'Démarrer la tournée', exact: true })).toBeInViewport();
-  await grip.press('Home'); await expect(grip).toHaveAttribute('aria-valuenow', '34');
+  await grip.press('Home'); await expect(grip).toHaveAttribute('aria-valuetext', 'Carte et résumé');
   await grip.evaluate(async element => { await Promise.all(element.parentElement!.getAnimations().map(animation => animation.finished)); });
-  await expect(dock.getByRole('button', { name: 'Démarrer la tournée', exact: true })).toBeInViewport();
+  await expect(dock).toBeHidden();
+  await expect(map).toBeVisible();
   const box = (await grip.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2, box.y - 220); await page.mouse.up();
-  await expect(grip).toHaveAttribute('aria-valuenow', '56');
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y - 220, { steps: 8 });
+  await expect.poll(async () => (await grip.boundingBox())!.y).toBeLessThan(box.y - 150);
+  await page.mouse.up();
+  await expect(grip).toHaveAttribute('aria-valuetext', 'Carte et arrêts');
   await expect(run(page).getByRole('button', { name: 'Afficher toute la tournée' })).toBeDisabled();
   expect(state.writes).toEqual([]); expect(state.errors).toEqual([]);
 });
@@ -866,9 +880,9 @@ test('Friday route can be reviewed on Thursday and only departs after confirmati
   state.routes = [{ ...state.routes[0], date: '2026-11-20', timezone: 'Asia/Jerusalem', planned_departure_at: '2026-11-20T10:00:00+02:00' }];
   await page.goto('/1/orders/deliveries');
   const start = run(page).getByRole('button', { name: 'Démarrer la tournée', exact: true });
-  await expect(start).toBeDisabled();
-  await expect(run(page).getByRole('button', { name: 'Démarrer et ouvrir Waze' })).toBeDisabled();
-  await expect(run(page).getByText(/Le départ sera possible le vendredi/)).toBeVisible();
+  await expect(start).toBeHidden();
+  await expect(run(page).getByRole('button', { name: 'Démarrer et ouvrir Waze' })).toBeHidden();
+  await expect(run(page).getByText(/Départ prévu le vendredi/)).toBeVisible();
   await expect(planned(page)).toHaveAttribute('open', '');
   await expect(card(page)).toBeVisible();
   await page.screenshot({ path: info.outputPath('courier-fr-future.png'), animations: 'disabled' });

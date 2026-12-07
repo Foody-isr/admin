@@ -1,0 +1,47 @@
+{
+  "reviewedAt": "2026-12-02",
+  "files": [
+    {
+      "path": "src/components/delivery/DeliveryMap.tsx",
+      "baseSha256": "baee2771bb56499280deeef89ce12de21897a839a555d2484987c06f614d7393",
+      "sha256": "86951f4b3676250047ad07af64669753c67fab35e60f1884a3120d0230e0e7ae",
+      "features": [
+        "delivery-dispatch"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Restores the route legend and the existing message for a view without located stops. Route markers, provider attribution and the supported map workflows follow the published delivery guides."
+    },
+    {
+      "path": "src/components/delivery/DeliveryTiles.tsx",
+      "baseSha256": "fd3d91c0093299abe6ab2aa924f412e311ea4535bcd76b163f5e6f505b8f49d0",
+      "sha256": "4f790f337ce5c9d1f2c90f7b3c71ce8bd4512bc59e5dde6914c00acca37eb7ad",
+      "features": [
+        "delivery-dispatch",
+        "maps-usage"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The existing unavailable-basemap message reflects the result of loading the visible tiles. The documented map controls and the recovery procedure apply to the corrected feedback."
+    },
+    {
+      "path": "src/components/delivery/DispatchRouteMap.tsx",
+      "baseSha256": "04a5627963e47a325f9e3882bd8f75a73b77d43b946bb567af915fc8249f7818",
+      "sha256": "8365db0a9f47f6c7d62dbff374a882bfc3b3da2867282fd5c6953cdb9b765078",
+      "features": [
+        "delivery-dispatch"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Restores the map overview and predictable focus for the documented desktop fullscreen route selector and arrow navigation. Routes without located stops remain readable in the walkthrough."
+    },
+    {
+      "path": "src/components/delivery/DispatcherView.tsx",
+      "baseSha256": "d5497fe3a6436ef2d4e4c97f2a99f6eabb0e6ec5a4a204e0f97ebaad18044f65",
+      "sha256": "34ba5eb2acce8fa110fc801717e1134f286662a412ac83445b659b3745c1a8a4",
+      "features": [
+        "delivery-dispatch",
+        "delivery-route-overview"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The inline map and fullscreen overview use the route scope selected in their existing controls. The dispatch, address review and archive procedures retain their published steps."
+    }
+  ]
+}

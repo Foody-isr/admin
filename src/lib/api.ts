@@ -34,7 +34,7 @@ import { decodeAshraitCardReceipt, type AshraitCardReceipt } from './ashrait-car
 import { RUNTIME_API_URL, RUNTIME_WEB_URL } from './runtime-origins';
 import {
   commerceProvider, reportCommerceEvent, reportCommercePaymentLink,
-  reportRequestFailure, telemetryRequestId, type CommerceFailure, type CommerceProvider,
+  reportRequestFailure, responseTelemetry, telemetryRequestId, type CommerceFailure, type CommerceProvider,
 } from './sentry';
 import { boundedSupportHistory } from './help/context';
 
@@ -1101,6 +1101,8 @@ export interface Order {
 }
 
 export interface StaffMember {
+  job_ids?: number[];
+  employee_reference?: string;
   id: number;
   full_name: string;
   email: string;
@@ -1113,7 +1115,7 @@ export interface StaffMember {
   role_id?: number;
   role_name?: string;
   is_default_courier?: boolean;
-  invite_status?: 'pending' | 'expired' | 'active' | 'not_invited';
+  invite_status?: 'pending' | 'expired' | 'active' | 'not_invited' | 'delivery_link';
   pos_pin_configured?: boolean;
   pos_pin_required?: boolean;
   table_assignment_eligible: boolean;
@@ -2429,27 +2431,82 @@ export function tokenTimeToExpiryMs(): number | null {
   return exp === null ? null : exp * 1000 - Date.now();
 }
 
-/** Swaps the current (possibly recently-expired) token for a fresh one via the
- *  server's refresh endpoint, keeping the same remember-me store. Returns the
- *  new token, or null when refresh isn't possible (no session, beyond the 7-day
- *  grace window, user removed, or offline) — callers treat null as "log out". */
-export async function refreshToken(): Promise<string | null> {
+/** Identifies the current browser session across access-token refreshes. */
+export function adminBrowserSession(reference = getToken()): { id: string; persistent: boolean } | undefined {
+  const claims = reference ? parseJwtClaims(reference) : null;
+  if (typeof claims?.admin_sid !== 'string') return undefined;
+  return { id: claims.admin_sid, persistent: claims.admin_persistent === true };
+}
+
+/** Reads the remaining session time, or reports the age of a real interaction. */
+export async function adminSessionStatus(elapsedMs?: number): Promise<{ remainingMs: number; tracksActivity: boolean } | null> {
+  let token = getToken();
+  if (!token) return null;
+  const ttl = tokenTimeToExpiryMs();
+  const needsRenewal = ttl !== null && ttl <= 0;
+  if (needsRenewal) {
+    token = await renewBrowserSession();
+    if (!token) return null;
+  }
+  const request = (reference: string) => portalRequest(API_URL, API_URL + '/api/v1/auth/portal-session/activity', {
+    method: elapsedMs === undefined ? 'GET' : 'POST',
+    headers: { Authorization: 'Bearer ' + reference, 'Content-Type': 'application/json' },
+    body: elapsedMs === undefined ? undefined : JSON.stringify({ elapsed_ms: elapsedMs }),
+    signal: AbortSignal.timeout(5000),
+  });
+  let response = await request(token);
+  if (response.status === 401 && !needsRenewal) {
+    token = await renewBrowserSession();
+    if (!token) return null;
+    response = await request(token);
+  }
+  if (response.status === 401 || response.status === 403) return null;
+  if (!response.ok) throw new Error('Session status unavailable');
+  const { remaining_ms, tracks_activity } = await response.json();
+  if (!Number.isFinite(remaining_ms) || remaining_ms < 0) throw new Error('Invalid session deadline');
+  return { remainingMs: remaining_ms, tracksActivity: tracks_activity !== false };
+}
+
+let pendingRefresh: { token: string; result: Promise<string | null> } | undefined;
+
+async function renewBrowserSession(): Promise<string | null> {
   const token = getToken();
   const user = getStoredUser();
   if (!token || !user) return null;
-  try {
+  if (pendingRefresh?.token === token) return pendingRefresh.result;
+  const result = (async () => {
     const res = await portalRequest(API_URL, `${API_URL}/api/v1/auth/refresh`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return null;
+    if (res.status === 401 || res.status === 403) return null;
+    if (!res.ok) throw new Error('Session renewal unavailable');
     const data = await res.json();
-    if (!isPortalSession(data?.token) || getToken() !== token) return null;
+    if (!isPortalSession(data?.token)) return null;
+    const current = getToken();
+    if (current !== token) {
+      const id = adminBrowserSession(token)?.id;
+      return id && current && adminBrowserSession(current)?.id === id ? current : null;
+    }
     const remember = readAuthValue(REMEMBER_KEY) !== '0';
     const claims = parseJwtClaims(data.token);
     const rids = (claims?.restaurant_ids as number[]) ?? getStoredRestaurantIds();
     persistSession(data.token, user, rids, remember);
     return data.token;
+  })();
+  pendingRefresh = { token, result };
+  try {
+    return await result;
+  } finally {
+    if (pendingRefresh?.result === result) pendingRefresh = undefined;
+  }
+}
+
+/** Refreshes the access token while the server still recognizes the browser session. */
+export async function refreshToken(): Promise<string | null> {
+  try {
+    return await renewBrowserSession();
   } catch {
     return null;
   }
@@ -2510,22 +2567,22 @@ export async function createOrderPaymentAdjustment(rid: number, oid: number, inp
   request_id: string; kind: 'refund' | 'void'; amount_minor: number; reason: string;
 }): Promise<PaymentAdjustment> {
   const provider = 'verifone';
-  const { data, requestId } = await commerceRequest<PaymentAdjustment>(
+  const { data, telemetry } = await commerceRequest<PaymentAdjustment>(
     `/api/v1/orders/${oid}/payment/adjustments`, rid, { method: 'POST', body: JSON.stringify(input) },
     { event: 'payment.adjustment_failed', provider },
   );
-  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { requestId, provider });
+  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { ...telemetry, provider });
   return data;
 }
 
 /** Reconciliation only: this endpoint never resends a provider money request. */
 export async function refreshOrderPaymentAdjustment(rid: number, oid: number, id: string): Promise<PaymentAdjustment> {
   const provider = 'verifone';
-  const { data, requestId } = await commerceRequest<PaymentAdjustment>(
+  const { data, telemetry } = await commerceRequest<PaymentAdjustment>(
     `/api/v1/orders/${oid}/payment/adjustments/${encodeURIComponent(id)}/refresh`, rid, { method: 'POST' },
     { event: 'payment.adjustment_failed', provider },
   );
-  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { requestId, provider });
+  if (data?.state === 'declined') reportCommerceEvent('payment.adjustment_declined', { ...telemetry, provider });
   return data;
 }
 
@@ -2702,7 +2759,7 @@ async function readApiResponse<T>(res: Response, commerce?: CommerceFailure): Pr
   } catch (error) {
     if ((error as Error | null)?.name !== 'AbortError') {
       reportRequestFailure('api', 'invalid_response', {
-        requestId: telemetryRequestId(res.headers.get('X-Request-ID')),
+        ...responseTelemetry(res.headers),
         commerce,
       });
     }
@@ -2713,12 +2770,12 @@ async function readApiResponse<T>(res: Response, commerce?: CommerceFailure): Pr
 async function commerceRequest<T>(path: string, restaurantId: number, options: RequestInit, failure: CommerceFailure) {
   const res = await apiResponse(path, restaurantId, options, false, failure);
   const data = await readApiResponse<T>(res, failure);
-  return { data, requestId: telemetryRequestId(res.headers.get('X-Request-ID')) };
+  return { data, telemetry: responseTelemetry(res.headers) };
 }
 
 async function updateOrderRequest<T>(path: string, restaurantId: number, options: RequestInit): Promise<T> {
-  const { data, requestId } = await commerceRequest<T>(path, restaurantId, options, { event: 'order.update_failed' });
-  reportCommerceEvent('order.updated', { requestId });
+  const { data, telemetry } = await commerceRequest<T>(path, restaurantId, options, { event: 'order.update_failed' });
+  reportCommerceEvent('order.updated', telemetry);
   return data;
 }
 
@@ -2729,7 +2786,7 @@ async function apiResponse(
   retried = false,
   commerce?: CommerceFailure,
 ): Promise<Response> {
-  const anonymous = /^\/api\/v1\/auth\/(login|setup-account|reset-password|webauthn\/login\/)/.test(path);
+  const anonymous = /^\/api\/v1\/auth\/(login|policy|setup-account|forgot-password|reset-password|validate-reset-token|webauthn\/login\/)/.test(path);
   const token = anonymous ? null : getToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -2945,14 +3002,14 @@ export function canAccessAdmin(user: User | null, restaurantIds: number[]): bool
 export async function login(
   email: string,
   password: string,
-  remember = true,
   mfa?: MFAPrompt,
+  secondFactor?: { enable: boolean; locale: string },
 ): Promise<LoginResponse> {
   const reply = await apiFetch<MFAReply>('/api/v1/auth/login', undefined, {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, enable_mfa: secondFactor?.enable, locale: secondFactor?.locale }),
   });
-
+  if (secondFactor?.enable && !isMFAChallenge(reply)) throw new ApiError('mfa_unavailable', 503);
   const data = await resolveMFASignIn(reply, mfa);
   // Decode JWT to get restaurant_ids from claims
   const claims = parseJwtClaims(data.token);
@@ -2962,8 +3019,8 @@ export async function login(
     throw new Error('Access denied. Your account is not linked to any restaurant.');
   }
 
-  const session = await bindPortalSession(API_URL, data.token, remember);
-  persistSession(session, data.user, restaurantIds, remember);
+  const session = await bindPortalSession(API_URL, data.token, true);
+  persistSession(session, data.user, restaurantIds, true);
 
   return { token: session, user: data.user, restaurant_ids: restaurantIds };
 }
@@ -3009,6 +3066,7 @@ export interface ValidateInviteResponse {
     address: string;
     phone: string;
     pos_platform: string;
+    default_locale?: string;
   };
 }
 
@@ -3022,16 +3080,30 @@ export async function validateResetToken(token: string): Promise<ValidateInviteR
   return apiFetch<ValidateInviteResponse>(`/api/v1/auth/validate-reset-token?token=${encodeURIComponent(token)}`);
 }
 
-/** Reset password using a reset token. Returns JWT so user is auto-logged in. */
+/** Requests an email without revealing whether the address has an account. */
+export function requestStaffPasswordReset(email: string): Promise<{ ok: true }> {
+  return apiFetch('/api/v1/auth/forgot-password', undefined, {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+/** Reads the active sign-in policy for the forms that describe it. */
+export function getStaffAuthPolicy(): Promise<{ fiscal_mfa_only: boolean }> {
+  return apiFetch('/api/v1/auth/policy');
+}
+
+/** Reset the password and finish the account’s required verification before opening a session. */
 export async function resetPassword(input: {
   token: string;
   password: string;
-}): Promise<LoginResponse> {
-  const data = await apiFetch<{ token: string; user: User }>('/api/v1/auth/reset-password', undefined, {
+}, mfa?: MFAPrompt): Promise<LoginResponse> {
+  const reply = await apiFetch<MFAReply>('/api/v1/auth/reset-password', undefined, {
     method: 'POST',
     body: JSON.stringify(input),
   });
 
+  const data = await resolveMFASignIn(reply, mfa);
   const claims = parseJwtClaims(data.token);
   const restaurantIds: number[] = (claims?.restaurant_ids as number[]) ?? [];
 
@@ -3155,7 +3227,7 @@ export async function registerPasskey(name: string): Promise<PasskeyCredential> 
 
 /** Password-less, usernameless sign-in: the device offers the passkeys for this
  *  site and the user picks one with Face ID — no email needed. */
-export async function loginWithPasskey(remember = true, mfa?: MFAPrompt): Promise<LoginResponse> {
+export async function loginWithPasskey(mfa?: MFAPrompt): Promise<LoginResponse> {
   const begin = await apiFetch<{ options: { publicKey: PasskeyAuthOptions }; session_id: string }>(
     '/api/v1/auth/webauthn/login/begin',
     undefined,
@@ -3173,8 +3245,8 @@ export async function loginWithPasskey(remember = true, mfa?: MFAPrompt): Promis
   if (!canAccessAdmin(data.user, restaurantIds)) {
     throw new Error('Access denied. Your account is not linked to any restaurant.');
   }
-  const session = await bindPortalSession(API_URL, data.token, remember);
-  persistSession(session, data.user, restaurantIds, remember);
+  const session = await bindPortalSession(API_URL, data.token, true);
+  persistSession(session, data.user, restaurantIds, true);
   markPasskeyOnDevice();
   return { token: session, user: data.user, restaurant_ids: restaurantIds };
 }
@@ -3211,6 +3283,50 @@ export async function getPosDownloads(): Promise<POSDownloads> {
 }
 
 // ─── Restaurant ───────────────────────────────────────────────────────────────
+
+export interface SupportRestaurant { id: number; name: string }
+export interface SupportVisit {
+  session: { id: string; restaurant_id: number; ticket: string; expires_at: string };
+  restaurant: SupportRestaurant;
+  terminals: { name: string; authorized: boolean; last_used_at: string | null }[];
+  devices: { id: string; name: string; last_seen_at: string | null }[];
+  roles: { name: string; permissions: string[] }[];
+}
+
+const supportPath = '/api/v1/platform-support';
+
+/** Returns only the active support deadline for this restaurant's staff. */
+export async function getSupportDeadline(restaurantId: number): Promise<string | null> {
+  const status = await apiFetch<{ expires_at: string | null }>(`/api/v1/restaurants/${restaurantId}/support-status`, restaurantId);
+  return status.expires_at;
+}
+
+/** List names available to the authenticated Foody support operator. */
+export async function listSupportRestaurants(): Promise<SupportRestaurant[]> {
+  return (await apiFetch<{ restaurants: SupportRestaurant[] }>(supportPath + '/restaurants')).restaurants;
+}
+
+/** Restore the visit bound to this sign-in, if it is still active. */
+export async function currentSupportVisit(): Promise<SupportVisit | null> {
+  const data = await apiFetch<SupportVisit | { session: null }>(supportPath + '/session');
+  return data.session ? data as SupportVisit : null;
+}
+
+/** Start a ticketed, restaurant-scoped diagnostic session. */
+export function startSupportVisit(restaurantId: number, ticket: string): Promise<SupportVisit> {
+  return apiFetch(supportPath + '/sessions', undefined, { method: 'POST', body: JSON.stringify({ restaurant_id: restaurantId, ticket }) });
+}
+
+/** Close only the visit displayed to this operator. */
+export function endSupportVisit(id: string): Promise<void> {
+  return apiFetch(supportPath + '/sessions/' + encodeURIComponent(id), undefined, { method: 'DELETE' });
+}
+
+/** Apply the single device setting available in a support visit. */
+export function renameSupportDevice(visitId: string, deviceId: string, name: string): Promise<void> {
+  return apiFetch(supportPath + '/sessions/' + encodeURIComponent(visitId) + '/devices/' + encodeURIComponent(deviceId) + '/name', undefined,
+    { method: 'PATCH', body: JSON.stringify({ name }) });
+}
 
 export async function getRestaurant(id: number): Promise<Restaurant> {
   const data = await apiFetch<{ restaurant: Restaurant; module_access?: FoodyModuleAccess }>(
@@ -3492,6 +3608,7 @@ export interface RestaurantDevice {
   components: DeviceComponent[];
   connections: DeviceConnection[];
   profile_names: string[];
+  cash_counter_role?: 'primary' | 'eligible';
 }
 
 /** Read the physical inventory without mistaking an incomplete response for an empty list. */
@@ -3501,6 +3618,15 @@ export async function listDevices(restaurantId: number): Promise<RestaurantDevic
   );
   if (!data || !Array.isArray(data.devices)) throw new Error('Incomplete device inventory');
   return data.devices;
+}
+
+/** Sets the selected iPad as the restaurant's primary cash counter. */
+export async function assignDeviceCashCounter(restaurantId: number, deviceId: string): Promise<void> {
+  await apiFetch<void>(
+    `/api/v1/restaurants/${restaurantId}/devices/${encodeURIComponent(deviceId)}/cash-counter`,
+    restaurantId,
+    { method: 'PUT' },
+  );
 }
 
 export async function updateDeviceDisplayName(
@@ -5280,14 +5406,14 @@ export async function reactivateOrder(
   restaurantId: number,
   orderId: number,
 ): Promise<{ order: Order; payment_url?: string; payment_link_error?: string }> {
-  const { data, requestId } = await commerceRequest<{ order: Order; payment_url?: string; payment_link_error?: string }>(
+  const { data, telemetry } = await commerceRequest<{ order: Order; payment_url?: string; payment_link_error?: string }>(
     `/api/v1/orders/${orderId}/reactivate?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
     { event: 'order.update_failed' },
   );
-  reportCommerceEvent('order.updated', { requestId });
-  reportCommercePaymentLink(data?.payment_url, { requestId, provider: 'sumit' }, Boolean(data?.payment_link_error));
+  reportCommerceEvent('order.updated', telemetry);
+  reportCommercePaymentLink(data?.payment_url, { ...telemetry, provider: 'sumit' }, Boolean(data?.payment_link_error));
   return data;
 }
 
@@ -5668,19 +5794,19 @@ export async function createOrder(
   restaurantId: number,
   input: CreateOrderInput,
 ): Promise<{ order: Order; payment_url?: string; checkout_url?: string }> {
-  const { data, requestId } = await commerceRequest<{ order: Order; payment_url?: string; checkout_url?: string }>(
+  const { data, telemetry } = await commerceRequest<{ order: Order; payment_url?: string; checkout_url?: string }>(
     `/api/v1/orders?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST', body: JSON.stringify(input) },
     { event: 'order.create_failed' },
   );
   if (data?.order?.id != null) {
-    reportCommerceEvent('order.created', { requestId });
+    reportCommerceEvent('order.created', telemetry);
     const provider = input.internal_checkout ? 'sumit' : commerceProvider(data.order.payment_method);
-    reportCommercePaymentLink(data.checkout_url ?? data.payment_url, { requestId, provider },
+    reportCommercePaymentLink(data.checkout_url ?? data.payment_url, { ...telemetry, provider },
       Boolean(input.internal_checkout || input.payment_required));
   } else {
-    reportCommerceEvent('order.create_failed', { requestId });
+    reportCommerceEvent('order.create_failed', telemetry);
   }
   return data;
 }
@@ -5828,13 +5954,13 @@ export async function initOrderPaymentLink(
   orderId: number,
   provider?: CommerceProvider,
 ): Promise<{ payment_url?: string }> {
-  const { data, requestId } = await commerceRequest<{ payment_url?: string }>(
+  const { data, telemetry } = await commerceRequest<{ payment_url?: string }>(
     `/api/v1/public/orders/${orderId}/payment/init?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
     { event: 'payment_link.create_failed', provider },
   );
-  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, true);
+  reportCommercePaymentLink(data?.payment_url, { ...telemetry, provider }, true);
   return data;
 }
 
@@ -5843,13 +5969,13 @@ export async function collectOrderBalance(
   orderId: number,
   provider?: CommerceProvider,
 ): Promise<{ balance_due: number; payment_url?: string }> {
-  const { data, requestId } = await commerceRequest<{ balance_due: number; payment_url?: string }>(
+  const { data, telemetry } = await commerceRequest<{ balance_due: number; payment_url?: string }>(
     `/api/v1/orders/${orderId}/payment/collect-balance?restaurant_id=${restaurantId}`,
     restaurantId,
     { method: 'POST' },
     { event: 'payment_link.create_failed', provider },
   );
-  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, data?.balance_due > 0);
+  reportCommercePaymentLink(data?.payment_url, { ...telemetry, provider }, data?.balance_due > 0);
   return data;
 }
 
@@ -6488,10 +6614,26 @@ export async function listCouriers(restaurantId: number): Promise<StaffMember[]>
   return staff.filter(isCourier);
 }
 
+/** Add an assignment contact that opens routes through shared links. */
+export async function createDeliveryCourier(restaurantId: number, contact: {
+  name: string;
+  phone: string;
+  address: string;
+  courier_final_address: string;
+}): Promise<StaffMember> {
+  const result = await apiFetch<{ staff_member: StaffMember }>(
+    `/api/v1/delivery/courier-profiles?restaurant_id=${restaurantId}`, restaurantId,
+    { method: 'POST', body: JSON.stringify(contact) },
+  );
+  return result.staff_member;
+}
+
 /** Outcome of the invite-email send, reported by the server. */
 export type InviteEmailStatus = 'sent' | 'not_configured' | 'failed' | 'skipped';
 
 export async function inviteStaff(restaurantId: number, input: {
+  job_ids?: number[];
+  employee_reference?: string;
   full_name: string;
   email: string;
   phone?: string;
@@ -6527,6 +6669,8 @@ export async function updateStaffRole(
 
 /** Restaurant-owned contact details; login credentials and roles are edited separately. */
 export interface StaffContactProfile {
+  job_ids?: number[];
+  employee_reference?: string;
   full_name: string;
   phone: string;
   address: string;
@@ -6541,6 +6685,26 @@ export async function updateStaffProfile(restaurantId: number, userId: number, i
     { method: 'PUT', body: JSON.stringify(input) },
   );
   return data.profile;
+}
+
+/** A job title shared by employees of one restaurant. */
+export interface StaffJob {
+  id: number;
+  restaurant_id: number;
+  name: string;
+}
+
+/** Loads the active restaurant's job catalogue. */
+export async function listStaffJobs(rid: number): Promise<StaffJob[]> {
+  const data = await apiFetch<{ jobs: StaffJob[] }>(`/api/v1/restaurants/${rid}/staff/jobs`, rid);
+  return data.jobs;
+}
+
+/** Creates or renames a job title independently of its employees' permission sets. */
+export async function saveStaffJob(rid: number, name: string, id?: number): Promise<StaffJob> {
+  const path = `/api/v1/restaurants/${rid}/staff/jobs${id ? `/${id}` : ''}`;
+  const data = await apiFetch<{ job: StaffJob }>(path, rid, { method: id ? 'PUT' : 'POST', body: JSON.stringify({ name }) });
+  return data.job;
 }
 
 export async function removeStaff(restaurantId: number, userId: number): Promise<void> {
@@ -8011,6 +8175,7 @@ export interface RestaurantRole {
   name: string;
   description: string;
   is_system_default: boolean;
+  require_mfa?: boolean;
   permissions: RolePermission[];
   user_count: number;
   created_at: string;
@@ -8037,12 +8202,12 @@ export async function listRoles(restaurantId: number): Promise<RestaurantRole[]>
   const data = await apiFetch<{ roles: RestaurantRole[] }>(
     `/api/v1/restaurants/${restaurantId}/roles`, restaurantId
   );
-  return data.roles ?? [];
+  return (data.roles ?? []).map(role => ({ ...role, permissions: role.permissions ?? [] }));
 }
 
 export async function createRole(
   restaurantId: number,
-  input: { name: string; description: string; permissions: string[] }
+  input: { name: string; description: string; permissions: string[]; require_mfa?: boolean }
 ): Promise<RestaurantRole> {
   const data = await apiFetch<{ role: RestaurantRole }>(
     `/api/v1/restaurants/${restaurantId}/roles`, restaurantId,
@@ -8054,7 +8219,7 @@ export async function createRole(
 export async function updateRole(
   restaurantId: number,
   roleId: number,
-  input: { name?: string; description?: string; permissions?: string[] }
+  input: { name?: string; description?: string; permissions?: string[]; require_mfa?: boolean }
 ): Promise<RestaurantRole> {
   const data = await apiFetch<{ role: RestaurantRole }>(
     `/api/v1/restaurants/${restaurantId}/roles/${roleId}`, restaurantId,
@@ -11655,11 +11820,11 @@ export function getInternalCheckoutCapabilities(restaurantId: number): Promise<{
 /** Opens or resumes the one hosted Sumit page bound to a prepared order. */
 export async function payInternalCheckout(restaurantId: number, orderId: number, receiptToken: string, expectedEventRevision?: number, holdConsent?: {authorize_hold:boolean;expected_hold_amount_minor:number}): Promise<{ payment_url: string; completed?: boolean }> {
   const provider = 'sumit';
-  const { data, requestId } = await commerceRequest<{ payment_url: string; completed?: boolean }>(
+  const { data, telemetry } = await commerceRequest<{ payment_url: string; completed?: boolean }>(
     `/api/v1/public/orders/${orderId}/internal-checkout?restaurant_id=${restaurantId}`, restaurantId, {
     method: 'POST', headers: { 'X-Receipt-Token': receiptToken }, body: JSON.stringify({expected_event_revision:expectedEventRevision,...holdConsent}),
   }, { event: 'payment_link.create_failed', provider });
-  reportCommercePaymentLink(data?.payment_url, { requestId, provider }, data?.completed !== true);
+  reportCommercePaymentLink(data?.payment_url, { ...telemetry, provider }, data?.completed !== true);
   return data;
 }
 
@@ -11778,13 +11943,16 @@ export type FoodyBillingView = {
   onboarding?: FoodyBillingOnboarding;
   accepted_offer: FoodyBillingOffer | null;
   agreement: { offer_id: number; cycle: FoodyBillingCycle; period_end: string; renews: boolean; card_last_four?: string } | null;
-  payment: { id: number; offer_id: number; cycle: FoodyBillingCycle; accept_renewal?: boolean; status: 'creating' | 'pending' | 'review' | 'paid' | 'failed'; amount_minor: number; reference: string } | null;
+  payment: { id: number; offer_id: number; cycle: FoodyBillingCycle; accept_renewal?: boolean; status: 'creating' | 'pending' | 'review' | 'paid' | 'failed' | 'cancelled'; amount_minor: number; reference: string } | null;
   checkout_enabled: boolean;
   monthly_enabled: boolean;
   annual_renewal_enabled?: boolean;
   due: boolean;
   can_resume: boolean;
   registration_minor?: number;
+  standing_order_signup_minor?: number;
+  monthly_first_charge_on_signup?: boolean;
+  scheduled_charge_at?: string;
   can_pay_registered_card?: boolean;
 };
 
@@ -11855,7 +12023,8 @@ export function selectFoodyPublicPlan(rid: number, input: {
 
 /** Authorize a specific offer version and ask for the hosted checkout URL. */
 export function startFoodyBillingCheckout(rid: number, input: {
-  offer_id: number; cycle: FoodyBillingCycle; accept_terms: true; accept_renewal: boolean; locale: string;
+  offer_id: number; cycle: FoodyBillingCycle; accept_terms: true; accept_renewal: boolean; accept_standing_order?: true;
+  accept_first_charge_on_signup?: true; locale: string;
 }): Promise<{ checkout_url: string }> {
   return apiFetch(foodyBillingPath(rid) + '/checkout', rid, { method: 'POST', body: JSON.stringify(input) });
 }
@@ -11900,26 +12069,40 @@ export type FoodyLicenceUsage={employees:number;pos:number;chef:number;pos_devic
 async function resolveMFASignIn(reply: MFAReply, prompt?: MFAPrompt, baseURL = API_URL): Promise<MFAResponse> {
   if (!isMFAChallenge(reply)) return requireCompleteAuth(reply);
   if (!prompt || !reply.challenge) throw new Error('Second-factor sign-in required');
+  let current = reply;
   return prompt(reply, async (code) => {
     const response = await portalRequest(API_URL, `${baseURL}/api/v1/auth/mfa/verify`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ challenge: reply.challenge, code }),
+      body: JSON.stringify({ challenge: current.challenge, code }),
       credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error('Second-factor verification failed');
-    return requireCompleteAuth(await response.json() as MFAReply);
+    const next = await response.json() as MFAReply;
+    if (isMFAChallenge(next) && next.challenge) { current = next; return next; }
+    return requireCompleteAuth(next);
   });
 }
 
 /** Returns the current activation and MFA state without secrets. */
-export function getAuthSecurityStatus(): Promise<{ enabled: boolean; mfa_verified: boolean }> {
+export function getAuthSecurityStatus(): Promise<{ enabled: boolean; mfa_verified: boolean; email_verified_session?: boolean; app_configured?: boolean; can_add_email?: boolean }> {
   return apiFetch('/api/v1/auth/security');
 }
-/** Confirms a replacement before overwriting the stored session. */
-export async function replaceAuthenticator(password: string, prompt: MFAPrompt): Promise<void> {
+
+/** Rotates the emailed code for this pending sign-in proof. */
+export async function resendEmailMFA(challenge: string, locale: string): Promise<void> {
+  const response = await portalRequest(API_URL, `${API_URL}/api/v1/auth/mfa/email/resend`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ challenge, locale }),
+    credentials: 'omit', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new ApiError('email_resend_failed', response.status);
+}
+/** Confirms the current user's additional or replacement factor before persisting the new session. */
+export async function configureSecondFactor(method: 'email' | 'app', password: string, prompt: MFAPrompt, locale: string): Promise<void> {
   const remember = typeof window !== 'undefined' && localStorage.getItem(SESSION_KEY) !== null;
-  const reply = await apiFetch<MFAReply>('/api/v1/auth/mfa/replace', undefined, { method: 'POST', body: JSON.stringify({ password }) });
+  const route = method === 'email' ? '/api/v1/auth/mfa/email/enroll' : '/api/v1/auth/mfa/replace';
+  const reply = await apiFetch<MFAReply>(route, undefined, { method: 'POST', body: JSON.stringify({ password, locale }) });
   const data = await resolveMFASignIn(reply, prompt);
+  if (method === 'email') return;
   const ids = (parseJwtClaims(data.token)?.restaurant_ids as number[]) ?? [];
   const session = await bindPortalSession(API_URL, data.token, remember);
   persistSession(session, data.user, ids, remember);

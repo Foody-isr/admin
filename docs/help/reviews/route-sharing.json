@@ -1,0 +1,85 @@
+{
+  "files": [
+    {
+      "path": "src/components/AdminSessionTimeout.tsx",
+      "baseSha256": "3f9850e06d2fca8b3e4216de343e3fc2aacf0baef415c5382d1b90e8f756bb87",
+      "sha256": "5673646c6f135156e92226fd91c5df3fb8e5c700431375b680f53fe9de295ce0",
+      "features": [
+        "account-security"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The reviewed changes add courier route sharing and its credential-less assignment contacts. Existing operations in the listed guides keep the same UI, request contracts and outcomes."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "15e096a57d2eb76c904a5627da3f73fb61fae87d007da794b5a39e9073c5bc79",
+      "sha256": "ffd91fa5af354bcfb29420612c8f7ef4feb0bd63a402348da1642345aaceccd6",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "device-kds",
+        "pos-payments",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The reviewed changes add courier route sharing and its credential-less assignment contacts. Existing operations in the listed guides keep the same UI, request contracts and outcomes."
+    },
+    {
+      "path": "src/lib/delivery.ts",
+      "baseSha256": "dc32c9cdc872f4286f58748aeb9a579d550caca23a368e382c3d598accf3c084",
+      "sha256": "cd0969ca59e1820b052617a800b750b30ada588ed78cb76dabfc07ffee4b17c1",
+      "features": [
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The reviewed changes add courier route sharing and its credential-less assignment contacts. Existing operations in the listed guides keep the same UI, request contracts and outcomes."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "dae7c3578f0ddd2172040a60e7e3214fd3f87b1e2539edd7b37c336f805ec8a6",
+      "sha256": "dac12a9a2bb8c9e4504f36e956007cb1789b1bb866fd21d79131883f4f5bc60b",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The reviewed changes add courier route sharing and its credential-less assignment contacts. Existing operations in the listed guides keep the same UI, request contracts and outcomes."
+    },
+    {
+      "path": "src/lib/useLocationReporter.ts",
+      "baseSha256": "6722fbb917959cc32b75cdbc7fb7484e4a4e09842bcb692aedb869886cc8baef",
+      "sha256": "9c5f1999eadc4eb45959b996904f653abe747a94777044ad37ec03f919a43210",
+      "features": [
+        "shared-runtime"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The reviewed changes add courier route sharing and its credential-less assignment contacts. Existing operations in the listed guides keep the same UI, request contracts and outcomes."
+    }
+  ]
+}

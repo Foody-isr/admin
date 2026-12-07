@@ -12,6 +12,7 @@ import { FulfillmentSection } from './FulfillmentSection';
 import {
   buildFulfillmentTargets,
   defaultFulfillment,
+  fulfillmentForTarget,
   type FulfillmentValue,
 } from '@/lib/orders/fulfillment';
 import {
@@ -294,6 +295,8 @@ export function NewOrderCheckoutPanel({
       fulfillmentContext.current = null;
       if (fulfillment.timing !== 'scheduled') {
         setFulfillment({ timing: 'scheduled', scheduledFor: defaultDate ?? '' });
+      } else if (fulfillment.seriesKey !== undefined) {
+        setFulfillment({ ...fulfillment, seriesKey: undefined });
       }
       return;
     }
@@ -302,8 +305,8 @@ export function NewOrderCheckoutPanel({
       if (fulfillment.timing === 'immediate' || targets.length === 0) return;
       const current = targets.find(target => target.date === fulfillment.scheduledFor);
       if (current) {
-        if (current.windowStart !== fulfillment.windowStart || current.windowEnd !== fulfillment.windowEnd) {
-          setFulfillment({ timing: 'scheduled', scheduledFor: current.date, windowStart: current.windowStart, windowEnd: current.windowEnd });
+        if (current.seriesKey !== fulfillment.seriesKey || current.windowStart !== fulfillment.windowStart || current.windowEnd !== fulfillment.windowEnd) {
+          setFulfillment(fulfillmentForTarget(current));
         }
         return;
       }
@@ -328,21 +331,12 @@ export function NewOrderCheckoutPanel({
       // pendant que la commande part avec l'ancien.
       const match = targets.find((tg) => tg.date === pending.scheduledFor);
       if (match) {
-        setFulfillment({
-          timing: 'scheduled',
-          scheduledFor: match.date,
-          windowStart: match.windowStart,
-          windowEnd: match.windowEnd,
-        });
+        setFulfillment(fulfillmentForTarget(match));
         return;
       }
     }
     const preferred = defaultDate ? targets.find((tg) => tg.date === defaultDate) : undefined;
-    setFulfillment(
-      preferred
-        ? { timing: 'scheduled', scheduledFor: preferred.date, windowStart: preferred.windowStart, windowEnd: preferred.windowEnd }
-        : defaultFulfillment(targets),
-    );
+    setFulfillment(preferred ? fulfillmentForTarget(preferred) : defaultFulfillment(targets));
   }, [open, targets, defaultDate, orderType, fulfillment, isEvent]);
 
   // Load active coupons once per restaurant (silently; no error shown on failure).

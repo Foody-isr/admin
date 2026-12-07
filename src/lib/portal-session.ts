@@ -1,4 +1,4 @@
-import { reportRequestFailure, telemetryRequestId, type CommerceFailure } from './sentry';
+import { reportRequestFailure, responseTelemetry, type CommerceFailure } from './sentry';
 
 // The API encrypts the JWT signature and binds it to a host-only HttpOnly cookie.
 // Public claims remain available for tenant selection and expiry checks.
@@ -9,21 +9,42 @@ export function isPortalSession(value: unknown): value is string {
   return typeof value === 'string' && referenceFormat.test(value);
 }
 
+// In-memory per tab. A fresh page must restore its visit from the API before
+// mounting any merchant screens. This value never grants authority by itself.
+let workspaceVisit: { id: string; restaurant_id: number } | null = null;
+
+/** Binds subsequent merchant requests in this tab to a verified support visit. */
+export function setWorkspaceVisit(visit: typeof workspaceVisit): void {
+  workspaceVisit = visit;
+}
+
+/** Returns the active visit for a live connection to this restaurant. */
+export function workspaceVisitId(restaurantId: number): string | undefined {
+  return workspaceVisit?.restaurant_id === restaurantId ? workspaceVisit.id : undefined;
+}
+
 /** Sends the HttpOnly binding exclusively to the selected API with its matching reference. */
 export async function portalRequest(api: string, url: string, options?: RequestInit, commerce?: CommerceFailure): Promise<Response> {
-  const authorization = new Headers(options?.headers).get('Authorization');
+  const headers = new Headers(options?.headers);
+  const authorization = headers.get('Authorization');
   const protectedSession = authorization?.startsWith('Bearer fp1');
   if (protectedSession && new URL(url).origin !== new URL(api).origin) throw new Error('Unexpected portal API origin');
   const isFoody = url.startsWith(api + '/api/v1/');
   const path = url.split(/[?#]/, 1)[0];
   const isLogin = path.endsWith('/auth/login') || path.includes('/auth/webauthn/login/');
   const operation = path.includes('/api/v1/auth/') ? 'session' : 'api';
+  const visit = workspaceVisit;
+  const merchantRequest = visit && protectedSession && isFoody && !/\/api\/v1\/(auth|public|platform-support)\//.test(path);
+  if (merchantRequest) {
+    headers.set('X-Foody-Support-Visit', visit.id);
+    if (!headers.has('X-Restaurant-ID')) headers.set('X-Restaurant-ID', String(visit.restaurant_id));
+  }
   let response: Response;
   try {
-    response = await fetch(url, protectedSession ? { ...options, credentials: 'include', redirect: 'error', cache: 'no-store' } : options);
+    response = await fetch(url, protectedSession ? { ...options, headers, credentials: 'include', redirect: 'error', cache: 'no-store' } : options);
   } catch (error) {
     if (isFoody && !isLogin && (error as Error | null)?.name !== 'AbortError') {
-      reportRequestFailure(operation, 'transport_error', { commerce });
+      reportRequestFailure(operation, 'transport_error', { commerce, route: path.slice(api.length) });
     }
     throw error;
   }
@@ -31,9 +52,17 @@ export async function portalRequest(api: string, url: string, options?: RequestI
     || (commerce && response.status >= 400 && response.status !== 401))) {
     reportRequestFailure(operation, 'http_error', {
       status: response.status,
-      requestId: telemetryRequestId(response.headers.get('X-Request-ID')),
+      ...responseTelemetry(response.headers),
+      route: path.slice(api.length),
       commerce,
     });
+  }
+  if (merchantRequest && (response.status === 403 || response.status === 409)) {
+    const body = await response.clone().json().catch(() => null);
+    const restrictedWrite = body?.error === 'support_action_restricted' && (options?.method ?? 'GET').toUpperCase() !== 'GET';
+    if (workspaceVisit?.id === visit.id && (body?.error === 'support_session_ended' || restrictedWrite)) {
+      window.dispatchEvent(new CustomEvent('foody-support-status', { detail: { id: visit.id, code: body.error } }));
+    }
   }
   return response;
 }

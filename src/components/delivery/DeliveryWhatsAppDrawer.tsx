@@ -83,8 +83,12 @@ export function DeliveryWhatsAppDrawer({ open, onOpenChange, restaurantId, date,
   const prepareRef = useRef(prepare); prepareRef.current = prepare;
   useEffect(() => {
     const version = generation, abort = controller, loaded = loadedSignature;
-    if (open && allowed) void prepareRef.current();
-    return () => { ++version.current; abort.current?.abort(); loaded.current = ''; };
+    let current = true;
+    if (open && allowed) {
+      // A remounted effect can otherwise post a second set before the first abort arrives.
+      void Promise.resolve().then(() => { if (current) void prepareRef.current(); });
+    }
+    return () => { current = false; ++version.current; abort.current?.abort(); loaded.current = ''; };
   }, [open, allowed, restaurantId, date, orderId]);
   useEffect(() => {
     if (open && loadedSignature.current && loadedSignature.current !== signature) {

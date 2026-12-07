@@ -1,0 +1,49 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "c82bfb034e4d470f295ef8aa1daeff6cbe2dad80a28c934c1c97d5ffd7830aa5",
+      "sha256": "4dcac2fe0d054cc5c0a5112b24d6cbd22d2ac2e84a17cb37184789e6f45b329b",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "La modification concerne la validation et le renouvellement des sessions du navigateur. Les procédures métier de cette revue utilisent leurs requêtes et leurs contrats de données existants après la connexion."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "a537f137c05ceacbb6920a36cec61d20de9b26b198c487a896cd797603b01659",
+      "sha256": "03a80576dfd2c79cc2c99024d581fb3669dbaf69ccce2f7956587245e0a76ef2",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Les trois suppressions correspondent au choix de persistance sur l’écran de connexion. Les actions documentées dans les fonctionnalités de cette revue utilisent d’autres clés de traduction."
+    }
+  ]
+}

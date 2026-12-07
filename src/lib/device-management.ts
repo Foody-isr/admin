@@ -13,6 +13,7 @@ export interface ManagedDeviceApplication {
 
 export interface ManagedDevice {
   id: string;
+  cashCounterRole?: RestaurantDevice['cash_counter_role'];
   kind: ManagedDeviceKind;
   capabilities: DeviceCapabilityType[];
   deviceName: string;
@@ -101,6 +102,7 @@ export function buildManagedDevices({ devices }: BuildManagedDevicesInput): Mana
     const printerConnections = device.connections.filter((connection) => connection.kind === 'printer');
     return {
       id: device.id,
+      cashCounterRole: device.cash_counter_role,
       kind: device.kind,
       capabilities: device.capabilities.map((capability) => capability.type),
       deviceName: device.system_name,
@@ -174,6 +176,7 @@ export function checkedDeviceInventory(rows: RestaurantDevice[], restaurantId: n
     || typeof row.system_name !== 'string' || typeof row.display_name !== 'string'
     || !['unknown', 'tablet', 'phone', 'computer', 'display', 'printer', 'payment_terminal'].includes(row.kind)
     || !['unknown', 'online', 'offline', 'attention', 'unconfigured'].includes(row.status)
+    || (row.cash_counter_role !== undefined && (row.kind !== 'tablet' || !['primary', 'eligible'].includes(row.cash_counter_role)))
     || !Array.isArray(row.capabilities) || row.capabilities.some(capability => !capability || typeof capability.type !== 'string')
     || !Array.isArray(row.components) || row.components.some(component => !component || typeof component.type !== 'string' || !component.details || typeof component.details !== 'object' || Array.isArray(component.details))
     || !Array.isArray(row.connections) || row.connections.some(connection => !connection || typeof connection.id !== 'string' || typeof connection.system_name !== 'string' || typeof connection.display_name !== 'string')

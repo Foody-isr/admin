@@ -10,16 +10,16 @@ import { AuthProvider, useAuth } from '@/lib/auth-context';
 import { RestaurantTimezone, RestaurantWeekStart } from '@/lib/restaurant-timezone-context';
 import { PermissionsProvider, usePermissions } from '@/lib/permissions-context';
 import { WsProvider } from '@/lib/ws-context';
-import { useIdleTimeout } from '@/lib/use-idle-timeout';
 import { useI18n } from '@/lib/i18n';
 import { SidebarProvider, useSidebar } from '@/lib/sidebar-context';
 import Sidebar from '@/components/Sidebar';
 import { SettingsBreadcrumb } from '@/components/settings/SettingsBreadcrumb';
 import TopBar from '@/components/TopBar';
+import { SupportWorkspace } from '@/components/SupportWorkspace';
+import { SupportPresence } from '@/components/SupportPresence';
 import { useDesktopNavigation } from '@/components/common/NavigationFrame';
 import PermissionRouteGuard from '@/components/PermissionRouteGuard';
 import { PushResync } from '@/components/common/PushResync';
-import IdleModal from '@/components/IdleModal';
 import AiDrawer from '@/components/ai/AiDrawer';
 import { AiChatProvider } from '@/lib/ai-context';
 import { SearchShortcutProvider } from '@/lib/search-shortcut';
@@ -48,8 +48,8 @@ const PAGE_SLUGS = [
   'marketing',
 ] as const;
 
-function RestaurantGuard({ children }: { children: React.ReactNode }) {
-  const { isLoggedIn, loading, restaurantIds } = useAuth();
+function RestaurantGuard({ children, support = false }: { children: React.ReactNode; support?: boolean }) {
+  const { isLoggedIn, loading, restaurantIds, user } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams();
@@ -64,7 +64,6 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
   const [restaurantError, setRestaurantError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { showModal: idleVisible, countdown, dismiss: dismissIdle } = useIdleTimeout();
 
   const isRtl = direction === 'rtl';
 
@@ -89,7 +88,7 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
       router.push('/login');
       return;
     }
-    if (restaurantIds.length > 0 && !restaurantIds.includes(restaurantId)) {
+    if (!Number.isSafeInteger(restaurantId) || restaurantId <= 0 || (user?.role === 'superadmin' ? !support : !restaurantIds.includes(restaurantId))) {
       router.push('/select-restaurant');
       return;
     }
@@ -102,7 +101,7 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
       .finally(() => { if (active) setRestaurantLoading(false); });
     return () => { active = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, isLoggedIn, restaurantId, restaurantIds, retryCount]);
+  }, [loading, isLoggedIn, restaurantId, restaurantIds, user?.role, support, retryCount]);
 
   if (loading || restaurantLoading) {
     return (
@@ -147,7 +146,7 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
       <PermissionsProvider restaurantId={restaurantId}>
         <WsProvider restaurantId={restaurantId}>
           <FeatureDeniedNotice rid={restaurantId} access={restaurant.module_access} />
-          <PushResync restaurantId={restaurantId} />
+          {!support && <PushResync restaurantId={restaurantId} />}
           {/* Fullscreen routes render their own chrome, so they still have to
               absorb the status-bar inset themselves (viewport-fit=cover). */}
           <div className="min-h-dvh pt-safe-t">
@@ -155,7 +154,6 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
               <PermissionRouteGuard>{children}</PermissionRouteGuard>
             </RestaurantWeekStart.Provider>
           </div>
-          {idleVisible && <IdleModal countdown={countdown} onDismiss={dismissIdle} />}
         </WsProvider>
       </PermissionsProvider>
     );
@@ -165,7 +163,7 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
     <PermissionsProvider restaurantId={restaurantId}>
       <WsProvider restaurantId={restaurantId}>
           <FeatureDeniedNotice rid={restaurantId} access={restaurant.module_access} />
-        <PushResync restaurantId={restaurantId} />
+        {!support && <PushResync restaurantId={restaurantId} />}
         <RestaurantExperience
           restaurant={restaurant}
           restaurantId={restaurantId}
@@ -181,7 +179,6 @@ function RestaurantGuard({ children }: { children: React.ReactNode }) {
             </RestaurantWeekStart.Provider>
           </RestaurantTimezone.Provider>
         </RestaurantExperience>
-        {idleVisible && <IdleModal countdown={countdown} onDismiss={dismissIdle} />}
       </WsProvider>
     </PermissionsProvider>
   );
@@ -263,6 +260,7 @@ function RestaurantShell({
   pageName: string;
 }) {
   const pathname = usePathname();
+  const showMerchantPresence = useAuth().user?.role !== 'superadmin';
   const courierPreview = pathname === `/${restaurantId}/orders/courier-mode`;
   const { collapsed } = useSidebar();
   const desktop = useDesktopNavigation();
@@ -299,6 +297,7 @@ function RestaurantShell({
           <div id="workspace-content" tabIndex={-1}
             className={`min-w-0 px-4 pt-6 pb-[max(var(--s-6),var(--safe-bottom))] sm:px-6 lg:px-8 lg:pt-8 ${courierPreview ? "flex h-[calc(100dvh-var(--topbar-total-h))] flex-col lg:h-dvh" : ""}`}
           >
+            {showMerchantPresence && <SupportPresence key={restaurantId} restaurantId={restaurantId} />}
             <SettingsBreadcrumb restaurantId={restaurantId} />
             <DeliveryNavigation rid={restaurantId} pathname={pathname} access={restaurant.module_access} />
             {courierPreview ? <div className="min-h-0 flex-1 [--courier-height:100%]">{children}</div> : children}
@@ -309,11 +308,19 @@ function RestaurantShell({
   );
 }
 
-export default function RestaurantLayout({ children }: { children: React.ReactNode }) {
+function RestaurantEntry({ children }: { children: React.ReactNode }) {
   const { restaurantId } = useParams();
-  return (
-    <AuthProvider>
-      <RestaurantGuard key={String(restaurantId)}>{children}</RestaurantGuard>
-    </AuthProvider>
-  );
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  const rid = Number(restaurantId);
+  if (user?.role === 'superadmin') {
+    return <SupportWorkspace key={rid} restaurantId={rid}>
+      <RestaurantGuard support>{children}</RestaurantGuard>
+    </SupportWorkspace>;
+  }
+  return <RestaurantGuard key={rid}>{children}</RestaurantGuard>;
+}
+
+export default function RestaurantLayout({ children }: { children: React.ReactNode }) {
+  return <AuthProvider><RestaurantEntry>{children}</RestaurantEntry></AuthProvider>;
 }

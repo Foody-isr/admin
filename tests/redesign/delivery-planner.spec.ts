@@ -434,6 +434,73 @@ test('a changed itinerary hides stale totals and can still be unassigned', async
   expect(state.writes).toEqual([{ path: '/api/v1/delivery/routes/1', rid: '1' }]);
 });
 
+test('smart dispatch plans only the chosen couriers with separate destinations and offers both links', async ({ page }, info) => {
+  const state = await install(page);
+  state.routes = [];
+  state.candidates = [2001, 2002].map(id => ({
+    id, restaurant_id: 1, order_type: 'delivery', status: 'in_kitchen',
+    customer_name: `Client démo ${id}`, delivery_address: '1 Rue de démonstration', delivery_city: 'Tel Aviv',
+  }));
+  await page.route('**/api/v1/delivery/courier-profiles?**', intercepted => {
+    expect(intercepted.request().postDataJSON()).toEqual({
+      name: 'Nouveau livreur démo', phone: '+12025550126', address: 'Domicile démo 5, Tel Aviv',
+      courier_final_address: 'Finale démo 24, Ramat Gan',
+    });
+    const courier = { id: 3, full_name: 'Nouveau livreur démo', role: 'courier', courier_default_end_address: 'Finale démo 24, Ramat Gan' };
+    state.couriers.push(courier);
+    return intercepted.fulfill({ json: { staff_member: courier } });
+  });
+  await page.route('**/api/v1/delivery/routes/plan?**', intercepted => {
+    const { courier_ids, endpoints } = intercepted.request().postDataJSON();
+    state.routes = courier_ids.map((id: number, index: number) => ({
+      ...route(id, [{ ...stop(index + 1), order_id: 2001 + index }]),
+      end_address: endpoints.find(({ courier_id }: { courier_id: number }) => courier_id === id)?.end_address
+        ?? state.couriers.find(courier => courier.id === id)?.courier_default_end_address,
+    }));
+    state.candidates = [];
+    return intercepted.fulfill({ status: 201, json: { routes: state.routes } });
+  });
+
+  await page.setViewportSize({ width: 1366, height: 680 });
+  await page.goto('/1/orders/deliveries');
+  await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: 'Répartir entre les livreurs' });
+  const reuse = drawer.getByRole('combobox', { name: 'Réutiliser un livreur' });
+  const plan = drawer.getByRole('button', { name: 'Planifier 2 livraisons', exact: true });
+  await expect(plan).toBeDisabled();
+  await expect(drawer.getByRole('combobox', { name: 'Destination finale' })).toHaveCount(0);
+  await reuse.selectOption('1');
+  await reuse.selectOption('2');
+  await drawer.getByRole('button', { name: 'Retirer Livreuse démo de cette répartition' }).click();
+  await expect(reuse.getByRole('option', { name: 'Livreuse démo' })).toHaveCount(1);
+
+  await drawer.locator('summary').filter({ hasText: /^Ajouter un livreur$/ }).click();
+  await drawer.getByRole('textbox', { name: 'Nom complet' }).fill('Nouveau livreur démo');
+  await drawer.getByRole('textbox', { name: /Téléphone/ }).fill('+12025550126');
+  await drawer.getByRole('combobox', { name: 'Adresse du livreur', exact: true }).fill('Domicile démo 5, Tel Aviv');
+  await drawer.getByRole('combobox', { name: 'Destination finale par défaut', exact: true }).fill('Finale démo 24, Ramat Gan');
+  await drawer.locator('form').getByRole('button', { name: 'Ajouter un livreur', exact: true }).click();
+  const firstEnd = drawer.getByRole('group', { name: 'Livreur démo', exact: true }).getByRole('combobox', { name: 'Destination finale' });
+  const nextEnd = drawer.getByRole('group', { name: 'Nouveau livreur démo', exact: true }).getByRole('combobox', { name: 'Destination finale' });
+  await firstEnd.fill('Finale démo 12, Netanya');
+  await expect(nextEnd).toHaveValue('Finale démo 24, Ramat Gan');
+  await plan.focus();
+  await expect(firstEnd).toBeInViewport({ ratio: 1 });
+  await expect(nextEnd).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath('daily-courier-planner-fr.png'), animations: 'disabled' });
+  const submitted = page.waitForRequest(request => request.url().includes('/delivery/routes/plan?') && request.method() === 'POST');
+  await plan.click();
+  expect((await submitted).postDataJSON()).toMatchObject({
+    courier_ids: [1, 3],
+    order_ids: [2001, 2002],
+    endpoints: [
+      { courier_id: 1, start_address: '', end_address: 'Finale démo 12, Netanya' },
+    ],
+  });
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Partager la tournée', exact: true })).toHaveCount(2);
+});
+
 test('three zones group bilingual city variants and send two complete allocations', async ({ page }) => {
   const state = await install(page);
   state.routes = [];
@@ -445,6 +512,9 @@ test('three zones group bilingual city variants and send two complete allocation
   await page.goto('/1/orders/deliveries');
   await page.getByRole('checkbox', { name: 'Tout sélectionner', exact: true }).check();
   await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).first().click();
+  const reuse = page.getByRole('combobox', { name: 'Réutiliser un livreur' });
+  await reuse.selectOption('1');
+  await reuse.selectOption('2');
   await page.getByRole('radio', { name: /Par zone/ }).click();
   const telAviv = page.locator('label').filter({ hasText: 'Tel Aviv' });
   await expect(telAviv).toContainText('3');
@@ -466,6 +536,7 @@ test('three zones group bilingual city variants and send two complete allocation
   expect(submitted.postDataJSON().courier_ids).toEqual([1, 2]);
   expect(submitted.postDataJSON().customer_window_minutes).toBe(90);
   expect(submitted.postDataJSON().respect_order_windows).toBe(false);
+  expect(submitted.postDataJSON().courier_full_preview).toBe(true);
   expect(submitted.postDataJSON().endpoints).toEqual([{ courier_id: 1, start_address: 'Depot demo, Tel Aviv', end_address: 'Herzl 10, Netanya' }]);
 });
 
@@ -477,6 +548,7 @@ test('real order deadlines require an explicit planning choice', async ({ page }
   await page.goto('/1/orders/deliveries');
   await page.getByRole('checkbox', { name: 'Tout sélectionner', exact: true }).check();
   await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).first().click();
+  await page.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('1');
   const choice = page.getByRole('switch', { name: 'Respecter les créneaux des commandes', exact: true });
   await expect(choice).not.toBeChecked();
   await choice.press('Space');
@@ -514,7 +586,7 @@ test('a changed active route offers recalculation without draft unassignment', a
   const state = await install(page);
   state.routes = [{ ...route(1, [stop(2), stop(3)], 'active'), needs_recalculation: true }];
   await page.goto('/1/orders/deliveries');
-  await expect(page.getByRole('button', { name: 'Recalculer', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Recalculer le trajet', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Désassigner', exact: true })).toHaveCount(0);
 });
 
@@ -590,7 +662,7 @@ test('routing quota failure keeps the route and explains the failure locally', a
   const state = await install(page);
   state.failRouting = true;
   await page.goto('/1/orders/deliveries');
-  await page.getByRole('button', { name: 'Recalculer', exact: true }).click();
+  await page.getByRole('button', { name: 'Recalculer le trajet', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Le quota du service de localisation est atteint' })).toBeVisible();
   await expect(page.getByText('1 sur 3 livrés', { exact: true })).toBeVisible();
   expect(state.routes[0].stops).toHaveLength(3);
@@ -613,32 +685,39 @@ test('a road quota retains known positions and does not label pending lookups as
   expect(state.writes).toHaveLength(0);
 });
 
-test('legend highlights distinct routes assigned to the same courier', async ({ page }, info) => {
+test('the overview compares and selects distinct routes assigned to the same courier', async ({ page }, info) => {
   const state = await install(page);
   state.routes = [{ ...route(39, [stop(2)]), courier_id: 1 }, { ...route(40, [stop(3)]), courier_id: 1 }];
   await page.goto('/1/orders/deliveries');
   await openMap(page);
+  const switcher = page.getByRole('navigation', { name: 'Choisir une tournée' });
+  const all = switcher.getByRole('button', { name: 'Toutes les tournées', exact: true });
+  const first = switcher.getByRole('button', { name: 'Livreur démo · Tournée 1', exact: true });
+  const second = switcher.getByRole('button', { name: 'Livreur démo · Tournée 2', exact: true });
   const legend = page.getByLabel('Tournées sur la carte');
-  await expect(legend).toBeVisible();
-  const first = legend.getByRole('button', { name: 'Livreur démo · Tournée 1', exact: true });
-  const second = legend.getByRole('button', { name: 'Livreur démo · Tournée 2', exact: true });
-  await expect(first).toBeVisible(); await expect(second).toBeVisible();
+  const legendFirst = legend.getByRole('button', { name: 'Livreur démo · Tournée 1', exact: true });
+  await expect(legendFirst).toBeVisible();
+  await expect(legend.getByRole('button', { name: 'Livreur démo · Tournée 2', exact: true })).toBeVisible();
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
   await expect(page.getByText(/Tournée (39|40)/)).toHaveCount(0);
-  const ribbon = page.getByRole('button', { name: 'Livreur démo Tournée 1', exact: true });
-  await expect(ribbon).toBeVisible();
+  await expect(page.getByRole('table').getByRole('button', { name: 'Livreur démo Tournée 1', exact: true })).toBeVisible();
+  await expect(page.getByRole('table').getByRole('button', { name: 'Livreur démo Tournée 2', exact: true })).toBeVisible();
   const paths = page.locator('.leaflet-overlay-pane path');
   await expect(paths).toHaveCount(2);
   expect(await paths.nth(0).getAttribute('stroke')).not.toEqual(await paths.nth(1).getAttribute('stroke'));
-  await first.click();
+  await legendFirst.click();
   await expect(first).toHaveAttribute('aria-pressed', 'true');
-  await expect(paths.nth(1)).toHaveAttribute('stroke-opacity', '0.15');
-  await second.focus(); await page.keyboard.press('Enter');
+  await expect(paths).toHaveCount(1);
+  await expect(page.locator('tr[data-stop-id="2"]')).toBeInViewport();
+  await second.focus();
+  await page.keyboard.press('Enter');
   await expect(second).toHaveAttribute('aria-pressed', 'true');
-  await expect(paths.nth(0)).toHaveAttribute('stroke-opacity', '0.15');
-  await page.getByRole('navigation', { name: 'Choisir une tournée' }).getByRole('button', { name: /Tournée 1$/ }).click();
-  await expect(first).toHaveAttribute('aria-pressed', 'true');
-  await expect(paths.nth(1)).toHaveAttribute('stroke-opacity', '0.15');
-  await page.screenshot({ path: info.outputPath('delivery-route-legend.png'), animations: 'disabled' });
+  await expect(paths).toHaveCount(1);
+  await expect(page.locator('tr[data-stop-id="3"]')).toBeInViewport();
+  await all.click();
+  await expect(paths).toHaveCount(2);
+  await page.screenshot({ path: info.outputPath('delivery-route-overview.png'), animations: 'disabled' });
 });
 
 
@@ -768,6 +847,7 @@ for (const override of ['start', 'clear']) test(`courier profile defaults are vi
   await page.goto('/1/orders/deliveries');
   await page.getByRole('checkbox', { name: 'Tout sélectionner', exact: true }).check();
   await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).first().click();
+  await page.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('1');
   const settings = page.getByRole('group', { name: 'Livreur démo', exact: true });
   await expect(settings.getByRole('combobox', { name: 'Destination finale' })).toHaveValue('Destination démo du profil');
   if (override === 'start') await settings.getByRole('combobox', { name: 'Adresse de départ' }).fill('Départ démo');
@@ -787,6 +867,7 @@ test('a saved route final destination takes precedence over the updated staff de
   await page.getByRole('button', { name: /^À affecter/ }).click();
   await page.getByRole('checkbox', { name: 'Tout sélectionner', exact: true }).check();
   await page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true }).first().click();
+  await page.getByRole('combobox', { name: 'Réutiliser un livreur' }).selectOption('1');
   await expect(page.getByRole('group', { name: 'Livreur démo', exact: true }).getByRole('combobox', { name: 'Destination finale' })).toHaveValue('Destination déjà enregistrée');
 });
 
@@ -998,7 +1079,7 @@ test('dispatch workspace isolates a missing entrance and preserves all stops whe
   await expect(marker).toHaveCount(1);
   await marker.click();
   await expect(detail).toContainText('#1004');
-  await expect(page.locator('tr[data-stop-id="4"] button')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('tr[data-stop-id="4"] button[aria-pressed]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.foody-selected-pin')).toHaveCount(1);
   await page.screenshot({ path: info.outputPath('dispatch-linked-map.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Ajouter une livraison', exact: true }).click();
@@ -1021,6 +1102,287 @@ test('dispatch workspace isolates a missing entrance and preserves all stops whe
   expect(ids.filter(id => id !== 90)).toEqual(stops.map(stop => stop.id));
   expect(ids.slice(3, 6)).toEqual([4, 90, 5]);
   expect(state.writes).toEqual([]);
+});
+
+test('a dispatcher shares one run and the courier opens the existing itinerary without a session', async ({ page, browser, browserName }, info) => {
+  const state = await install(page);
+  const stops = Array.from({ length: 14 }, (_, index) => ({
+    ...stop(index + 1),
+    address: index === 1 ? 'דרך הדגמה ארוכה 22' : `${index + 1} Rue de démonstration`,
+    lat: 32.062 + index * 0.01,
+    lng: 34.784 + (index % 3) * 0.012 + index * 0.003,
+  }));
+  const start = [32.016, 34.773] as const;
+  const geometry = stops.map((stop, index) => {
+    const previous = stops[index - 1];
+    const from = previous ? [previous.lat, previous.lng] : start;
+    return { order_id: stop.order_id, path: [[...from], [stop.lat, from[1]], [stop.lat, stop.lng]] as [number, number][] };
+  });
+  state.routes = [{
+    ...route(1, stops), courier_name: 'Livreur démo', courier_full_preview: true,
+    start_address: 'Dépôt démo, Holon', start_lat: start[0], start_lng: start[1], route_geometry: geometry,
+    total_distance_m: 100_000, est_duration_s: 11_520,
+  }, route(2, [stop(9)])];
+  const original = 'synthetic-link-first';
+  const replacement = 'synthetic-link-replacement';
+  let issued = original;
+  await page.route('**/api/v1/delivery/routes/1/share?**', request => {
+    if (request.request().method() === 'POST') issued = replacement;
+    return request.fulfill({ json: { token: issued, expires_at: `${day}T22:00:00+03:00` } });
+  });
+  await page.goto('/1/orders/deliveries');
+  await page.getByRole('navigation', { name: 'Choisir une tournée' }).getByRole('button', { name: /Tournée 1$/ }).click();
+  await page.getByRole('button', { name: 'Partager la tournée' }).click();
+  const share = page.getByRole('dialog', { name: 'Partager la tournée' });
+  const input = share.getByRole('textbox', { name: 'Lien du livreur' });
+  await expect(input).toHaveValue(new RegExp('/courier-route\\?lang=fr#livreur-demo/' + original));
+  const link = await input.inputValue();
+  const message = new URL((await share.getByRole('link', { name: 'Ouvrir WhatsApp' }).getAttribute('href'))!);
+  expect(message.searchParams.get('text')).toContain('Tournée de Livreur démo');
+  expect(message.searchParams.get('text')).toContain(link);
+  const meta = await page.request.get('/courier-route?lang=fr', { headers: { 'user-agent': 'WhatsApp/2.24' } });
+  expect(await meta.text()).toMatch(/property="og:image" content="[^"]*\/brand\/courier-route-card\.png"/);
+
+  const guestContext = await browser.newContext({ locale: 'fr-FR', viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+  try {
+    const guest = await guestContext.newPage();
+    await guest.addInitScript(() => localStorage.setItem('foody_admin_theme', 'light'));
+    await guest.clock.install({ time: new Date(Date.parse(`${day}T08:00:00+03:00`) - 86400000) });
+    await guest.route('**/api/v1/public/delivery/map-config?**', request => request.fulfill({ json: { provider: 'google', tile_url: '/api/v1/public/delivery/map/google/{z}/{x}/{y}.png?restaurant_id=1' } }));
+    await guest.route('**/api/v1/public/delivery/map-viewport?**', request => request.fulfill({ json: { copyright: 'Synthetic map data' } }));
+    await demoTiles(guest);
+    let selected = { ...state.routes[0], stops: state.routes[0].stops.map(stop => ({ ...stop, destination_locked: true })) };
+    await guest.route('**/api/v1/public/delivery/shared-route**', request => {
+      expect(request.request().headers()['x-restaurant-id']).toBeUndefined();
+      expect(request.request().headers()['cookie']).toBeUndefined();
+      if (request.request().headers().authorization !== `Bearer ${issued}`) {
+        return request.fulfill({ status: 410, json: { error: 'delivery_share_expired' } });
+      }
+      const path = new URL(request.request().url()).pathname;
+      if (path.endsWith('/navigation-check')) return request.fulfill({ json: {
+        checks: selected.stops.map(stop => ({ stop_id: stop.id, verified: true, reason: 'verified' })),
+      } });
+      if (path.endsWith('/stops/1/navigate')) {
+        selected = { ...selected, stops: [{ ...stop(1), destination_locked: false, navigation_started_at: `${day}T08:00:00+03:00` }] };
+      }
+      if (path.endsWith('/location')) return request.fulfill({ status: 204 });
+      return request.fulfill({ json: { restaurant_id: 1, timezone: 'Asia/Jerusalem', route: selected } });
+    });
+    await guest.goto(link);
+    await expect(guest.locator('[data-route-id]')).toHaveCount(1);
+    await expect(guest.locator('[data-route-id="1"]')).toBeVisible();
+    await expect(guest.getByText('Tournée de Livreur démo', { exact: true })).toBeVisible();
+    await expect(guest.getByRole('combobox')).toHaveCount(0);
+    await expect(guest.getByText('Client démo 1', { exact: true })).toBeVisible();
+    await expect(guest.getByRole('button', { name: /^(Carte|Liste)$/ })).toHaveCount(0);
+    await expect(guest.locator('.foody-courier-stop-pin')).toHaveCount(stops.length);
+    await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(stops.length);
+    await expect(guest.locator('.foody-courier-path').first()).toHaveCSS('stroke', 'rgb(182, 78, 33)');
+    const sheet = guest.getByRole('slider', { name: 'Ajuster la hauteur de la liste' });
+    await expect(sheet).toHaveAttribute('aria-valuetext', 'Carte et arrêts');
+    await expect(guest.getByText(/^Départ prévu le/)).toBeVisible();
+    const map = guest.locator('.leaflet-container');
+    const rows = guest.getByTestId('courier-planned-stops').getByRole('listitem');
+    for (const index of [0, 1]) {
+      await expect(rows.nth(index).getByText(`${stops[index].address}, ${stops[index].city}`, { exact: true })).toBeVisible();
+      await expect(rows.nth(index)).toBeInViewport({ ratio: 1 });
+    }
+    await expect(map.locator('.leaflet-tile-loaded').first()).toHaveCSS('opacity', '1');
+    const firstPin = map.getByTitle(/^1: /);
+    const lastPin = map.getByTitle(/^14: /);
+    await expect(firstPin).toBeInViewport({ ratio: 1 });
+    await expect(lastPin).toBeInViewport({ ratio: 1 });
+    await guest.addStyleTag({ content: 'nextjs-portal { display: none; }' });
+    await guest.screenshot({ path: info.outputPath('livreur-mobile-carte-et-arrets.png'), animations: 'disabled' });
+    await rows.nth(1).getByRole('button').tap();
+    await expect(rows.nth(1).getByRole('button')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows.first()).toBeInViewport({ ratio: 1 });
+    await expect(firstPin).toBeInViewport({ ratio: 1 });
+    await expect(lastPin).toBeInViewport({ ratio: 1 });
+    await guest.setViewportSize({ width: 360, height: 640 });
+    await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
+    await guest.setViewportSize({ width: 390, height: 700 });
+    if (browserName === 'chromium') {
+      const box = (await sheet.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+      const touch = await guestContext.newCDPSession(guest);
+      try {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 220 }] });
+        await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThan(box.y + 120);
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } finally {
+        await touch.detach();
+      }
+    } else {
+      await sheet.tap();
+      await expect(sheet).toHaveAttribute('aria-valuetext', 'Liste des arrêts');
+      await sheet.tap();
+    }
+    await expect(sheet).toHaveAttribute('aria-valuetext', 'Carte et résumé');
+    await expect(map).toBeVisible();
+    await expect(guest.getByText('Client démo 1', { exact: true })).toBeHidden();
+    await expect.poll(async () => (await map.boundingBox())!.height).toBeGreaterThan(570);
+    await guest.screenshot({ path: info.outputPath('livreur-mobile-carte-et-resume.png'), animations: 'disabled' });
+    await sheet.press('End');
+    await expect(sheet).toHaveAttribute('aria-valuetext', 'Liste des arrêts');
+    await expect(map).toBeHidden();
+    await expect(map).toHaveCount(1);
+    await expect(guest.getByText('Client démo 1', { exact: true })).toBeVisible();
+    await sheet.evaluate(element => (element as HTMLElement).blur());
+    await guest.screenshot({ path: info.outputPath('livreur-mobile-liste-des-arrets.png'), animations: 'disabled' });
+    await guest.setViewportSize({ width: 1366, height: 900 });
+    await expect(guest.locator('.leaflet-overlay-pane path')).toHaveCount(stops.length);
+    await expect(map).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Démarrer la tournée', exact: true })).toBeDisabled();
+    expect(await guest.evaluate(() => localStorage.getItem('foody_restaurant_portal_session'))).toBeNull();
+    expect(await guest.locator('[data-route-id="2"]').count()).toBe(0);
+    await guest.setViewportSize({ width: 390, height: 700 });
+    await guest.clock.setSystemTime(new Date(`${day}T08:00:00+03:00`));
+    await guest.goto('/courier-route#' + original);
+    await expect(guest.locator('[data-route-id="1"]')).toBeVisible();
+    await expect(guest.getByRole('button', { name: 'Démarrer la tournée', exact: true })).toBeEnabled();
+    await expect(rows.nth(1)).toBeInViewport({ ratio: 1 });
+    selected = { ...selected, courier_full_preview: false, route_geometry: undefined,
+      stops: selected.stops.map(stop => ({ ...stop, customer_name: '', address: '', city: '', lat: undefined, lng: undefined })) };
+    await guest.reload();
+    await expect(guest.getByText('Commande #1001', { exact: true })).toBeVisible();
+    await expect(guest.getByText(`${stops[0].address}, ${stops[0].city}`, { exact: true })).toHaveCount(0);
+    await expect(guest.locator('.foody-courier-stop-pin')).toHaveCount(0);
+    await share.getByRole('button', { name: 'Remplacer le lien' }).click();
+    await expect(input).toHaveValue(new RegExp('/courier-route\\?lang=fr#livreur-demo/' + replacement));
+    await guest.reload();
+    await expect(guest.getByText(/^Ce lien a expiré/)).toBeVisible();
+  } finally {
+    await guestContext.close();
+  }
+});
+
+for (const device of ['desktop', 'mobile'] as const) {
+  test(`direct ${device} drag saves the stop order and reverts a failed reorder`, async ({ page }) => {
+    const state = await install(page);
+    state.routes = [route(1, [stop(1), stop(2), stop(3)])];
+    let fail = false;
+    const orders: Array<{ stop_ids: number[]; previous_stop_ids: number[] }> = [];
+    await page.route('**/api/v1/delivery/routes/1/stops/reorder?**', request => {
+      const body = request.request().postDataJSON();
+      orders.push(body);
+      if (fail) return request.fulfill({ status: 409, json: { error: 'planned route or delivery changed' } });
+      const current = state.routes[0];
+      const stops = body.stop_ids.map((id: number, index: number) => ({
+        ...current.stops.find(stop => stop.id === id)!, sequence: index + 1, eta_seconds: 600 * (index + 1),
+      }));
+      const ordered = { ...current, stops, route_geometry: stops.flatMap((stop: RouteStop) =>
+        current.route_geometry?.filter(leg => leg.order_id === stop.order_id) ?? []) };
+      state.routes = [ordered];
+      return request.fulfill({ json: { route: ordered } });
+    });
+    if (device === 'mobile') await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/1/orders/deliveries');
+    const from = page.locator('tr[data-stop-id="1"]').getByRole('button', { name: 'Déplacer l’arrêt 1' });
+    const to = page.locator('tr[data-stop-id="2"]');
+    await expect(from).toBeVisible();
+    await to.scrollIntoViewIfNeeded();
+    const source = (await from.boundingBox())!;
+    const destination = (await to.boundingBox())!;
+    const x = source.x + source.width / 2;
+    const start = source.y + source.height / 2;
+    const finish = destination.y + destination.height * .8;
+    if (device === 'mobile') {
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: start }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: finish }] });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else {
+      await page.mouse.move(x, start);
+      await page.mouse.down();
+      await page.mouse.move(x, finish, { steps: 8 });
+      await page.mouse.up();
+    }
+    const rows = page.locator('tr[data-stop-id]');
+    await expect.poll(() => orders[0]).toEqual({ stop_ids: [2, 1, 3], previous_stop_ids: [1, 2, 3] });
+    await expect(rows.first()).toHaveAttribute('data-stop-id', '2');
+    await page.reload();
+    await expect(rows.first()).toHaveAttribute('data-stop-id', '2');
+    fail = true;
+    await page.locator('tr[data-stop-id="1"]').getByRole('button', { name: 'Déplacer l’arrêt 2' }).press('ArrowUp');
+    await expect(page.getByRole('alert').filter({ hasText: 'Vérifiez le plan actualisé' })).toBeVisible();
+    await expect(rows.first()).toHaveAttribute('data-stop-id', '2');
+  });
+}
+
+test('compact queue keeps the open map, bulk selection and planning action independent', async ({ page }) => {
+  const state = await install(page);
+  state.routes = [];
+  state.candidates = Array.from({ length: 24 }, (_, i) => ({
+    id: 8101 + i, restaurant_id: 1, order_type: 'delivery', status: 'in_kitchen', scheduled_for: day,
+    customer_name: `Client démo ${i + 1}`, delivery_address: `Rue démo ${i + 1}`, delivery_city: 'Tel Aviv',
+    ...(i === 23 ? {} : { delivery_latitude: 32.04 + Math.floor(i / 5) * .013, delivery_longitude: 34.75 + (i % 5) * .013 }),
+  }));
+  await page.setViewportSize({ width: 1366, height: 680 });
+  await page.goto('/1/orders/deliveries');
+  const table = page.getByRole('table', { name: 'À affecter' });
+  const search = page.getByRole('searchbox', { name: /Rechercher une commande/ });
+  const plan = page.getByRole('button', { name: 'Répartir entre les livreurs', exact: true });
+  await expect(table.locator('tbody tr')).toHaveCount(24);
+  await expect(page.getByText('23 points', { exact: true })).toBeVisible();
+  const completeRows = () => table.evaluate(node => {
+    const top = node.querySelector('thead')!.getBoundingClientRect().bottom;
+    const bottom = Math.min(innerHeight, node.parentElement!.getBoundingClientRect().bottom);
+    return Array.from(node.querySelectorAll('tbody tr')).filter(row => {
+      const box = row.getBoundingClientRect();
+      return box.top >= top && box.bottom <= bottom;
+    }).length;
+  });
+  await expect.poll(completeRows).toBeGreaterThanOrEqual(8);
+  await expect(plan).toBeInViewport({ ratio: 1 });
+  await table.getByRole('checkbox', { name: 'Client Client démo 1', exact: true }).uncheck();
+  await page.getByRole('button', { name: 'Carte en plein écran' }).click();
+  const fullQueue = page.getByRole('dialog', { name: 'À affecter' });
+  await expect(fullQueue.locator('.foody-stop-pin')).toHaveCount(23);
+  await fullQueue.getByTitle('#8123', { exact: true }).click();
+  await expect(fullQueue).toHaveCount(0);
+  const detail = page.getByRole('region', { name: 'Commande #8123', exact: true });
+  await expect(detail.getByRole('heading')).toHaveText('Client démo 23');
+  await expect(search).toHaveValue('');
+  await expect(table.locator('[data-queue-id="8123"]')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('status').filter({ hasText: '23/24' })).toBeVisible();
+  await detail.getByRole('button', { name: 'Fermer' }).click();
+  await table.locator('[data-queue-id="8124"]').getByRole('button', { name: /Client démo 24/ }).press('Enter');
+  await expect(page.getByRole('region', { name: 'Commande #8124' })).toBeVisible();
+  await search.fill('8112');
+  await expect(table.locator('tbody tr')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Commande #8124' })).toHaveCount(0);
+  await search.fill('');
+  await page.setViewportSize({ width: 1440, height: 812 });
+  await expect.poll(completeRows).toBeGreaterThanOrEqual(11);
+  await plan.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
+
+test.describe('touch dispatch', () => {
+  test.use({ viewport: { width: 390, height: 740 }, hasTouch: true, isMobile: true });
+
+  test('the compact Hebrew queue supports touch and keeps unlocated orders accessible', async ({ page }) => {
+    const state = await install(page, 'he');
+    state.routes = [];
+    state.candidates = [{ id: 8101, restaurant_id: 1, order_type: 'delivery', status: 'accepted', scheduled_for: day,
+      customer_name: 'לקוח לדוגמה', delivery_address: 'רחוב לדוגמה 12', delivery_city: 'תל אביב', delivery_floor: '2' }];
+    await page.goto('/1/orders/deliveries');
+    const row = page.locator('[data-queue-id="8101"]');
+    const checkbox = row.getByRole('checkbox');
+    await expect(checkbox).toBeChecked();
+    await row.getByRole('button', { name: /לקוח לדוגמה/ }).tap();
+    const details = page.getByRole('region', { name: /#8101/ });
+    await expect(details.getByRole('heading')).toHaveText('לקוח לדוגמה');
+    await expect(details).toContainText('רחוב לדוגמה 12');
+    await expect(details).toContainText('2');
+    await expect(checkbox).toBeChecked();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  });
 });
 
 test('desktop dispatch shares the Admin sidebar and keeps the table beside the map', async ({ page }, info) => {
@@ -1160,6 +1522,71 @@ test('desktop full screen follows the route sequence, endpoints and marker click
   expect(state.writes).toEqual([]);
 });
 
+test('full screen keeps the map overview and browses stops without a saved position', async ({ page }) => {
+  const state = await install(page);
+  const missing = { ...stop(3), lat: null, lng: null, needs_geocode: true };
+  state.routes = [
+    { ...route(1, [missing]), route_geometry: [], start_lat: 32.07, start_lng: 34.79, start_address: 'Départ démo',
+      end_lat: 32.17, end_lng: 34.85, end_address: 'Retour démo' },
+    route(2, [stop(4), stop(5)]),
+  ];
+  await page.goto('/1/orders/deliveries');
+  await openMap(page);
+  const trigger = page.getByRole('button', { name: 'Carte en plein écran' });
+  const chooser = page.getByRole('navigation', { name: 'Choisir une tournée' });
+  const screen = page.getByRole('dialog');
+  const selector = screen.getByRole('combobox', { name: 'Choisir une tournée' });
+  const pins = screen.locator('.foody-stop-pin');
+
+  await trigger.click();
+  await expect(screen.getByRole('heading', { name: 'Toutes les tournées' })).toBeVisible();
+  await expect(pins).toHaveCount(2);
+  await expect(screen.getByLabel('Tournées sur la carte')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.getAttribute('role'))).toBe('dialog');
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Départ démo')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(screen.getByText('Client démo 3')).toBeVisible();
+  await expect(screen.getByText('Ce point n’a pas de position sur la carte.')).toBeVisible();
+  await expect(pins).toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Retour démo')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(screen).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  await chooser.getByRole('button', { name: /Tournée 1$/ }).click();
+  await expect(page.getByText('Aucun arrêt de cette vue ne peut être placé sur la carte.')).toBeVisible();
+  await trigger.click();
+  await expect(selector).toHaveValue('1');
+  await expect(screen.getByText('Aucun arrêt de cette vue ne peut être placé sur la carte.')).toBeVisible();
+  await selector.selectOption({ label: 'Toutes les tournées' });
+  await expect(screen.getByRole('heading', { name: 'Toutes les tournées' })).toBeVisible();
+  await expect(pins).toHaveCount(2);
+  await screen.getByLabel('Tournées sur la carte').getByRole('button', { name: /Tournée 2$/ }).click();
+  await expect(selector).toHaveValue('2');
+  await expect(screen.locator('.leaflet-overlay-pane path')).toHaveCount(2);
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Client démo 4')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Client démo 5')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(screen.getByText('Client démo 4')).toBeVisible();
+  await screen.getByRole('button', { name: 'Quitter le plein écran' }).click();
+  await expect(chooser.getByRole('button', { name: /Tournée 1$/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(trigger).toBeFocused();
+
+  await page.getByRole('button', { name: 'Adresses à préciser 1', exact: true }).click();
+  await expect(page.locator('tr[data-stop-id]')).toHaveCount(1);
+  await expect(page.getByText('Aucun arrêt de cette vue ne peut être placé sur la carte.')).toBeVisible();
+  await trigger.click();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(screen.getByText('Client démo 3')).toBeVisible();
+  await expect(screen.getByText('Ce point n’a pas de position sur la carte.')).toBeVisible();
+  expect(state.writes).toEqual([]);
+});
+
 test('full screen keeps separate runs, missing stops and the narrow-screen boundary', async ({ page }) => {
   const state = await install(page);
   await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new Error('Fullscreen unavailable')); });
@@ -1167,7 +1594,8 @@ test('full screen keeps separate runs, missing stops and the narrow-screen bound
     courier_id: 1, route_geometry: [] }];
   await page.goto('/1/orders/deliveries');
   const trigger = page.getByRole('button', { name: 'Carte en plein écran' });
-  await page.locator('tr[data-stop-id="4"] button').click();
+  await page.getByRole('navigation', { name: 'Choisir une tournée' }).getByRole('button', { name: /Tournée 2$/ }).click();
+  await page.locator('tr[data-stop-id="4"] button[aria-pressed]').click();
   await trigger.click();
   const screen = page.getByRole('dialog');
   const selector = screen.getByRole('combobox', { name: 'Choisir une tournée' });
@@ -1191,7 +1619,7 @@ test('full screen keeps separate runs, missing stops and the narrow-screen bound
   const search = page.getByRole('searchbox', { name: /Rechercher un livreur/ });
   await search.fill('1004');
   await expect(page.locator('tr[data-stop-id]')).toHaveCount(1);
-  await page.locator('tr[data-stop-id="4"] button').click();
+  await page.locator('tr[data-stop-id="4"] button[aria-pressed]').click();
   await trigger.click();
   await page.keyboard.press('ArrowRight');
   await expect(screen.getByText('Client démo 6')).toBeVisible();
@@ -1206,7 +1634,7 @@ test('a basemap outage does not mark a saved stop as unlocated in full screen', 
   state.routes = [route(1, [{ ...stop(1), coordinate_provider: 'google' }])];
   await page.route('**/api/v1/public/delivery/map-config**', req => req.fulfill({ status: 503, json: {} }));
   await page.goto('/1/orders/deliveries');
-  await page.locator('tr[data-stop-id="1"] button').click();
+  await page.locator('tr[data-stop-id="1"] button[aria-pressed]').click();
   await page.getByRole('button', { name: 'Carte en plein écran' }).click();
   const screen = page.getByRole('dialog');
   await expect(screen.getByText('Client démo 1')).toBeVisible();
@@ -1294,6 +1722,14 @@ test('switching routes replaces the stops above the fold and keeps separate runs
   await picker.getByRole('button', { name: /Livreuse démo · Tournée 2/ }).click();
   await expect(page.locator('tr[data-stop-id="28"]')).toBeInViewport();
   await picker.getByRole('button', { name: 'Toutes les tournées' }).click();
+  await expect(page.locator('tr[data-stop-id]')).toHaveCount(0);
+  await page.getByRole('table').getByRole('button', { name: 'Livreur démo Tournée 1', exact: true }).click();
   await expect(page.locator('tr[data-stop-id="1"]')).toBeInViewport();
+  await page.getByRole('button', { name: 'Réglages et actions de la tournée' }).click();
+  await page.getByRole('menuitem', { name: 'Réglages de la tournée' }).click();
+  await expect(page.getByRole('dialog', { name: 'Réglages de la tournée' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await picker.getByRole('button', { name: 'Toutes les tournées' }).click();
+  await expect(page.getByRole('columnheader', { name: 'Estimation' })).toBeVisible();
   expect(state.writes).toHaveLength(0);
 });
