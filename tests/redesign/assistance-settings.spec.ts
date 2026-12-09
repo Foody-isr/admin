@@ -56,14 +56,14 @@ const checkIn = (page: Page) => page.getByRole('region', { name: 'Vérifier que 
 const checkDelay = (page: Page) => checkIn(page).getByRole('textbox', { name: 'Afficher après le service (minutes)', exact: true });
 const maxRequests = (page: Page) => page.getByRole('textbox', { name: 'Nombre maximal de demandes', exact: true });
 const guarded = (page: Page) => page.evaluate(() => { const event = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; });
-const notice = (page: Page) => page.locator('main [role=status]').filter({ hasNotText: /^Chargement/ });
+const notice = (page: Page) => page.locator('main [role=status]:visible').filter({ hasNotText: /^Chargement/ });
 
 for (const locale of ['fr', 'he']) test(`assistance settings AI and table service responsive ${locale}`, async ({ page }, info) => {
   const state = await install(page, { locale }); await page.setViewportSize({ width: locale === 'fr' ? 375 : 1440, height: 1000 });
   await page.goto('/1/settings/ai-assistant'); await expect(page.locator('textarea').first()).toBeVisible();
   await page.screenshot({ path: info.outputPath(`assistant-settings-${locale}.png`) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
-  await page.locator('select').last().scrollIntoViewIfNeeded(); await page.screenshot({ path: info.outputPath(`assistant-settings-trigger-${locale}.png`) });
+  await page.getByRole('tabpanel').getByRole('combobox').first().scrollIntoViewIfNeeded(); await page.screenshot({ path: info.outputPath(`assistant-settings-trigger-${locale}.png`) });
   await page.goto('/1/settings/table-assistance'); await expect(page.getByRole('switch').first()).toBeVisible();
   await page.screenshot({ path: info.outputPath(`table-assistance-${locale}.png`) });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
@@ -77,18 +77,19 @@ test('assistant settings recover loading and never offer default values as saved
   await expect(guidance(page)).toHaveValue(state.control.settings.ai_assistant_guidance); expect(state.writes).toHaveLength(0);
 });
 
-test('assistant settings retain all knowledge when disabled and save only the nine owned fields', async ({ page }) => {
+test('assistant settings preserve other staff edits and only send changed fields', async ({ page }) => {
   const state = await install(page); await page.goto('/2/settings/ai-assistant');
   await guidance(page).fill('Brouillon à conserver');
   await page.getByRole('switch', { name: 'Activer l’assistant IA', exact: true }).click();
-  await expect(guidance(page)).toHaveJSProperty('readOnly', true);
+  await expect(guidance(page)).toBeEditable();
   await expect(guidance(page)).toHaveValue('Brouillon à conserver');
   await expect(page.getByText('Activé · enregistré', { exact: true })).toBeVisible();
+  state.control.settings.ai_assistant_aliases = 'Updated from another staff session';
   await save(page).click(); await expect(notice(page)).toContainText('Enregistré');
   await expect(page.getByText('Désactivé · enregistré', { exact: true })).toBeVisible();
   expect(state.writes).toHaveLength(1); expect(state.writes[0].restaurant).toBe('2');
-  expect(Object.keys(state.writes[0].body).sort()).toEqual(Object.keys(state.control.settings).filter(key => key.startsWith('ai_assistant_')).sort());
-  expect(state.writes[0].body).toMatchObject({ ai_assistant_enabled: false, ai_assistant_guidance: 'Brouillon à conserver', ai_assistant_aliases: state.control.settings.ai_assistant_aliases, ai_assistant_auto_order: false });
+  expect(state.writes[0].body).toEqual({ ai_assistant_enabled: false, ai_assistant_guidance: 'Brouillon à conserver' });
+  expect(state.control.settings.ai_assistant_aliases).toBe('Updated from another staff session');
   expect(await guarded(page)).toBe(false);
 });
 
@@ -110,22 +111,39 @@ test('assistant settings preserve the draft across an interface-language change'
   expect(state.control.settingsReads).toBe(reads); expect(state.writes).toHaveLength(0);
 });
 
-test('assistant settings keep zero visible, preserve a hidden delay and explain the current guest behavior', async ({ page }) => {
-  const state = await install(page); await page.goto('/1/settings/ai-assistant');
-  const delay = page.getByRole('textbox', { name: 'Délai (secondes)', exact: true }); await delay.fill('0'); await delay.blur(); await expect(delay).toHaveValue('0');
-  await expect(page.getByText(/interprète un délai nul comme 45/)).toBeVisible();
-  const mode = page.getByRole('combobox', { name: 'Comportement', exact: true }); await mode.focus(); await mode.selectOption('manual');
-  await expect(delay).toHaveCount(0); await save(page).click(); await expect(notice(page)).toContainText('Enregistré');
-  expect(state.writes[0].body).toMatchObject({ ai_assistant_trigger: 'manual', ai_assistant_trigger_delay: 0 });
-  await mode.focus(); await mode.selectOption('delay'); await expect(delay).toHaveValue('0');
+test('assistant settings show the effective public delay and omit it from unrelated saves', async ({ page }) => {
+  const state = await install(page); state.control.settings.ai_assistant_trigger_delay = 0;
+  await page.goto('/1/settings/ai-assistant');
+  const delay = page.getByRole('textbox', { name: 'Délai (secondes)', exact: true });
+  await expect(delay).toHaveValue('45');
+  const mode = page.getByRole('combobox', { name: 'Quand inviter le client ?', exact: true });
+  await mode.selectOption('manual'); await expect(delay).toHaveCount(0); await save(page).click();
+  await expect(notice(page)).toContainText('Enregistré');
+  expect(state.writes[0].body).toEqual({ ai_assistant_trigger: 'manual' });
+  await mode.selectOption('delay'); await expect(delay).toHaveValue('45');
+  await delay.fill('12'); await delay.blur(); await save(page).click(); await expect(notice(page)).toContainText('Enregistré');
+  expect(state.writes[1].body).toEqual({ ai_assistant_trigger: 'delay', ai_assistant_trigger_delay: 12 });
+});
+
+test('new restaurants get a single pairing editor and previous notes remain available where they exist', async ({ page }) => {
+  const state = await install(page);
+  await page.goto('/1/settings/ai-assistant');
+  await page.getByRole('tab', { name: 'Suggestions', exact: true }).click();
+  const legacy = page.getByText('Anciennes notes d’accompagnement', { exact: true });
+  await legacy.click(); await expect(page.locator('textarea:visible').last()).toHaveValue('Salade → pita et boisson');
+  state.control.settings.ai_assistant_pairings = '';
+  await page.reload(); await page.getByRole('tab', { name: 'Suggestions', exact: true }).click();
+  await expect(legacy).toHaveCount(0); await expect(page.getByRole('button', { name: 'Ajouter un accompagnement' })).toBeVisible();
 });
 
 test('assistant settings keep historical long content and delays instead of truncating unrelated changes', async ({ page }) => {
   const state = await install(page); state.control.settings.ai_assistant_guidance = 'A'.repeat(1200); state.control.settings.ai_assistant_trigger_delay = 900;
   await page.goto('/1/settings/ai-assistant'); await expect(guidance(page)).toHaveValue('A'.repeat(1200));
   await expect(page.getByRole('textbox', { name: 'Délai (secondes)', exact: true })).toHaveValue('900');
-  await page.getByRole('switch', { name: 'Suggérer des extras (vente incitative)', exact: true }).click(); await save(page).click(); await expect(notice(page)).toContainText('Enregistré');
-  expect(state.writes[0].body).toMatchObject({ ai_assistant_guidance: 'A'.repeat(1200), ai_assistant_trigger_delay: 900, ai_assistant_upsell: false });
+  await page.getByRole('switch', { name: 'Proposer un accompagnement', exact: true }).click(); await save(page).click(); await expect(notice(page)).toContainText('Enregistré');
+  expect(state.writes[0].body).toEqual({ ai_assistant_upsell: false });
+  expect(state.control.settings.ai_assistant_trigger_delay).toBe(900);
+  expect(state.control.settings.ai_assistant_guidance).toHaveLength(1200);
 });
 
 test('assistant settings confirm reset and protect internal navigation', async ({ page }) => {
@@ -219,11 +237,13 @@ test('configure and preview a pairing through the real settings API', async ({ p
     await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': 'http://localhost:3103', 'access-control-allow-credentials': 'true' } });
   });
   await page.goto('/1/settings/ai-assistant');
-  await page.getByRole('button', { name: 'Ajouter un accord', exact: true }).click();
-  const rules = page.getByRole('region', { name: 'Les accords de la maison', exact: true });
+  await page.getByRole('tab', { name: 'Suggestions' }).click();
+  await page.getByRole('button', { name: 'Ajouter un accompagnement', exact: true }).click();
+  const rules = page.getByRole('region', { name: 'À déguster avec', exact: true });
   await rules.getByRole("combobox", { name: 'Produit de départ', exact: true }).selectOption(String(fixture.dish_id));
-  await rules.getByRole("combobox", { name: 'Accord à proposer', exact: true }).selectOption(`item-${fixture.lemon_id}`);
+  await rules.getByRole("combobox", { name: 'Produit à proposer', exact: true }).selectOption(`item-${fixture.lemon_id}`);
   await rules.getByRole('textbox', { name: 'Raison du conseil', exact: true }).fill('Le citron apporte de la fraîcheur à la pâte dorée.');
+  await rules.getByText('Options de l’accord', { exact: true }).click();
   await rules.getByRole('switch', { name: 'Accord sans alcool', exact: true }).check();
 
   const media = page.getByRole('region', { name: 'Photos et vidéos du conseil', exact: true });
@@ -232,6 +252,7 @@ test('configure and preview a pairing through the real settings API', async ({ p
   await media.getByRole("combobox", { name: 'Emballage à emporter ou en livraison', exact: true }).selectOption('/assistant-fixture/portion.png');
   await media.getByRole("combobox", { name: 'Assiette servie à table', exact: true }).selectOption('/assistant-fixture/portion.png');
 
+  await page.getByRole('tab', { name: 'Tester', exact: true }).click();
   await page.getByRole('button', { name: 'Tester la demande', exact: true }).click();
   const preview = page.getByRole('region', { name: 'Aperçu sur votre carte', exact: true });
   const card = preview.getByRole('article').filter({ hasText: 'Feuilleté épinards & feta' });
@@ -253,6 +274,31 @@ test('configure and preview a pairing through the real settings API', async ({ p
   await expect(drinkPhoto).toHaveCount(0);
   expect((await dishPhoto.boundingBox())!.width).toBeCloseTo(soloPhoto.width);
 
+  await preview.getByRole('textbox', { name: 'Répondre à l’assistant' }).fill('Et pour deux personnes ?');
+  const next = page.waitForRequest(req => req.url().includes('/ai-assistant/preview') && req.method() === 'POST');
+  await preview.getByRole('button', { name: 'Tester la demande' }).click();
+  expect((await next).postDataJSON().history[0]).toEqual({ role: 'user', content: 'Que me conseilles-tu ?' });
+  await expect(preview.getByRole('article')).toHaveCount(2);
+  await preview.getByRole('button', { name: 'Nouvelle conversation' }).click();
+  await preview.getByRole('button', { name: 'Famille et budget' }).click();
+  await expect(preview.getByText(/4 adultes et 2 enfants/)).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Service', exact: true }).click();
+  await page.getByRole('switch', { name: 'Ajouter des plats depuis le chat', exact: true }).uncheck();
+  await page.getByRole('tab', { name: 'Tester', exact: true }).click();
+  await preview.getByRole('button', { name: 'Tester la demande', exact: true }).click();
+  await expect(card.getByRole('heading', { name: 'À déguster avec' })).toBeVisible();
+  await expect(card.getByRole('button', { name: /Ajouter à l’aperçu/ })).toHaveCount(0);
+  await expect(card.getByText('Voir la carte')).toBeVisible();
+  await card.getByRole('button', { name: 'Découvrir le plat' }).click();
+  await expect(dishPhoto).toHaveAttribute('src', '/assistant-fixture/reveal.png');
+  await card.getByRole('button', { name: 'Voir l’emballage' }).click();
+  await expect(dishPhoto).toHaveAttribute('src', '/assistant-fixture/portion.png');
+  await page.getByRole('tab', { name: 'Service', exact: true }).click();
+  await page.getByRole('switch', { name: 'Proposer un accompagnement', exact: true }).uncheck();
+  await page.getByRole('tab', { name: 'Tester', exact: true }).click();
+  await preview.getByRole('button', { name: 'Tester la demande', exact: true }).click();
+  await expect(dishPhoto).toBeVisible(); await expect(card.getByRole('heading', { name: 'À déguster avec' })).toHaveCount(0);
   const before = await (await request.get(`${base}/api/v1/restaurants/1/settings`)).json();
   expect(before.settings.ai_assistant_catalog?.pairings ?? []).toHaveLength(0);
   await save(page).click();

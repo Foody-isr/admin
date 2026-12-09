@@ -1,3 +1,4 @@
+import { assistantEventMediaType, readOrderAssistantStream } from "./order-assistant-stream";
 import { bindPortalSession, endPortalSession, isPortalSession, portalRequest } from './portal-session';
 import { checkedLoyaltyProgramState, checkedProgramAck, type PendingLoyaltyProgram } from './loyalty-program';
 import { isMFAChallenge, requireCompleteAuth, type MFAReply, type MFAPrompt, type MFAResponse } from './mfa';
@@ -3425,18 +3426,30 @@ export type AssistantCatalog = {
 
 export type AssistantPreview = {
   message: string;
-  suggested_items?: { id: number; name: string; description?: string; image_url?: string; price: number; media?: AssistantMedia }[];
-  pairings?: { key: string; source_id: number; name: string; reason?: string; price_minor: number; item?: { image_url?: string }; image_url?: string; chef: boolean }[];
+  can_add: boolean;
+  quick_replies?: string[];
+  quick_reply_min?: number;
+  quick_reply_max?: number;
+  meal_total_minor?: number;
+  suggested_items?: { id: number; name: string; description?: string; image_url?: string; price: number; quantity?: number; media?: AssistantMedia }[];
+  pairings?: { key: string; source_id: number; name: string; reason?: string; format?: string; alcohol_free?: boolean; price_minor: number; item?: { image_url?: string }; image_url?: string; chef: boolean }[];
 };
 
 /** Try the ordering assistant with a draft and the restaurant's published menu. */
-export function previewOrderAssistant(id: number, input: {
+export async function previewOrderAssistant(id: number, input: {
+  history?: AiHistoryMessage[];
   message: string; locale: string; menu_id: number; order_type: "pickup" | "delivery" | "dine_in";
-  catalog: AssistantCatalog; upsell: boolean; guidance: string; aliases: string; pairings: string; faq: string;
-}, signal: AbortSignal): Promise<AssistantPreview> {
-  return apiFetch<AssistantPreview>(`/api/v1/restaurants/${id}/ai-assistant/preview`, id, {
+  catalog: AssistantCatalog; upsell: boolean; auto_order: boolean; guidance: string; aliases: string; pairings: string; faq: string;
+}, signal: AbortSignal, onText?: (value: string) => void): Promise<AssistantPreview> {
+  const res = await apiResponse(`/api/v1/restaurants/${id}/ai-assistant/preview`, id, {
     method: "POST", body: JSON.stringify(input), signal,
+    headers: onText ? { Accept: assistantEventMediaType } : undefined,
   });
+  if (onText && res.headers.get("content-type")?.split(";")[0] === assistantEventMediaType) {
+    if (!res.body) throw new Error("Missing preview response");
+    return readOrderAssistantStream(res.body, onText);
+  }
+  return readApiResponse<AssistantPreview>(res);
 }
 
 export async function updateRestaurantSettings(
