@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "8aa19af0492c2c793c74cc51d55e306a908fd368",
-  "documentationRevision": "f526411bd1b5dd3862fd6c1ed4b11afe8f02ee3476efb68b09dc535701f9ced8",
+  "documentationRef": "4f774c1d3202777fbb6be18de2306cb870e72763",
+  "documentationRevision": "a3819c36d7f79aae7433c3755ad8472b3d737d50b0a0049feb36df2f09115d53",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/ordering-assistant.mdx",
-          "sha256": "ee3468f6b493d2aeb96f7a477bbb88b50718a27fd8602ce2150a9fd3d047df7c"
+          "sha256": "e0b2132b8768ee4f7da5d2bdc47e2f2d00ba58255ad6b68db220a85c7c7aa8ff"
         },
         "fr": {
           "path": "src/content/help/fr/guest/ordering-assistant.mdx",
-          "sha256": "9e05de214ad2fac5cbabfc4b72bc7c39fd1d8f4e98317af6ca7894f48a651dd3"
+          "sha256": "09c1d92284e17c41db7669937dba118a63a7e0e9d74e6fc0462bfe0c3ff42f59"
         },
         "he": {
           "path": "src/content/help/he/guest/ordering-assistant.mdx",
-          "sha256": "4c61d581bf90c271df3ad83f087285dc9e79b9e4f08a7568f8f42ac10c848159"
+          "sha256": "902e8ae73b45c1b4dd786e30a54f172152495791aa7dbda29d89df374dccbd93"
         }
       }
     },
@@ -1855,15 +1855,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/access-and-dashboard.md",
-          "sha256": "4043957c5ead885006cd0e41522866b2106415b2954ec7387edfb3edb3f0f03e"
+          "sha256": "3df3373c4dac4464bd5db11be717b5e1f8eb3e11f51c8c3c4674ecab4ebf69fc"
         },
         "fr": {
           "path": "docs/help/internal/fr/access-and-dashboard.md",
-          "sha256": "e1e0632ce622946019ba09d6769cf7d74967e9919b64d7820be55cdbfc814132"
+          "sha256": "98198c15c68792ca4fc06e526a3de93d66a3e29733ac17cc024924bf54108d4f"
         },
         "he": {
           "path": "docs/help/internal/he/access-and-dashboard.md",
-          "sha256": "eefa656c51776fdc41f261c1cee4248ff71775048ec055e3dd521e7e8b143b23"
+          "sha256": "101c37d7655477a43773d0c83c03aa509d6345d735c54e644f313911d194cb41"
         }
       }
     },
