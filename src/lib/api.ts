@@ -12169,3 +12169,123 @@ export async function configureSecondFactor(method: 'email' | 'app', password: s
   const session = await bindPortalSession(API_URL, data.token, remember);
   persistSession(session, data.user, ids, remember);
 }
+
+// ── Kitchen traceability register ──────────────────────────────────────────
+export type FoodLotKind = 'receipt' | 'prep' | 'product' | 'dispatch';
+
+export interface FoodLot {
+  id: number;
+  kind: FoodLotKind;
+  product_id: number;
+  code: string;
+  name: string;
+  unit: string;
+  quantity: number;
+  remaining: number;
+  occurred_at: string;
+  expires_at: string;
+  timezone: string;
+  operator: string;
+  recorded_by: number;
+  recorded_at: string;
+  supplier?: string;
+  supplier_lot?: string;
+  label_expiry?: string;
+  receipt_id?: number;
+  prep_transaction_id?: number;
+  disposition?: string;
+  temperature?: number;
+  supplier_approved?: boolean;
+  condition_ok?: boolean;
+  allergens?: string;
+  destination?: string;
+  document?: string;
+  notes?: string;
+  targets?: TraceComponent[];
+}
+
+export interface TraceComponent {
+  kind: 'receipt' | 'prep';
+  product_id: number;
+  name: string;
+  unit: string;
+  per_unit: number;
+}
+
+export interface TraceRecipe {
+  name: string;
+  unit: string;
+  shelf_life_hours: number;
+  components: TraceComponent[];
+  variants: {id: number; name: string}[];
+}
+
+export interface FoodLotEntry {
+  request_key: string;
+  kind: FoodLotKind;
+  product_id?: number;
+  option_id?: number;
+  quantity: number;
+  occurred_at: string;
+  expires_at?: string;
+  supplier?: string;
+  supplier_lot?: string;
+  receipt_id?: number;
+  prep_transaction_id?: number;
+  disposition?: string;
+  temperature?: number;
+  supplier_approved?: boolean;
+  condition_ok?: boolean;
+  allergens?: string;
+  destination?: string;
+  document?: string;
+  notes?: string;
+  inputs?: {id: number; quantity: number}[];
+}
+
+export interface KitchenTraceMovement {
+  id: number;
+  kind: 'receipt' | 'prep';
+  product_id: number;
+  name: string;
+  unit: string;
+  quantity: number;
+  occurred_at: string;
+  supplier?: string;
+}
+
+export interface FoodLotReport {
+  day?: string;
+  timezone: string;
+  root_id: number;
+  generated_at: string;
+  site: string;
+  lots: FoodLot[];
+  pending?: KitchenTraceMovement[];
+  uses: {output_id: number; source_id: number; quantity: number}[];
+}
+
+/** Lists registered lots or the lots eligible at a site-local production time. */
+export function listFoodLots(rid: number, filters: {search?: string; available_at?: string; kind?: FoodLotKind; before?: string} = {}) {
+  return apiFetch<FoodLot[]>(`/api/v1/traceability/lots?${new URLSearchParams(filters)}`, rid);
+}
+
+/** Loads the registered ingredient targets for a prep or menu recipe. */
+export function getTraceRecipe(rid: number, kind: 'prep' | 'product', id: number, option: number) {
+  return apiFetch<TraceRecipe>(`/api/v1/traceability/recipes/${kind}/${id}?option_id=${option}`, rid);
+}
+
+/** Saves an observed event and its actual lot allocations atomically. */
+export function recordFoodLot(rid: number, entry: FoodLotEntry) {
+  return apiFetch<FoodLot>('/api/v1/traceability/lots', rid, {method: 'POST', body: JSON.stringify(entry)});
+}
+
+/** Reads the immutable relationships behind an inspection sheet. */
+export function getFoodLotReport(rid: number, id: number) {
+  return apiFetch<FoodLotReport>(`/api/v1/traceability/lots/${id}/report`, rid, { cache: 'no-store' });
+}
+
+/** Opens one local day of register entries and all their upstream evidence. */
+export function getDailyFoodReport(rid: number, day: string) {
+  return apiFetch<FoodLotReport>(`/api/v1/traceability/daily?date=${encodeURIComponent(day)}`, rid, { cache: 'no-store' });
+}

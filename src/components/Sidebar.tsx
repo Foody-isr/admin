@@ -171,6 +171,7 @@ export default function Sidebar({ restaurantId, restaurantName, moduleAccess, is
         { href: `${base}/kitchen/daily-operations`, labelKey: 'today' },
         { href: `${base}/kitchen/stock`, labelKey: 'stock', badge: lowStockCount },
         { href: `${base}/kitchen/prep`, labelKey: 'preparations', badge: lowPrepCount },
+        { href: `${base}/kitchen/traceability`, labelKey: 'traceTitle' },
         { href: `${base}/kitchen/suppliers`, labelKey: 'purchases' },
         { href: `${base}/kitchen/food-cost`, labelKey: 'costsAndMargins' },
       ],

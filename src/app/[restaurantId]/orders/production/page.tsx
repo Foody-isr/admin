@@ -574,6 +574,7 @@ export default function ProductionPage() {
                 {date && <DateStepper date={date} days={days} onChange={setDate} />}
                 <ActionsDropdown
                   actions={[
+                    ...(hasPermission('kitchen.view') || hasPermission('kitchen.manage') ? [{ label: t('traceTitle'), onClick: () => router.push(`/${restaurantId}/kitchen/traceability`) }] : []),
                     // Fullscreen + split views are desktop-only — they fight the
                     // phone's single-scroll model, so they're dropped on mobile.
                     ...(!isMobile && (view === 'courses' || productionTab === 'clients')

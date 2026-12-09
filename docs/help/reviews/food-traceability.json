@@ -1,0 +1,106 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/kitchen/supplies/page.tsx",
+      "sha256": "ead3e7493c9f1197c07b929a880cb078530a6ac8da18451dec45b7b3c61ff4d7",
+      "features": [
+        "kitchen-availability",
+        "kitchen-daily-operations",
+        "kitchen-food-cost",
+        "kitchen-preparations"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Adds a traceability link in the detail of a received line for kitchen managers. Receiving stock, import review and the other kitchen workflows retain their established controls.",
+      "baseSha256": "f5b4ac82d5c90f5fc6961e0e95f5ad780392cf17430b3c71f44d42d0b715b6a3"
+    },
+    {
+      "path": "src/app/[restaurantId]/orders/production/page.tsx",
+      "sha256": "947c0583a5fd3b4809da736eceeb2e57425d0e549d57034b7873c5e92d980260",
+      "features": [
+        "orders-managing-orders",
+        "orders-events"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Adds a kitchen-permission-scoped link in the production Actions menu. Existing order management and event planning operations use the same controls and data.",
+      "baseSha256": "496fef90c861488e39f6bb2110304a5e5842cb5d4587c49dd85918dc82433c22"
+    },
+    {
+      "path": "src/components/Sidebar.tsx",
+      "sha256": "cca658669aabd41c499beeeee3aa88ce57054daeda721c253e68cf5dbad372df",
+      "features": [
+        "billing",
+        "pos-payments",
+        "global-search",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Adds a single destination in the Kitchen navigation for the lot register. Other navigation links, permissions and destinations stay in their existing positions and sections.",
+      "baseSha256": "56bc0f39f0feaa9f78ef9a0edf3697103ada6438275ac7ed8f55cfb901ca0dc1"
+    },
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "472a890a8c485bc77e423ffbff009c362d4b4737e210bfd135d361bb0661f3f4",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "guest-ai-settings"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Adds separate types and request functions for the kitchen traceability register. All previously exported functions keep their existing signatures and request bodies.",
+      "baseSha256": "59ef2e74a0288527c4aff332a72e4f1bbd0087a9668df21f305adaeaec039bb1"
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "5c85f75b58efcacf50bbd6e5505319192526099bd3164b96b5f8ede46e12a237",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Includes the new traceability translation keys in each existing language dictionary. These features retain their existing keys and translated labels.",
+      "baseSha256": "f8c61218afddbd5075d62a6707b55a599f6d50fcf1d07bb95c96b149be704372"
+    },
+    {
+      "path": "src/app/[restaurantId]/kitchen/daily-operations/page.tsx",
+      "features": [
+        "kitchen-availability",
+        "kitchen-food-cost",
+        "kitchen-preparations",
+        "kitchen-stock-management"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Adds a dated traceability report link to the kitchen day header. The change only reads the selected day.",
+      "baseSha256": "fc18c7e6b99270866857a75eb755abd1a0fb9a60d9f0fc2d64ddbeac441a1811",
+      "sha256": "f8b865ba8fcf2ba68e410e41c5b55491416d89210cd51317dd5b5ce41ba17cca"
+    }
+  ]
+}
