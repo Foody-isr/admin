@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "043babf45c422b19f818ab1e15cf70cb1d9777d4",
+  "documentationRef": "9d85253aa2a3c2ecc99363b450cfa92730108003",
   "documentationRevision": "805973e153053d9c34daa95d14568d42ea06e10d53acf51f306fee84c3769888",
   "articles": {
     "getting-started/first-login": {
@@ -3520,13 +3520,13 @@
       ]
     },
     "src/app/[restaurantId]/settings/ai-assistant/AssistantPreview.tsx": {
-      "sha256": "cc40b88548284b92bf9e4eab67f5858fa1d2809720e4c233ec6bf3746e36b6e0",
+      "sha256": "b70b512854665e7d5538bcd92861f1399ba5ba653e44b98a94e1ecb532526740",
       "features": [
         "guest-ai-settings"
       ]
     },
     "src/app/[restaurantId]/settings/ai-assistant/copy.ts": {
-      "sha256": "07044d33e943136bdc0977c009d89ee8759ac9cf6fdf29f2d2c55eb9bbc006e8",
+      "sha256": "3ed62ca9ab0aa7367d876c67fd12b4f87484c649fb46adf60bbd7fa2258f2d67",
       "features": [
         "guest-ai-settings"
       ]

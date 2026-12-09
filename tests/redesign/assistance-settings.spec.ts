@@ -226,6 +226,46 @@ test('table assistance read-only settings remain named and copyable', async ({ p
   await expect(page.getByRole('switch').first()).toBeDisabled(); await expect(save(page)).toHaveCount(0); expect(state.writes).toHaveLength(0);
 });
 
+test('a failed preview keeps the service and preserves the next question for retry', async ({ page }) => {
+  const state = await install(page);
+  await page.route('**/api/v1/menu/menus?*', route => route.fulfill({ json: { menus: [{ id: 8, name: 'Carte du soir', web_enabled: true }] } }));
+  const requests: Array<{ message: string; order_type: string; menu_id: number }> = [];
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/ai-assistant/preview', async route => {
+    requests.push(route.request().postDataJSON());
+    if (requests.length === 2) await pending;
+    if (requests.length <= 2) return route.fulfill({ status: 503, json: { error: 'assistant unavailable', details: 'ai_error' } });
+    return route.fulfill({ json: { message: 'Avec plaisir !', can_add: false } });
+  });
+  await page.goto('/1/settings/ai-assistant');
+  await page.getByRole('tab', { name: 'Tester', exact: true }).click();
+  const preview = page.getByRole('region', { name: 'Aperçu sur votre carte' });
+  const field = preview.getByRole('textbox', { name: 'Demande à tester' });
+  const send = preview.getByRole('button', { name: 'Tester la demande' });
+  const error = preview.getByRole('alert');
+  await preview.getByRole('combobox', { name: 'Mode de commande' }).selectOption('dine_in');
+  await field.fill('Un dessert à partager ?');
+  await send.click();
+  await expect(error).toHaveText('L’assistant n’a pas pu répondre. Vous pouvez modifier la question ou la renvoyer.');
+  await expect(field).toHaveValue('Un dessert à partager ?');
+  await send.click();
+  await expect.poll(() => requests.length).toBe(2);
+  try {
+    await field.fill('Et une boisson pour la table ?');
+  } finally {
+    release();
+  }
+  await expect(error).toBeVisible();
+  await expect(field).toHaveValue('Et une boisson pour la table ?');
+  await send.click();
+  await expect(preview.getByText('Avec plaisir !', { exact: true })).toBeVisible();
+  await expect(error).toHaveCount(0);
+  expect(requests.map(body => body.message)).toEqual(['Un dessert à partager ?', 'Un dessert à partager ?', 'Et une boisson pour la table ?']);
+  expect(requests.every(body => body.order_type === 'dine_in' && body.menu_id === 8)).toBe(true);
+  expect(state.writes).toHaveLength(0);
+});
+
 test('configure and preview a pairing through the real settings API', async ({ page, request }) => {
   const base = process.env.FOODY_ASSISTANT_TEST_API;
   test.skip(!base, 'requires the disposable ordering assistant API');
