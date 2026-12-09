@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "4f774c1d3202777fbb6be18de2306cb870e72763",
-  "documentationRevision": "a3819c36d7f79aae7433c3755ad8472b3d737d50b0a0049feb36df2f09115d53",
+  "documentationRef": "50c77ad5f2aa8266c5c54c708a3d0d42d4430d01",
+  "documentationRevision": "9016a47d67df6b49d1769a4e3c58217de33c3776c9108e5f784e69020e715c8d",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -2358,6 +2358,25 @@
         "he": {
           "path": "src/content/help/he/kitchen/lot-traceability.mdx",
           "sha256": "6b28ab10a82b0980bf81ef8debec07b46a59812b149d04742a7a728b549b8c33"
+        }
+      }
+    },
+    "internal/owner-assistant": {
+      "feature": "owner-assistant",
+      "audience": "internal",
+      "status": "local-release-unverified",
+      "translations": {
+        "en": {
+          "path": "docs/help/internal/en/owner-assistant.md",
+          "sha256": "f43cec3e8753a19ccb4c42d4970c3bd1843da8fd0e856c2f40fb8151793d2c18"
+        },
+        "fr": {
+          "path": "docs/help/internal/fr/owner-assistant.md",
+          "sha256": "f3dc02e65602def31cd8bc0c3c194196381566f1fe6323597c912f92bb737854"
+        },
+        "he": {
+          "path": "docs/help/internal/he/owner-assistant.md",
+          "sha256": "6243ec5cd5a3c594216f15febde940c7b8f667d0568d95c167c6f8d69a5714fa"
         }
       }
     }
