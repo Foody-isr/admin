@@ -77,7 +77,10 @@ export function AssistantPreview({ rid, draft, active, disabled }: {
       }, controller.signal, delta => { if (!controller.signal.aborted) setPartial(value => value + delta); });
       if (!controller.signal.aborted) setTurns(previous => [...previous, { question: text, result: response }]);
     } catch {
-      if (!controller.signal.aborted) { setError(true); setQuestion(text); }
+      if (!controller.signal.aborted) {
+        setError(true);
+        setQuestion(draftQuestion => draftQuestion || text);
+      }
     } finally {
       if (!controller.signal.aborted) {
         current.current = null;
@@ -126,8 +129,8 @@ export function AssistantPreview({ rid, draft, active, disabled }: {
         <Input dir="auto" maxLength={1000} value={question} placeholder={copy.prompt} onChange={event => setQuestion(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); void run(); } }} />
       </Field>
+      {error && <p role="alert" className="text-sm text-[var(--danger-500)]">{copy.replyFailed}</p>}
       <Button type="button" variant="secondary" disabled={disabled || busy} onClick={() => void run()}>{busy ? t("loading") : copy.run}</Button>
-      {error && <p role="alert" className="text-sm text-[var(--danger-500)]">{t("loadFailed")}</p>}
       {turns.length > 0 && <Button type="button" variant="ghost" disabled={busy} onClick={() => { setTurns([]); setQuestion(""); setError(false); }}>{copy.restart}</Button>}
     </div>}
   </Section>;
