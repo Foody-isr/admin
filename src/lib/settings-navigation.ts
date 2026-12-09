@@ -21,6 +21,7 @@ export function settingsNavigation(restaurantId: number, showPrivateBilling = fa
       { href: `${base}/settings/branding`, labelKey: 'branding' },
       { href: `${base}/settings/language`, labelKey: 'language' },
       { href: `${base}/settings/notifications`, labelKey: 'notifications' },
+      { href: `${base}/settings/ai-account`, labelKey: 'aiAccountBilling' },
       { href: `${base}/settings/security`, labelKey: 'security' },
       ...(showPrivateBilling ? [{ href: `${base}/billing`, labelKey: 'billing', exact: true }] : []),
     ] },

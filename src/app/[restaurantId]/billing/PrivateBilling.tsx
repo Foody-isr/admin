@@ -62,7 +62,7 @@ export function FoodyBillingEntry({ rid, children }: { rid: number; children: Re
 
 const openStatus = new Set(['creating', 'pending', 'review']);
 const metricKeys = [
-  'openai_whisper_requests', 'anthropic_stock_input_tokens', 'anthropic_stock_output_tokens',
+  'openai_whisper_requests', 'openai_stock_input_tokens', 'openai_stock_output_tokens', 'anthropic_stock_input_tokens', 'anthropic_stock_output_tokens',
   'twilio_verify_sms_requests', 'anthropic_assistant_input_tokens', 'anthropic_assistant_output_tokens', 'whatsapp_order_messages',
 ];
 
