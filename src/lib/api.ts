@@ -10342,7 +10342,7 @@ export async function deleteReel(restaurantId: number, reelId: number): Promise<
 
 // ─── Menu Item AI Image Generator ───────────────────────────────────────────
 // Per-restaurant prompt templates + on-demand text-to-image and image-to-image
-// generation against gpt-image-1. Templates can include {{item_name}},
+// generation with the configured OpenAI account. Templates can include {{item_name}},
 // {{item_description}}, {{category}} placeholders rendered server-side.
 
 export interface MenuImagePrompt {
