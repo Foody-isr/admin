@@ -172,6 +172,7 @@ function SupplyDetailDrawer({ rid, supply, timeZone, onClose, onViewDocument }: 
 }) {
   const { t, locale } = useI18n();
   const { money } = useCurrency();
+  const { hasAnyPermission } = usePermissions();
   const [items, setItems] = useState<StockTransaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -194,7 +195,7 @@ function SupplyDetailDrawer({ rid, supply, timeZone, onClose, onViewDocument }: 
       </dl><p className="mt-4 text-sm text-fg-secondary">{t('suppliesValuationHint')}</p></Section>
       {loading ? <p role="status" className="py-10 text-center">{t('loading')}</p> : error ? <div role="alert" className="space-y-3"><p className="text-sm text-[var(--danger-500)]">{error}</p><Button variant="secondary" size="lg" onClick={() => setAttempt(value => value + 1)}>{t('retry')}</Button></div> : items.length === 0 ? <p role="status" className="py-10 text-center text-sm">{t('noItems')}</p> : <>
         <DataTable><DataTableHead>{['name', 'quantity', 'unit', 'unitCost', 'supplyTotal'].map(key => <DataTableHeadCell key={key}>{t(key)}</DataTableHeadCell>)}</DataTableHead><DataTableBody>{items.map((item, index) => <DataTableRow key={item.id} index={index}>
-          <DataTableCell mobilePrimary><bdi>{item.stock_item?.name || '—'}</bdi></DataTableCell><DataTableCell mobileLabel={t('quantity')}><bdi>{item.quantity_delta}</bdi></DataTableCell><DataTableCell mobileLabel={t('unit')}><bdi>{item.stock_item?.unit || '—'}</bdi></DataTableCell>
+          <DataTableCell mobilePrimary><bdi>{item.stock_item?.name || '—'}</bdi>{item.type === 'receive' && hasAnyPermission('kitchen.manage') && <Link className="block py-1 text-sm underline" href={`/${rid}/kitchen/traceability?delivery=${encodeURIComponent(supply.batch_id)}&line=${item.id}`}>{t('traceAttach')}</Link>}</DataTableCell><DataTableCell mobileLabel={t('quantity')}><bdi>{item.quantity_delta}</bdi></DataTableCell><DataTableCell mobileLabel={t('unit')}><bdi>{item.stock_item?.unit || '—'}</bdi></DataTableCell>
           <DataTableCell mobileLabel={t('unitCost')}><bdi>{money(item.stock_item?.cost_per_unit || 0)}</bdi></DataTableCell><DataTableCell mobileLabel={t('supplyTotal')}><bdi>{money(item.quantity_delta * (item.stock_item?.cost_per_unit || 0))}</bdi></DataTableCell>
         </DataTableRow>)}</DataTableBody></DataTable>
         <p className="text-xs text-fg-secondary">{t('totalUnits')} : <bdi>{totalUnits.toFixed(2)}</bdi>. {t('suppliesQuantityHint')}</p>

@@ -779,6 +779,11 @@ export default function DailyOperationsPage() {
           <p>{t("kwWorkspaceSubtitle")}</p>
         </div>
         <div className={styles.headerActions}>
+          {hasAnyPermission("kitchen.view", "kitchen.manage") && (
+            <Link className={styles.textButton} href={`/${rid}/kitchen/traceability?day=${formatDate(selectedDate)}`}>
+              <FileTextIcon size={16} /> {t("traceDayReportLink")}
+            </Link>
+          )}
           {hasAnyPermission("kitchen.data_manage") && <Link className={styles.textButton} href={`/${rid}/kitchen/data`}>{t("kdTitle")}</Link>}
 
           <div className={styles.date}>

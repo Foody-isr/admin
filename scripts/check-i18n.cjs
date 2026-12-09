@@ -33,11 +33,18 @@ function localeBounds(text) {
 }
 
 const bounds = localeBounds(src);
-const keyDef = /^\s{4,}([A-Za-z0-9_]+):\s/gm;
+const kitchenCopy = fs.readFileSync(path.join(ROOT, 'src/lib/traceability-i18n.ts'), 'utf8');
+const kitchenBounds = localeBounds(kitchenCopy);
+const keyDef = /^[ \t]{4,}([A-Za-z0-9_]+):\s/gm;
 const localeKeys = {};
 for (const loc of LOCALES) {
   const [s, e] = bounds[loc];
-  const block = src.slice(s, e);
+  const mainBlock = src.slice(s, e);
+  if (!mainBlock.includes(`...traceabilityCopy.${loc},`)) {
+    throw new Error(`Kitchen traceability translations are not registered for ${loc}`);
+  }
+  const [start, end] = kitchenBounds[loc];
+  const block = mainBlock + '\n' + kitchenCopy.slice(start, end);
   const keys = new Set();
   let m;
   while ((m = keyDef.exec(block)) !== null) keys.add(m[1]);

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "11fade99c2161cf90ce50ab1c87d0febe6c698aa",
-  "documentationRevision": "5867793d7cececee08506c2bc532de8752c3ed94046b297ad8e986bd4c76b8f0",
+  "documentationRef": "043babf45c422b19f818ab1e15cf70cb1d9777d4",
+  "documentationRevision": "805973e153053d9c34daa95d14568d42ea06e10d53acf51f306fee84c3769888",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -278,15 +278,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/kitchen/daily-operations.mdx",
-          "sha256": "c2adcde2532d6820dd0398d2ede9a0bed115c1a951ea28c6c19c31d8cbd5beb1"
+          "sha256": "95d7feb19bd6148365141c19d76b224164ae9de6be073ebd4beb378c4babe8c4"
         },
         "fr": {
           "path": "src/content/help/fr/kitchen/daily-operations.mdx",
-          "sha256": "0f23da4cf40f280bf2579cfe674f3d7287e10730df7e099118eca49e55a48a2d"
+          "sha256": "41ee94097a4d21bc9314cea7be51f503fe1a3f88dffcda60b89f47bc6b71b1ef"
         },
         "he": {
           "path": "src/content/help/he/kitchen/daily-operations.mdx",
-          "sha256": "5e0ee60effa6e5180509ea585613184afb2444dd4334363d34ea63c9cebdf620"
+          "sha256": "cd2ace36aadab9e91e99bcdbd631f8bdc80f66d0e9273e2f1672738b81658dc2"
         }
       }
     },
@@ -335,15 +335,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/kitchen/stock-management.mdx",
-          "sha256": "18ab086d93dc08d51ace1524b782593eca18f88ddd6bee2bdf1106394550fda0"
+          "sha256": "5fa8abd9013f16da24ae79366a9b54adc48970efcc0ca0e23948188ca272b822"
         },
         "fr": {
           "path": "src/content/help/fr/kitchen/stock-management.mdx",
-          "sha256": "8603c286924477d13a4b130d72585686e28b1a001a6a71abd2f2001ea7e2be47"
+          "sha256": "fd14f554899c1d8f99b46e978cccd902be8d951dc4ed0bd4a86efc44e7bbfb90"
         },
         "he": {
           "path": "src/content/help/he/kitchen/stock-management.mdx",
-          "sha256": "a309d33dd694953464850fcdc5d3e14bbea9a5314de91a535fa319c232c26ca6"
+          "sha256": "82b140f471c6ca46672b54cef64ce2b710c3d102bcb7e8078db095da92d9ed10"
         }
       }
     },
@@ -753,15 +753,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/production-planning.mdx",
-          "sha256": "c8cb102c57bfd84e98d2df9a1462c4835482ef9779dcccedb24acaf7fda12f01"
+          "sha256": "c9bae8d1e9be2287c543d3417fec592a156d1d9cbebd7c271e8ab75acf9b9899"
         },
         "fr": {
           "path": "src/content/help/fr/orders/production-planning.mdx",
-          "sha256": "88ed01835745b92f31bf419b48ad8de57d0a5fdf633517aff6a378ba6100ef1e"
+          "sha256": "a2b2cdddb32e9e20211d12210b6de347f4fceb08b0c6f451954c2ae5f33c0bee"
         },
         "he": {
           "path": "src/content/help/he/orders/production-planning.mdx",
-          "sha256": "e7c4895595ba91cb5c041c3d4603cb8ca094ee4daf1ee3e5aa14d48f9f2024e0"
+          "sha256": "174619776647f4003a693900fd59d968f3df3b803db37a438ffe708c65a07303"
         }
       }
     },
@@ -962,15 +962,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/kitchen/delivery-note-import.mdx",
-          "sha256": "64fce26a4c58144cf78a63f84e8284068343d3eca7a5fa827d56149f59f6f2a5"
+          "sha256": "d9948aef2bb105aeafaf03777bd7a6d62ca503db0d6c62b17b82bafab551ce51"
         },
         "fr": {
           "path": "src/content/help/fr/kitchen/delivery-note-import.mdx",
-          "sha256": "63b9875c5c595033670e66fe92289ac5e5d3eb20775563b5cc97ef7305daeab0"
+          "sha256": "f478218934206026812d6899bc0f0c469a51252e375ece878507f40a696de51a"
         },
         "he": {
           "path": "src/content/help/he/kitchen/delivery-note-import.mdx",
-          "sha256": "36b12fcee28fd6da23e8c80cb9e15cd2f765be909c6975c04d106852257a0ab2"
+          "sha256": "2f33cae060bbc44a46ebe5e4d2b62b7b28ac4fa0104b6460557aed04b4e0c96c"
         }
       }
     },
@@ -1323,15 +1323,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/guest-order-assistant.mdx",
-          "sha256": "65a816aa72608a9c4c22d2733050abacfba336a1733dcfea54517254ac1a54cf"
+          "sha256": "5652554e7adf0a89108fbef80980fc7c9ed32fa576f2c1eebcddd8fd61d44ca0"
         },
         "fr": {
           "path": "src/content/help/fr/settings/guest-order-assistant.mdx",
-          "sha256": "da4596ef2bf309535a1ff257fdb65a10b1a16a11749b25af12378473f15b1311"
+          "sha256": "3b992068205c235c24d7d4ec1cbf6028f289065fec8663c2ba08a3d48380238a"
         },
         "he": {
           "path": "src/content/help/he/settings/guest-order-assistant.mdx",
-          "sha256": "d220ffc366959b2d536e045c98ac78051ee5a7aa5957eecab9bec3eefa8fad50"
+          "sha256": "13416e5d4dce4b1699659c02721aca884c578197981ded1ce1c03ba5fdfa7ee6"
         }
       }
     },
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/ordering-assistant.mdx",
-          "sha256": "373e2c8cbac5e53347f4460fd89069c80dbee73533327131c9cbd51afdc6ac89"
+          "sha256": "ee3468f6b493d2aeb96f7a477bbb88b50718a27fd8602ce2150a9fd3d047df7c"
         },
         "fr": {
           "path": "src/content/help/fr/guest/ordering-assistant.mdx",
-          "sha256": "7479cdb180d35fd898ed395d0ece82cdd6c62de89422044657e1bc14ec331114"
+          "sha256": "9e05de214ad2fac5cbabfc4b72bc7c39fd1d8f4e98317af6ca7894f48a651dd3"
         },
         "he": {
           "path": "src/content/help/he/guest/ordering-assistant.mdx",
-          "sha256": "a544a677d7d6cc09ee4b935e0e10cb3e55cf1267306650c960b1be65d3412ff4"
+          "sha256": "4c61d581bf90c271df3ad83f087285dc9e79b9e4f08a7568f8f42ac10c848159"
         }
       }
     },
@@ -2341,6 +2341,25 @@
           "sha256": "877800854b8844743e787df1ba790f64931df8353aa7a465636bfddeb3ffe891"
         }
       }
+    },
+    "kitchen/lot-traceability": {
+      "feature": "kitchen-lot-traceability",
+      "audience": "public",
+      "status": "local-release-unverified",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/kitchen/lot-traceability.mdx",
+          "sha256": "fd0acfc9f7f1ecc1d16a9883adecdc6260adfa05479efe0295f72b357e38ae1f"
+        },
+        "fr": {
+          "path": "src/content/help/fr/kitchen/lot-traceability.mdx",
+          "sha256": "244b175bd90031576c75a8d999957a0c834166f9da54476285ad6177cdfca66a"
+        },
+        "he": {
+          "path": "src/content/help/he/kitchen/lot-traceability.mdx",
+          "sha256": "6b28ab10a82b0980bf81ef8debec07b46a59812b149d04742a7a728b549b8c33"
+        }
+      }
     }
   },
   "sources": {
@@ -2597,13 +2616,14 @@
       ]
     },
     "src/app/[restaurantId]/kitchen/daily-operations/page.tsx": {
-      "sha256": "fc18c7e6b99270866857a75eb755abd1a0fb9a60d9f0fc2d64ddbeac441a1811",
+      "sha256": "f8b865ba8fcf2ba68e410e41c5b55491416d89210cd51317dd5b5ce41ba17cca",
       "features": [
         "kitchen-availability",
         "kitchen-daily-operations",
         "kitchen-food-cost",
         "kitchen-preparations",
-        "kitchen-stock-management"
+        "kitchen-stock-management",
+        "kitchen-lot-traceability"
       ]
     },
     "src/app/[restaurantId]/kitchen/data/page.tsx": {
@@ -2995,14 +3015,39 @@
       ]
     },
     "src/app/[restaurantId]/kitchen/supplies/page.tsx": {
-      "sha256": "f5b4ac82d5c90f5fc6961e0e95f5ad780392cf17430b3c71f44d42d0b715b6a3",
+      "sha256": "ead3e7493c9f1197c07b929a880cb078530a6ac8da18451dec45b7b3c61ff4d7",
       "features": [
         "kitchen-availability",
         "kitchen-daily-operations",
         "kitchen-food-cost",
         "kitchen-preparations",
         "kitchen-stock-management",
-        "delivery-import"
+        "delivery-import",
+        "kitchen-lot-traceability"
+      ]
+    },
+    "src/app/[restaurantId]/kitchen/traceability/EntryForm.tsx": {
+      "sha256": "5218b5a3f702ebfbde2df52d42666fbdc981322292148a3dd70557acc2982975",
+      "features": [
+        "kitchen-lot-traceability"
+      ]
+    },
+    "src/app/[restaurantId]/kitchen/traceability/LotReport.tsx": {
+      "sha256": "31d2919e8410a1636611a22a87b6e3f53af97cecf8e845a7d7e3437e0a0adc36",
+      "features": [
+        "kitchen-lot-traceability"
+      ]
+    },
+    "src/app/[restaurantId]/kitchen/traceability/fields.tsx": {
+      "sha256": "c5a0f4336c6cbb1b86c1b306b5d92ec463b3c8ac34b1be2f464f1e0e7cec8630",
+      "features": [
+        "kitchen-lot-traceability"
+      ]
+    },
+    "src/app/[restaurantId]/kitchen/traceability/page.tsx": {
+      "sha256": "acf2f99b790870ddaee47510ee469280a2a8d04dad4e7da313260cba8eb7fc24",
+      "features": [
+        "kitchen-lot-traceability"
       ]
     },
     "src/app/[restaurantId]/kitchen/units/page.tsx": {
@@ -3364,11 +3409,12 @@
       ]
     },
     "src/app/[restaurantId]/orders/production/page.tsx": {
-      "sha256": "496fef90c861488e39f6bb2110304a5e5842cb5d4587c49dd85918dc82433c22",
+      "sha256": "947c0583a5fd3b4809da736eceeb2e57425d0e549d57034b7873c5e92d980260",
       "features": [
         "orders-managing-orders",
         "production",
-        "orders-events"
+        "orders-events",
+        "kitchen-lot-traceability"
       ]
     },
     "src/app/[restaurantId]/restaurant/floor-plans/[planId]/editor.module.css": {
@@ -4132,13 +4178,14 @@
       ]
     },
     "src/components/Sidebar.tsx": {
-      "sha256": "56bc0f39f0feaa9f78ef9a0edf3697103ada6438275ac7ed8f55cfb901ca0dc1",
+      "sha256": "cca658669aabd41c499beeeee3aa88ce57054daeda721c253e68cf5dbad372df",
       "features": [
         "billing",
         "pos-payments",
         "global-search",
         "payments-transactions",
-        "customers-loyalty-program"
+        "customers-loyalty-program",
+        "kitchen-lot-traceability"
       ]
     },
     "src/components/StatusPill.tsx": {
@@ -7118,7 +7165,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "59ef2e74a0288527c4aff332a72e4f1bbd0087a9668df21f305adaeaec039bb1",
+      "sha256": "4582dc884f781b9661e00b451a75a17b36fd18c78d2ccb9c4a2fb69bf3295b7b",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7136,7 +7183,8 @@
         "orders-events",
         "payments-transactions",
         "customers-loyalty-program",
-        "customers-wallet-studio"
+        "customers-wallet-studio",
+        "kitchen-lot-traceability"
       ]
     },
     "src/lib/ashrait-card-receipt.ts": {
@@ -7355,7 +7403,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "f8c61218afddbd5075d62a6707b55a599f6d50fcf1d07bb95c96b149be704372",
+      "sha256": "5c85f75b58efcacf50bbd6e5505319192526099bd3164b96b5f8ede46e12a237",
       "features": [
         "account-access",
         "customers-profiles",
@@ -7376,7 +7424,8 @@
         "stancer-cash-guarantee",
         "payments-transactions",
         "customers-loyalty-program",
-        "customers-wallet-studio"
+        "customers-wallet-studio",
+        "kitchen-lot-traceability"
       ]
     },
     "src/lib/israel-cities.ts": {
@@ -8116,6 +8165,13 @@
       "sha256": "d99246d15f4e511bcc7744d3e53ac71c2517e7f34a361f14ca1246bd2b222fcc",
       "features": [
         "shared-runtime"
+      ]
+    },
+    "src/lib/traceability-i18n.ts": {
+      "sha256": "f7b677c48ed8b883f055ac205d1d9a379b8c0bfa534d50bd547016a29963d087",
+      "features": [
+        "shared-runtime",
+        "kitchen-lot-traceability"
       ]
     },
     "src/lib/transactions.ts": {
@@ -9884,7 +9940,8 @@
         "kitchen-daily-operations",
         "kitchen-food-cost",
         "kitchen-preparations",
-        "kitchen-stock-management"
+        "kitchen-stock-management",
+        "kitchen-lot-traceability"
       ],
       "route": "/[restaurantId]/kitchen/daily-operations"
     },
@@ -9898,7 +9955,8 @@
         "kitchen-daily-operations",
         "kitchen-food-cost",
         "kitchen-preparations",
-        "kitchen-stock-management"
+        "kitchen-stock-management",
+        "kitchen-lot-traceability"
       ],
       "labels": [
         "addSupply",
@@ -10029,6 +10087,7 @@
         "syncFoodyPOS",
         "today",
         "todayPhases",
+        "traceDayReportLink",
         "unknownSupplier",
         "viewPreparations"
       ],
@@ -11396,7 +11455,8 @@
         "kitchen-food-cost",
         "kitchen-preparations",
         "kitchen-stock-management",
-        "delivery-import"
+        "delivery-import",
+        "kitchen-lot-traceability"
       ],
       "route": "/[restaurantId]/kitchen/supplies"
     },
@@ -11411,7 +11471,8 @@
         "kitchen-food-cost",
         "kitchen-preparations",
         "kitchen-stock-management",
-        "delivery-import"
+        "delivery-import",
+        "kitchen-lot-traceability"
       ],
       "labels": [
         "actions",
@@ -11447,6 +11508,7 @@
         "suppliesValuationHint",
         "supplyTotal",
         "totalUnits",
+        "traceAttach",
         "unit",
         "unitCost",
         "unknownSupplier",
@@ -11458,6 +11520,138 @@
       ],
       "actions": [
         "removeDraft"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/kitchen/traceability/EntryForm.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/[restaurantId]/kitchen/traceability/EntryForm.tsx",
+      "line": 1,
+      "features": [
+        "kitchen-lot-traceability"
+      ],
+      "labels": [
+        "cancel",
+        "no",
+        "notes",
+        "quantity",
+        "remove",
+        "retry",
+        "selectItem",
+        "supplier",
+        "traceAllergens",
+        "traceAutoExpiry",
+        "traceAvailable",
+        "traceChooseLot",
+        "traceDestination",
+        "traceDisposition",
+        "traceDocument",
+        "traceEmptySources",
+        "traceEntryMode",
+        "traceExpiry",
+        "traceExpiryHint",
+        "traceExpiryShort",
+        "traceFinal",
+        "traceLabelExpiry",
+        "traceLabelLot",
+        "traceNoRecipe",
+        "tracePieces",
+        "traceSiteTime",
+        "traceSource",
+        "traceSplit",
+        "traceTarget",
+        "traceTemperature",
+        "traceUnrecorded",
+        "traceVariant",
+        "traceWhen",
+        "trace_",
+        "trace_prep",
+        "yes"
+      ],
+      "actions": [
+        "loadError",
+        "save"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/kitchen/traceability/LotReport.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/[restaurantId]/kitchen/traceability/LotReport.tsx",
+      "line": 1,
+      "features": [
+        "kitchen-lot-traceability"
+      ],
+      "labels": [
+        "close",
+        "notes",
+        "traceAllergens",
+        "traceApproval",
+        "traceComplete",
+        "traceCondition",
+        "traceDocument",
+        "traceEvidence",
+        "traceExpiryShort",
+        "traceGenerated",
+        "traceKitchenPending",
+        "traceNoUse",
+        "tracePrint",
+        "traceReceiptChecks",
+        "traceTarget",
+        "traceTemperature",
+        "traceUnrecorded",
+        "traceWeighing",
+        "trace_",
+        "trace_receipt"
+      ],
+      "actions": []
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/kitchen/traceability/fields.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/[restaurantId]/kitchen/traceability/fields.tsx",
+      "line": 1,
+      "features": [
+        "kitchen-lot-traceability"
+      ],
+      "labels": [
+        "tracePieces",
+        "trace_error"
+      ],
+      "actions": []
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/kitchen/traceability/page.tsx:next-page:1",
+      "kind": "next-page",
+      "source": "src/app/[restaurantId]/kitchen/traceability/page.tsx",
+      "line": 1,
+      "features": [
+        "kitchen-lot-traceability"
+      ],
+      "route": "/[restaurantId]/kitchen/traceability"
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/kitchen/traceability/page.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/[restaurantId]/kitchen/traceability/page.tsx",
+      "line": 1,
+      "features": [
+        "kitchen-lot-traceability"
+      ],
+      "labels": [
+        "loading",
+        "retry",
+        "search",
+        "traceAccounting",
+        "traceDaily",
+        "traceDay",
+        "traceMore",
+        "traceRegister",
+        "traceSearch",
+        "traceTitle",
+        "trace_"
+      ],
+      "actions": [
+        "openReport"
       ]
     },
     {
@@ -12899,7 +13093,8 @@
       "features": [
         "orders-managing-orders",
         "production",
-        "orders-events"
+        "orders-events",
+        "kitchen-lot-traceability"
       ],
       "route": "/[restaurantId]/orders/production"
     },
@@ -12911,7 +13106,8 @@
       "features": [
         "orders-managing-orders",
         "production",
-        "orders-events"
+        "orders-events",
+        "kitchen-lot-traceability"
       ],
       "labels": [
         "productionDisplay",
@@ -12945,6 +13141,7 @@
         "refresh",
         "retry",
         "saleStockError",
+        "traceTitle",
         "workspaceLoadError"
       ],
       "actions": [
@@ -16103,7 +16300,8 @@
         "pos-payments",
         "global-search",
         "payments-transactions",
-        "customers-loyalty-program"
+        "customers-loyalty-program",
+        "kitchen-lot-traceability"
       ],
       "labels": [
         "close",
@@ -27373,7 +27571,8 @@
         "orders-events",
         "payments-transactions",
         "customers-loyalty-program",
-        "customers-wallet-studio"
+        "customers-wallet-studio",
+        "kitchen-lot-traceability"
       ],
       "labels": [],
       "actions": [
