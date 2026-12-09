@@ -1,0 +1,42 @@
+{
+  "reviewedAt": "2026-12-09",
+  "scope": "Carte and group names before publication",
+  "files": [
+    {
+      "path": "src/components/menu/publication/CarteEditor.tsx",
+      "sha256": "f35280283b35910a5630962389e3d6c546c6ef366199390c2c4c3fc6ed917761",
+      "baseSha256": "45a7de35ab50768773ee1c55bef9b0eaa9dc25b495f8488b66277ff227f1c6c8",
+      "disposition": "no-user-impact",
+      "features": [
+        "orders-events"
+      ],
+      "reason": "The publish action opens the carte or group name field when required. Event-order eligibility uses its existing checkbox and scoped save endpoint."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "f8c61218afddbd5075d62a6707b55a599f6d50fcf1d07bb95c96b149be704372",
+      "baseSha256": "0a177aaad32b5a995821dbfda5fac84e5080c7640cc2848e8d8268ae3657ba4b",
+      "disposition": "no-user-impact",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program"
+      ],
+      "reason": "The two new translation keys explain the required name in the carte or group settings. Each listed feature uses separate translation keys and its published procedure remains accurate."
+    }
+  ]
+}
