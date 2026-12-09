@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "1ec005f0f70de873e92fc83f79018c7c305928bf",
-  "documentationRevision": "019d95ae29870ae2408a2529fbca771958e92fdf872c79f836ef16a0dfeff2b2",
+  "documentationRef": "b68338c95b47c990008d469e93df9a60a04562f5",
+  "documentationRevision": "c1a86d726196fbfbadcd905d4b64a2b3f25fe526d107f3a55498c286d5235c53",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -886,15 +886,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/menu/import-and-images.mdx",
-          "sha256": "da36a582763a890241cc3f881bd9937c0aeb7e76fd1842b8efb7b64c02960031"
+          "sha256": "92e883405e4350748a2980627d54b2aea7e81f2dc11bb79546d42382dd123ddb"
         },
         "fr": {
           "path": "src/content/help/fr/menu/import-and-images.mdx",
-          "sha256": "d25afacc2caba68842d8e57944c2a1227061cd872731df0195239ce3b0c37598"
+          "sha256": "a4d120cb436c12111a8fd0e9e6e22c237a227fb1e21e02c7d2d13bd33e5a955e"
         },
         "he": {
           "path": "src/content/help/he/menu/import-and-images.mdx",
-          "sha256": "fbcd95dac4b1b5ecdb698c41fef593b50eb1ecadb5d19bac9929f7fabdcdcdec"
+          "sha256": "b46f9dfcd5950112ce7480c6d41e425b7b580a9c10e4d81d3c325ae27b42b739"
         }
       }
     },
@@ -1931,15 +1931,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/catalog-and-assets.md",
-          "sha256": "738ff4603dcfa099586e4648323be78003613b6ceb75adeccbe40e901f49359f"
+          "sha256": "bfbb8ec9683d8e3941faea54677aec5b5f4cc4325684057e082cb8225b784163"
         },
         "fr": {
           "path": "docs/help/internal/fr/catalog-and-assets.md",
-          "sha256": "cfd57d19d73dd66f45a5c4f66722329cb8b8a91c4d2df7072acfd6257d451ec2"
+          "sha256": "53fe749dbc54d178a2aa93493fb9359b019495b498aaa8fcf1f5bd9911e581f8"
         },
         "he": {
           "path": "docs/help/internal/he/catalog-and-assets.md",
-          "sha256": "625e945e1fe305bbd803cbbbcebbd24bdd41f966525468dc1fe9f5bdf9aa4c65"
+          "sha256": "ff433e526c6e379df8f0c9ea3a4973cb32628574ea0e5241d8a58855dd6bf585"
         }
       }
     },
@@ -7190,7 +7190,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "537f1dda7ca055e48c9db583a832311c9ce8d1a9f988b021fc72eb245ef9b5d5",
+      "sha256": "7a6fe3a105339689a39f068c948aae3c354a4c77300061baada8ad3b4e476d15",
       "features": [
         "customers-profiles",
         "menu-subgroups",
