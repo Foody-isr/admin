@@ -471,6 +471,55 @@ test("a nonrotating carte with no changes keeps Publish disabled", async ({ page
   expect(f.writes).toEqual([]);
 });
 
+test("Publish opens the unnamed group from a saved series draft", async ({ page }) => {
+  const f = await install(page);
+  f.menu.publication_enabled = true;
+  await page.goto(`/1/menu/menus/${f.menu.id}`);
+  await page.getByRole("button", { name: "Ajouter", exact: true }).first().click();
+  await page.getByRole("menuitem", { name: "Ajouter un groupe", exact: true }).click();
+  const groupSettings = page.getByRole("dialog", { name: "Paramètres du groupe" });
+  await groupSettings.getByRole("button", { name: "Fermer", exact: true }).first().click();
+  await header(page).getByRole("button", { name: "Enregistrer le brouillon" }).click();
+  await expect(header(page).getByRole("status")).toHaveText("Brouillon enregistré");
+  await page.reload();
+
+  const publish = page.locator("[data-carte-editor-footer]").getByRole("button", { name: "Publier", exact: true });
+  await publish.click();
+  const groupName = groupSettings.getByRole("textbox", { name: "Nom", exact: true });
+  await expect(groupName).toBeFocused();
+  await expect(groupName).toHaveAccessibleDescription("Renseignez un nom pour publier ce groupe.");
+  expect(f.writes).toEqual(["draft"]);
+
+  await groupName.fill("Desserts");
+  await groupSettings.getByRole("button", { name: "Fermer", exact: true }).first().click();
+  await publish.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier" }).click();
+  await expect(header(page).getByRole("status")).toHaveText("Publiée");
+  expect(f.writes).toEqual(["draft", "draft", "publish"]);
+  expect(f.docs.get(f.key).payload.groups.map(({ name }: { name: string }) => name)).toEqual(["Plats", "Desserts"]);
+});
+
+test("Publish opens the carte settings when the name contains only spaces", async ({ page }) => {
+  const f = await install(page);
+  await page.goto(`/1/menu/menus/${f.menu.id}`);
+  await rename(page, "   ");
+  const publish = header(page).getByRole("button", { name: "Publier", exact: true });
+  await publish.click();
+  const settings = page.getByRole("dialog", { name: "Paramètres de la carte" });
+  const name = settings.getByRole("textbox", { name: "Nom", exact: true });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAccessibleDescription("Renseignez un nom pour publier cette carte.");
+  expect(f.writes).toEqual([]);
+
+  await name.fill("Carte du midi");
+  await settings.getByRole("button", { name: "Fermer", exact: true }).click();
+  await publish.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Publier" }).click();
+  await expect(header(page).getByRole("status")).toHaveText("Publiée");
+  expect(f.writes).toEqual(["draft", "publish"]);
+  expect(f.publishedName).toBe("Carte du midi");
+});
+
 test("private save, preview and explicit publication are separate", async ({
   page,
 }) => {
