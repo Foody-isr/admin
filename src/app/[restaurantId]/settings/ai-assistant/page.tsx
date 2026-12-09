@@ -11,6 +11,7 @@ import { Badge, Button, ConfirmDialog, Field, NumberField, PageHead, Section, Se
 import { AssistantCatalogEditor } from './AssistantCatalogEditor';
 import { AssistantPreview } from './AssistantPreview';
 import { assistantSettingsCopy } from './copy';
+import ProviderAccount from './ProviderAccount';
 
 type Draft = Required<Pick<RestaurantSettings, 'ai_assistant_enabled' | 'ai_assistant_upsell' | 'ai_assistant_auto_order' | 'ai_assistant_guidance' | 'ai_assistant_aliases' | 'ai_assistant_pairings' | 'ai_assistant_faq' | 'ai_assistant_trigger' | 'ai_assistant_trigger_delay' | 'ai_assistant_catalog'>>;
 const TEXT_FIELDS = [
@@ -49,7 +50,7 @@ function AssistantWorkspace({ rid }: { rid: number }) {
   const { t, locale, direction } = useI18n();
   const copy = assistantSettingsCopy(locale);
   const router = useRouter();
-  const { hasAnyPermission } = usePermissions();
+  const { hasAnyPermission, isOwner } = usePermissions();
   const canEdit = hasAnyPermission('settings.edit');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [baseline, setBaseline] = useState<Draft | null>(null);
@@ -173,6 +174,7 @@ function AssistantWorkspace({ rid }: { rid: number }) {
       {saveError && <p role="alert" className="text-sm text-[var(--danger-500)]">{t('saveFailed')}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5"><p role="status" className="text-sm text-[var(--fg-muted)]">{t(saving ? 'saving' : dirty ? 'settingsUnsaved' : saved ? 'saved' : 'settingsUnchanged')}</p>{canEdit && <div className="flex gap-2"><Button type="button" variant="secondary" disabled={!dirty || saving} onClick={() => setLeaving('reset')}>{t('reset')}</Button><Button type="submit" disabled={!dirty || saving}>{t(saving ? 'saving' : 'saveChanges')}</Button></div>}</div>
     </form>}
+    {draft && section === 'service' && <ProviderAccount key={rid} rid={rid} owner={isOwner} />}
     <ConfirmDialog open={leaving !== null} onOpenChange={open => { if (!open) setLeaving(null); }} title={t('discardUnsavedChanges')} confirmLabel={t('discardChanges')} cancelLabel={t('cancel')} onConfirm={() => { const target = leaving; setLeaving(null); setDraft(baseline); setSaveError(false); setSaved(false); if (target && target !== 'reset') router.push(target); }} />
   </div>;
 }

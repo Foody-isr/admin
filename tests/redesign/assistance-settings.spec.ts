@@ -348,3 +348,33 @@ test('configure and preview a pairing through the real settings API', async ({ p
     source_item_id: fixture.dish_id, item_id: fixture.lemon_id, alcohol_free: true,
   });
 });
+
+test('owner switches the ordering assistant from a Foody demo to a restaurant key', async ({ page }) => {
+  await install(page);
+  let paidByRestaurant = false;
+  const writes: unknown[] = [];
+  await page.route('**/api/v1/restaurants/1/ai-provider', async route => {
+    if (route.request().method() === 'PUT') {
+      const body = route.request().postDataJSON();
+      writes.push(body);
+      paidByRestaurant = body.provider === 'anthropic';
+    }
+    await route.fulfill({ json: { provider: paidByRestaurant ? 'anthropic' : '', openai_configured: false,
+      anthropic_configured: paidByRestaurant, demo_enabled: true, source: paidByRestaurant ? 'restaurant' : 'foody',
+      effective_provider: paidByRestaurant ? 'anthropic' : 'openai' } });
+  });
+  await page.goto('/1/settings/ai-assistant');
+  await page.getByText('Compte IA et facturation', { exact: true }).click();
+  await expect(page.getByText('Démo prise en charge par Foody · OpenAI')).toBeVisible();
+  await page.getByLabel('Fournisseur du restaurant').selectOption('anthropic');
+  const secret = page.getByLabel('Clé API · Anthropic');
+  await expect(secret).toHaveAttribute('type', 'password');
+  await secret.fill('sk-ant-synthetic-restaurant');
+  await page.getByRole('button', { name: 'Enregistrer le compte IA' }).click();
+  await expect(page.getByText('Facturation au restaurant · Claude (Anthropic)')).toBeVisible();
+  await expect(secret).toHaveValue('');
+  expect(writes).toEqual([{ provider: 'anthropic', anthropic_key: 'sk-ant-synthetic-restaurant' }]);
+  await page.getByLabel('Fournisseur du restaurant').selectOption('');
+  await page.getByRole('button', { name: 'Enregistrer le compte IA' }).click();
+  await expect(page.getByText('Démo prise en charge par Foody · OpenAI')).toBeVisible();
+});
