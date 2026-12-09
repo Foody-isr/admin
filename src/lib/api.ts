@@ -12267,25 +12267,25 @@ export interface FoodLotReport {
 
 /** Lists registered lots or the lots eligible at a site-local production time. */
 export function listFoodLots(rid: number, filters: {search?: string; available_at?: string; kind?: FoodLotKind; before?: string} = {}) {
-  return apiFetch<FoodLot[]>(`/api/v1/traceability/lots?${new URLSearchParams(filters)}`, rid);
+  return apiFetch<FoodLot[]>(`/api/v1/kitchen/traceability/lots?${new URLSearchParams(filters)}`, rid);
 }
 
 /** Loads the registered ingredient targets for a prep or menu recipe. */
 export function getTraceRecipe(rid: number, kind: 'prep' | 'product', id: number, option: number) {
-  return apiFetch<TraceRecipe>(`/api/v1/traceability/recipes/${kind}/${id}?option_id=${option}`, rid);
+  return apiFetch<TraceRecipe>(`/api/v1/kitchen/traceability/recipes/${kind}/${id}?option_id=${option}`, rid);
 }
 
 /** Saves an observed event and its actual lot allocations atomically. */
 export function recordFoodLot(rid: number, entry: FoodLotEntry) {
-  return apiFetch<FoodLot>('/api/v1/traceability/lots', rid, {method: 'POST', body: JSON.stringify(entry)});
+  return apiFetch<FoodLot>('/api/v1/kitchen/traceability/lots', rid, {method: 'POST', body: JSON.stringify(entry)});
 }
 
 /** Reads the immutable relationships behind an inspection sheet. */
 export function getFoodLotReport(rid: number, id: number) {
-  return apiFetch<FoodLotReport>(`/api/v1/traceability/lots/${id}/report`, rid, { cache: 'no-store' });
+  return apiFetch<FoodLotReport>(`/api/v1/kitchen/traceability/lots/${id}/report`, rid, { cache: 'no-store' });
 }
 
 /** Opens one local day of register entries and all their upstream evidence. */
 export function getDailyFoodReport(rid: number, day: string) {
-  return apiFetch<FoodLotReport>(`/api/v1/traceability/daily?date=${encodeURIComponent(day)}`, rid, { cache: 'no-store' });
+  return apiFetch<FoodLotReport>(`/api/v1/kitchen/traceability/daily?date=${encodeURIComponent(day)}`, rid, { cache: 'no-store' });
 }

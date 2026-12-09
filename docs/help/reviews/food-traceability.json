@@ -40,7 +40,7 @@
     },
     {
       "path": "src/lib/api.ts",
-      "sha256": "472a890a8c485bc77e423ffbff009c362d4b4737e210bfd135d361bb0661f3f4",
+      "sha256": "4582dc884f781b9661e00b451a75a17b36fd18c78d2ccb9c4a2fb69bf3295b7b",
       "features": [
         "customers-profiles",
         "menu-subgroups",

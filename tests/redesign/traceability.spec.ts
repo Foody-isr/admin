@@ -49,7 +49,7 @@ test('regenerate the kitchen day report before and after recording a supplier lo
   await page.route('**/api/v1/**', async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
-    if (path === '/api/v1/traceability/daily') {
+    if (path === '/api/v1/kitchen/traceability/daily') {
       expect(new URL(req.url()).searchParams.get('date')).toBe('2026-12-08');
       dailyReads++;
       return route.fulfill({
@@ -68,7 +68,7 @@ test('regenerate the kitchen day report before and after recording a supplier lo
       return route.fulfill({
         json: { items: [{ id: 4, name: 'Lait', unit: 'l' }] },
       });
-    if (path === '/api/v1/traceability/lots' && req.method() === 'POST') {
+    if (path === '/api/v1/kitchen/traceability/lots' && req.method() === 'POST') {
       expect(req.headers()['x-restaurant-id']).toBe('1');
       expect(req.postDataJSON()).toMatchObject({
         kind: 'receipt',
@@ -82,9 +82,9 @@ test('regenerate the kitchen day report before and after recording a supplier lo
       saved = true;
       return route.fulfill({ json: lot });
     }
-    if (path === '/api/v1/traceability/lots')
+    if (path === '/api/v1/kitchen/traceability/lots')
       return route.fulfill({ json: saved ? [lot] : [] });
-    if (path === '/api/v1/traceability/lots/7/report')
+    if (path === '/api/v1/kitchen/traceability/lots/7/report')
       return route.fulfill({
         json: {
           root_id: 7,
