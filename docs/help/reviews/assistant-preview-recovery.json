@@ -1,0 +1,24 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/settings/ai-assistant/AssistantPreview.tsx",
+      "baseSha256": "cc40b88548284b92bf9e4eab67f5858fa1d2809720e4c233ec6bf3746e36b6e0",
+      "sha256": "b70b512854665e7d5538bcd92861f1399ba5ba653e44b98a94e1ecb532526740",
+      "features": [
+        "guest-ai-settings"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The published Test draft procedure in French, English and Hebrew already covers keeping the selected menu and service and submitting an edited question. After a failed response the same field and Test request control are used for retry."
+    },
+    {
+      "path": "src/app/[restaurantId]/settings/ai-assistant/copy.ts",
+      "baseSha256": "07044d33e943136bdc0977c009d89ee8759ac9cf6fdf29f2d2c55eb9bbc006e8",
+      "sha256": "3ed62ca9ab0aa7367d876c67fd12b4f87484c649fb46adf60bbd7fa2258f2d67",
+      "features": [
+        "guest-ai-settings"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The localized failure message identifies the unanswered preview request and describes the existing edit and submit actions. The three published versions of the settings guide use the same labels and controls."
+    }
+  ]
+}
