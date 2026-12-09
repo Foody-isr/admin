@@ -102,7 +102,7 @@ export function AssistantPreview({ rid, draft, active, disabled }: {
       </div>
       {!turns.length && !busy && <div className="flex flex-wrap gap-2 py-2">
         {[[copy.testGroup, copy.askGroup], [copy.testFamily, copy.askFamily.replace("{budget}", money.format(800))],
-          [copy.testPair, copy.askPair], [copy.testVeg, copy.askVeg]].map(([label, prompt]) =>
+          [copy.testPair, copy.askPair], [copy.testVeg, copy.askVeg], [copy.testLight, copy.askLight], [copy.testDiscovery, copy.askDiscovery]].map(([label, prompt]) =>
           <Button key={label} type="button" variant="secondary" size="sm" disabled={disabled} onClick={() => void run(prompt)}>{label}</Button>)}
       </div>}
       {turns.map((turn, index) => <div key={index} className="space-y-3 border-t border-[var(--line)] pt-4">
