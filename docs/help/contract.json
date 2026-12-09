@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "476e387fbcbdf9b4517756b1979808d7d53aa652",
-  "documentationRevision": "581c8de3754f7c0accfd64bc438d384912fd20567127042562addab1f219d4ce",
+  "documentationRef": "3955ad8edb43adbb5ae3c1dce80279887f02c489",
+  "documentationRevision": "b4b17891ddeaebe25fb6e3ee557dc653ed7c4f209849e09bd042e7d647613e66",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -1323,15 +1323,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/guest-order-assistant.mdx",
-          "sha256": "06459b38597e5ad56f5b11f686e5ebf09e0050faf3f5226d0d2f1091be5771a4"
+          "sha256": "2cc966c7089b9629193e5c77401763a62600da6e5b2238f1295137d727f31339"
         },
         "fr": {
           "path": "src/content/help/fr/settings/guest-order-assistant.mdx",
-          "sha256": "c15e5916685e7d14ffd89aa1ed2f6312c15e7faf61dcf5803886f46b545e4165"
+          "sha256": "09dad03fc52a0ec7e7d4d199df3ac9345fda933203cd56ed1d9a4e77d5dd6755"
         },
         "he": {
           "path": "src/content/help/he/settings/guest-order-assistant.mdx",
-          "sha256": "8449047eaae870a60932953b7069e12d31755fe522dff6fb92762a616896c7f9"
+          "sha256": "ef037ec0cf54d94068ddf31264c34538b07b352c259a865d1f855ca9620d04c4"
         }
       }
     },
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/ordering-assistant.mdx",
-          "sha256": "227640ca7d1e76c8b66a78d98dc0e6e82d88be075e1749a0ef6b7e5e801e8322"
+          "sha256": "82053e0b8b2d4c0aaee7e80bea1d5bfcfb49b9ebb3b3378c314912cf5223e648"
         },
         "fr": {
           "path": "src/content/help/fr/guest/ordering-assistant.mdx",
-          "sha256": "9eb77f628b631145f98062f0dab66adec2480583ddb3a3cde6a41afd30d672bf"
+          "sha256": "6e4b2d3c2399ed7ae2760d58f78f10defc15f74293b6317fa7a67d99772e2e81"
         },
         "he": {
           "path": "src/content/help/he/guest/ordering-assistant.mdx",
-          "sha256": "e03b0b0456a5612ca4a9ccabaf7d259006c79aac4415822c906669fc99f0a470"
+          "sha256": "6c4a53bf84a2a600cd949d4522c2daf08ad025a6e2c58a378fa552acbe998d46"
         }
       }
     },
@@ -3468,25 +3468,25 @@
       ]
     },
     "src/app/[restaurantId]/settings/ai-assistant/AssistantCatalogEditor.tsx": {
-      "sha256": "92c387bd54959533010f3fd70b3992fc66fc0949ac021c8e9e33367109312992",
+      "sha256": "d60847e125e3a7392fb48b9c4aad12ef3f6d6c91a6b7b4e3a6cc1c75f8c9c279",
       "features": [
         "guest-ai-settings"
       ]
     },
     "src/app/[restaurantId]/settings/ai-assistant/AssistantPreview.tsx": {
-      "sha256": "e5de414c93a5cedacd305b5b4120ce3a01b34b19611e3d44a093931f809ac88e",
+      "sha256": "cc40b88548284b92bf9e4eab67f5858fa1d2809720e4c233ec6bf3746e36b6e0",
       "features": [
         "guest-ai-settings"
       ]
     },
     "src/app/[restaurantId]/settings/ai-assistant/copy.ts": {
-      "sha256": "0ba8f9c2c076eca3264e465ff95a159e2031f4917eecdd22386451d9591967aa",
+      "sha256": "9a6f2a5caba79617a4438702d3eb0ecc8b02c0613bc9654fd7afd7ed3074ae2f",
       "features": [
         "guest-ai-settings"
       ]
     },
     "src/app/[restaurantId]/settings/ai-assistant/page.tsx": {
-      "sha256": "553ea639fa11382e68ea8032c3954f504010f1d12b07ae3045de7b4d005c0ad6",
+      "sha256": "14a72fc6ceaa390238f77ab125ead28b4eaaee380efd85ba8273b5595d6089c6",
       "features": [
         "guest-ai-settings"
       ]
@@ -7118,7 +7118,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "29198b5352ea08ee8f727c4d400034e45ff3fe670227f74808b536c258bbfa6d",
+      "sha256": "59ef2e74a0288527c4aff332a72e4f1bbd0087a9668df21f305adaeaec039bb1",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7127,6 +7127,7 @@
         "delivery-zones",
         "delivery-dispatch",
         "device-kds",
+        "guest-ai-settings",
         "pos-payments",
         "shared-runtime",
         "menu-product-photos",
@@ -7534,6 +7535,13 @@
       "sha256": "ccc669e3ff7cf840ae5571312a0afe7125d8a5287eca43d487fe5327c233cf7c",
       "features": [
         "foody-billing-sandbox"
+      ]
+    },
+    "src/lib/order-assistant-stream.ts": {
+      "sha256": "023f567e1291c277de1cb1441c45aa7db063b3a6bb6a093e9a6501daaa87b5df",
+      "features": [
+        "guest-ai-settings",
+        "shared-runtime"
       ]
     },
     "src/lib/ordering-test-access.ts": {
@@ -13455,8 +13463,10 @@
         "guest-ai-settings"
       ],
       "labels": [
+        "confirm",
         "loadFailed",
-        "loading"
+        "loading",
+        "retry"
       ],
       "actions": []
     },
@@ -13480,21 +13490,14 @@
       ],
       "labels": [
         "aiAssistantDesc",
-        "aiBehavior",
-        "aiBehaviorDesc",
-        "aiDisabledDraftHint",
-        "aiKnowledge",
-        "aiKnowledgeDesc",
+        "aiEnable",
+        "aiEnableDesc",
         "aiOrderAssistant",
-        "aiTrigger",
         "aiTriggerDelay",
         "aiTriggerDelayHint",
         "aiTriggerDelaySeconds",
-        "aiTriggerDesc",
         "aiTriggerImmediate",
         "aiTriggerManual",
-        "aiTriggerMode",
-        "aiZeroDelayHint",
         "cancel",
         "discardChanges",
         "discardUnsavedChanges",
@@ -24949,16 +24952,6 @@
       ]
     },
     {
-      "id": "foodyadmin:src/components/website-v3/field-contracts.ts:configuration-field:147",
-      "kind": "configuration-field",
-      "source": "src/components/website-v3/field-contracts.ts",
-      "line": 147,
-      "features": [
-        "website-qr-customize-your-site"
-      ],
-      "field": "section.is_visible"
-    },
-    {
       "id": "foodyadmin:src/components/website-v3/field-contracts.ts:configuration-field:694",
       "kind": "configuration-field",
       "source": "src/components/website-v3/field-contracts.ts",
@@ -27259,6 +27252,16 @@
       "field": "section.delete"
     },
     {
+      "id": "foodyadmin:src/components/website-v3/field-contracts.ts:configuration-field:147",
+      "kind": "configuration-field",
+      "source": "src/components/website-v3/field-contracts.ts",
+      "line": 147,
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "field": "section.is_visible"
+    },
+    {
       "id": "foodyadmin:src/components/website/CheckoutEditor.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/website/CheckoutEditor.tsx",
@@ -27361,6 +27364,7 @@
         "delivery-zones",
         "delivery-dispatch",
         "device-kds",
+        "guest-ai-settings",
         "pos-payments",
         "shared-runtime",
         "menu-product-photos",
