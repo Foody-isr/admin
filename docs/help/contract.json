@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "9d85253aa2a3c2ecc99363b450cfa92730108003",
-  "documentationRevision": "805973e153053d9c34daa95d14568d42ea06e10d53acf51f306fee84c3769888",
+  "documentationRef": "8aa19af0492c2c793c74cc51d55e306a908fd368",
+  "documentationRevision": "f526411bd1b5dd3862fd6c1ed4b11afe8f02ee3476efb68b09dc535701f9ced8",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -1323,15 +1323,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/guest-order-assistant.mdx",
-          "sha256": "5652554e7adf0a89108fbef80980fc7c9ed32fa576f2c1eebcddd8fd61d44ca0"
+          "sha256": "f0f9f63c5f69b6ace41bb7f27ff0b962e9457c051a10825d851aa84bf13934be"
         },
         "fr": {
           "path": "src/content/help/fr/settings/guest-order-assistant.mdx",
-          "sha256": "3b992068205c235c24d7d4ec1cbf6028f289065fec8663c2ba08a3d48380238a"
+          "sha256": "c7e323a96eaae39b03b3af93f803177c12761ea56dbbeb71c42a94649de79f5a"
         },
         "he": {
           "path": "src/content/help/he/settings/guest-order-assistant.mdx",
-          "sha256": "13416e5d4dce4b1699659c02721aca884c578197981ded1ce1c03ba5fdfa7ee6"
+          "sha256": "60e06e2633cbdb6f57726be2d3d784e9303e00928824f9e699b38fcb613c20eb"
         }
       }
     },
@@ -1950,15 +1950,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/operations-and-cloning.md",
-          "sha256": "8a5375d1edfe90be4ffa31b96d3926d5af7aac6276c4ad1e0217a0277d8ef6a8"
+          "sha256": "4c94235e354041dc59fffc261d61acfcd5589c464b1b523ad11b75e1c1526679"
         },
         "fr": {
           "path": "docs/help/internal/fr/operations-and-cloning.md",
-          "sha256": "98aeb18077868d9d18a845b4bccc29158543e77cf4c1eca5f69516a9c6954985"
+          "sha256": "35eb9d6d84513dfd1ef85b378c0a88dfd995a008a18029f5bb453f3b6e46b9a6"
         },
         "he": {
           "path": "docs/help/internal/he/operations-and-cloning.md",
-          "sha256": "08554d66156ae4b700df451f7c9607ed72939cdcf3a3e2da49830e12b50e5853"
+          "sha256": "6cb75a12991181cb7c4534e7608b709329b9525446fafb37c85d64f0e34e454e"
         }
       }
     },
@@ -3525,6 +3525,12 @@
         "guest-ai-settings"
       ]
     },
+    "src/app/[restaurantId]/settings/ai-assistant/ProviderAccount.tsx": {
+      "sha256": "5e0fbb7c50bda20b2cfc9d3796497eb8bba3bc2b587ef7d1410fb82d139bd8ca",
+      "features": [
+        "guest-ai-settings"
+      ]
+    },
     "src/app/[restaurantId]/settings/ai-assistant/copy.ts": {
       "sha256": "3ed62ca9ab0aa7367d876c67fd12b4f87484c649fb46adf60bbd7fa2258f2d67",
       "features": [
@@ -3532,7 +3538,7 @@
       ]
     },
     "src/app/[restaurantId]/settings/ai-assistant/page.tsx": {
-      "sha256": "14a72fc6ceaa390238f77ab125ead28b4eaaee380efd85ba8273b5595d6089c6",
+      "sha256": "042f28de6a81e3087f2b751a5623b549d4c8ede280c987ff2d0174eb14af4173",
       "features": [
         "guest-ai-settings"
       ]
@@ -7165,7 +7171,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "4582dc884f781b9661e00b451a75a17b36fd18c78d2ccb9c4a2fb69bf3295b7b",
+      "sha256": "537f1dda7ca055e48c9db583a832311c9ce8d1a9f988b021fc72eb245ef9b5d5",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -13666,6 +13672,25 @@
         "retry"
       ],
       "actions": []
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/settings/ai-assistant/ProviderAccount.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/[restaurantId]/settings/ai-assistant/ProviderAccount.tsx",
+      "line": 1,
+      "features": [
+        "guest-ai-settings"
+      ],
+      "labels": [
+        "loadFailed",
+        "loading",
+        "retry",
+        "saving"
+      ],
+      "actions": [
+        "save",
+        "saved"
+      ]
     },
     {
       "id": "foodyadmin:src/app/[restaurantId]/settings/ai-assistant/page.tsx:next-page:1",
@@ -27695,6 +27720,7 @@
         "removeOrderItem",
         "removeStaff",
         "removeTrustedCustomer",
+        "saveAIProvider",
         "saveCarteDraft",
         "saveCatalogSize",
         "saveFloorPlanLayout",

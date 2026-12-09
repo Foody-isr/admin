@@ -1,0 +1,30 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "537f1dda7ca055e48c9db583a832311c9ce8d1a9f988b021fc72eb245ef9b5d5",
+      "baseSha256": "4582dc884f781b9661e00b451a75a17b36fd18c78d2ccb9c4a2fb69bf3295b7b",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "customers-wallet-studio",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "kitchen-lot-traceability",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "shared-runtime",
+        "stancer-cash-guarantee"
+      ],
+      "reason": "Only the ordering assistant billing routes and their registration changed. Staff, checkout and other API procedures in this shared source keep their published steps."
+    }
+  ]
+}
