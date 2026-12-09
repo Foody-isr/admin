@@ -200,6 +200,7 @@ function CarteEditor({
 }) {
   const { t, locale } = useI18n();
   const dialogFocus = useDialogReturnFocus();
+  const carteNameInput = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const { money } = useCurrency();
   const translation = useRef(t);
@@ -328,6 +329,8 @@ function CarteEditor({
       setDoc((prev) => (prev ? { ...prev, ...patch } : prev));
   };
   const group = doc?.groups.find((g) => g.key === groupKey);
+  const missingCarteName = canEdit && !!doc && !doc.name.trim();
+  const missingGroupName = canEdit && !!group && !group.name.trim();
   const groupsByKey = new Map(doc?.groups.map((entry) => [entry.key, entry]));
   const parentOptions = group && doc ? doc.groups.filter((entry) =>
     entry.key !== group.key && !carteGroupHasAncestor(groupsByKey, entry.key, group.key),
@@ -348,6 +351,20 @@ function CarteEditor({
   const canPublish =
     canEdit && !busy && !loading && !invalidStock && state?.series_key === date &&
     (hasChanges || seriesNeedsPublication);
+  function requestPublish() {
+    if (!canPublish || !doc) return;
+    setError("");
+    if (missingCarteName) {
+      setPanel("settings");
+      return;
+    }
+    const unnamedGroup = doc.groups.find((entry) => !entry.name.trim());
+    if (unnamedGroup) {
+      setGroupKey(unnamedGroup.key);
+      return;
+    }
+    setConfirmation("publish");
+  }
   const run = async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
     if (lock.current) return;
     lock.current = true;
@@ -634,7 +651,7 @@ function CarteEditor({
           </Button>
           <Button
             disabled={!canPublish}
-            onClick={() => setConfirmation("publish")}
+            onClick={requestPublish}
           >
             {t("cartePublish")}
           </Button>
@@ -785,7 +802,7 @@ function CarteEditor({
             </Button>
             <Button
               disabled={!canPublish}
-              onClick={() => setConfirmation("publish")}
+              onClick={requestPublish}
             >
               {t("cartePublish")}
             </Button>
@@ -809,7 +826,17 @@ function CarteEditor({
           if (!open && !busy) setPanel(null);
         }}
       >
-        <DialogContent {...dialogFocus} className="sm:max-w-4xl">
+        <DialogContent
+          {...dialogFocus}
+          className="sm:max-w-4xl"
+          onOpenAutoFocus={(event) => {
+            dialogFocus.onOpenAutoFocus(event);
+            if (missingCarteName && carteNameInput.current) {
+              event.preventDefault();
+              carteNameInput.current.focus();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>
               {panel === "settings"
@@ -827,16 +854,25 @@ function CarteEditor({
           {panel === "settings" && doc && (
             <div className="space-y-4">
               {menu&&<label className="flex items-center gap-2"><input type="checkbox" checked={!!menu.is_catering} disabled={!canEdit||busy} onChange={async e=>{const checked=e.target.checked;try{await setMenuEventUsage(rid,menu.id,checked);setMenu({...menu,is_catering:checked});}catch{setError(eventOrderCopy[locale].saveError);}}}/>{eventOrderCopy[locale].carteSetting}</label>}
-              <label className="block space-y-1">
-                <span>{t("name")}</span>
+              <div className="space-y-1">
+                <label htmlFor="carte-name">{t("name")}</label>
                 <input
+                  id="carte-name"
+                  ref={carteNameInput}
                   className="input"
                   value={doc.name}
                   disabled={!canEdit || busy}
                   maxLength={250}
+                  aria-invalid={missingCarteName}
+                  aria-describedby={missingCarteName ? "carte-name-error" : undefined}
                   onChange={(e) => edit({ name: e.target.value })}
                 />
-              </label>
+                {missingCarteName && (
+                  <p id="carte-name-error" className="text-sm text-[var(--danger-500)]">
+                    {t("carteNameRequired")}
+                  </p>
+                )}
+              </div>
               <label className="block space-y-1">
                 <span>{t("description")}</span>
                 <textarea
@@ -910,18 +946,26 @@ function CarteEditor({
           </DialogHeader>
           {group && (
             <div className="space-y-4">
-              <label className="block space-y-1">
-                <span>{t("name")}</span>
+              <div className="space-y-1">
+                <label htmlFor="carte-group-name">{t("name")}</label>
                 <input
+                  id="carte-group-name"
                   className="input"
                   maxLength={250}
                   value={group.name}
                   disabled={!canEdit || busy}
+                  aria-invalid={missingGroupName}
+                  aria-describedby={missingGroupName ? "carte-group-name-error" : undefined}
                   onChange={(e) =>
                     updateGroup(group.key, { name: e.target.value })
                   }
                 />
-              </label>
+                {missingGroupName && (
+                  <p id="carte-group-name-error" className="text-sm text-[var(--danger-500)]">
+                    {t("carteGroupNameRequired")}
+                  </p>
+                )}
+              </div>
               <MenuImageField
                 key={group.key}
                 restaurantId={rid}
