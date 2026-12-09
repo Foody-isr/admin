@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "3955ad8edb43adbb5ae3c1dce80279887f02c489",
-  "documentationRevision": "b4b17891ddeaebe25fb6e3ee557dc653ed7c4f209849e09bd042e7d647613e66",
+  "documentationRef": "11fade99c2161cf90ce50ab1c87d0febe6c698aa",
+  "documentationRevision": "5867793d7cececee08506c2bc532de8752c3ed94046b297ad8e986bd4c76b8f0",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -1323,15 +1323,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/guest-order-assistant.mdx",
-          "sha256": "2cc966c7089b9629193e5c77401763a62600da6e5b2238f1295137d727f31339"
+          "sha256": "65a816aa72608a9c4c22d2733050abacfba336a1733dcfea54517254ac1a54cf"
         },
         "fr": {
           "path": "src/content/help/fr/settings/guest-order-assistant.mdx",
-          "sha256": "09dad03fc52a0ec7e7d4d199df3ac9345fda933203cd56ed1d9a4e77d5dd6755"
+          "sha256": "da4596ef2bf309535a1ff257fdb65a10b1a16a11749b25af12378473f15b1311"
         },
         "he": {
           "path": "src/content/help/he/settings/guest-order-assistant.mdx",
-          "sha256": "ef037ec0cf54d94068ddf31264c34538b07b352c259a865d1f855ca9620d04c4"
+          "sha256": "d220ffc366959b2d536e045c98ac78051ee5a7aa5957eecab9bec3eefa8fad50"
         }
       }
     },
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/ordering-assistant.mdx",
-          "sha256": "82053e0b8b2d4c0aaee7e80bea1d5bfcfb49b9ebb3b3378c314912cf5223e648"
+          "sha256": "373e2c8cbac5e53347f4460fd89069c80dbee73533327131c9cbd51afdc6ac89"
         },
         "fr": {
           "path": "src/content/help/fr/guest/ordering-assistant.mdx",
-          "sha256": "6e4b2d3c2399ed7ae2760d58f78f10defc15f74293b6317fa7a67d99772e2e81"
+          "sha256": "7479cdb180d35fd898ed395d0ece82cdd6c62de89422044657e1bc14ec331114"
         },
         "he": {
           "path": "src/content/help/he/guest/ordering-assistant.mdx",
-          "sha256": "6c4a53bf84a2a600cd949d4522c2daf08ad025a6e2c58a378fa552acbe998d46"
+          "sha256": "a544a677d7d6cc09ee4b935e0e10cb3e55cf1267306650c960b1be65d3412ff4"
         }
       }
     },
@@ -3480,7 +3480,7 @@
       ]
     },
     "src/app/[restaurantId]/settings/ai-assistant/copy.ts": {
-      "sha256": "9a6f2a5caba79617a4438702d3eb0ecc8b02c0613bc9654fd7afd7ed3074ae2f",
+      "sha256": "07044d33e943136bdc0977c009d89ee8759ac9cf6fdf29f2d2c55eb9bbc006e8",
       "features": [
         "guest-ai-settings"
       ]
