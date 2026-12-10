@@ -1,0 +1,54 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "29198b5352ea08ee8f727c4d400034e45ff3fe670227f74808b536c258bbfa6d",
+      "sha256": "96742b307d231acf37a3ebce832aa2365fd3e250f2883cae0958fba8e03944a3",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "reason": "The shared API client adds the masked AI account read and write methods and clarifies the credential used for image generation. The listed API operations retain their existing request and response contracts."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "f8c61218afddbd5075d62a6707b55a599f6d50fcf1d07bb95c96b149be704372",
+      "sha256": "7da0d480e976123fd994beba21114466072da937b308a65035e54a2cf1c298f3",
+      "disposition": "no-user-impact",
+      "features": [
+        "account-access",
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "google-account-setup",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections",
+        "whatsapp"
+      ],
+      "reason": "The added French, Hebrew and English labels describe the owner’s AI account and demo funding settings. Existing labels and procedures for these listed features keep their translations."
+    }
+  ]
+}
