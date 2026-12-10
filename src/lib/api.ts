@@ -10342,7 +10342,7 @@ export async function deleteReel(restaurantId: number, reelId: number): Promise<
 
 // ─── Menu Item AI Image Generator ───────────────────────────────────────────
 // Per-restaurant prompt templates + on-demand text-to-image and image-to-image
-// generation against gpt-image-1. Templates can include {{item_name}},
+// generation with the configured OpenAI account. Templates can include {{item_name}},
 // {{item_description}}, {{category}} placeholders rendered server-side.
 
 export interface MenuImagePrompt {
@@ -12288,4 +12288,24 @@ export function getFoodLotReport(rid: number, id: number) {
 /** Opens one local day of register entries and all their upstream evidence. */
 export function getDailyFoodReport(rid: number, day: string) {
   return apiFetch<FoodLotReport>(`/api/v1/kitchen/traceability/daily?date=${encodeURIComponent(day)}`, rid, { cache: 'no-store' });
+}
+
+/** Masked account configuration for AI usage. */
+export interface AIProviderStatus {
+  provider: '' | 'openai' | 'anthropic';
+  demo_enabled: boolean;
+  openai_configured: boolean;
+  anthropic_configured: boolean;
+  source: 'foody' | 'restaurant' | 'none';
+  effective_provider: '' | 'openai' | 'anthropic';
+}
+
+/** Load the restaurant's AI billing account and key-presence flags. */
+export function getAIProvider(id: number, signal?: AbortSignal) {
+  return apiFetch<AIProviderStatus>(`/api/v1/restaurants/${id}/ai-provider`, id, { signal, cache: 'no-store' });
+}
+
+/** Change the restaurant's selected account or its write-only keys. */
+export function saveAIProvider(id: number, input: { provider: AIProviderStatus['provider']; openai_key?: string; anthropic_key?: string }) {
+  return apiFetch<AIProviderStatus>(`/api/v1/restaurants/${id}/ai-provider`, id, { method: 'PUT', body: JSON.stringify(input) });
 }
