@@ -146,7 +146,7 @@ function AssistantWorkspace({ rid }: { rid: number }) {
       {saveError && <p role="alert" className="text-sm text-[var(--danger-500)]">{t('saveFailed')}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-5"><p role="status" className="text-sm text-[var(--fg-muted)]">{t(saving ? 'saving' : dirty ? 'settingsUnsaved' : saved ? 'saved' : 'settingsUnchanged')}</p>{canEdit && <div className="flex gap-2"><Button type="button" variant="secondary" disabled={!dirty || saving} onClick={() => setLeaving('reset')}>{t('reset')}</Button><Button type="submit" disabled={!dirty || saving}>{t(saving ? 'saving' : 'saveChanges')}</Button></div>}</div>
     </form>}
-    {draft && section === 'service' && <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--fg)] underline" href={`/${rid}/settings/ai-account`}>{t('aiAccountBilling')}</Link>}
+    {draft && <Link className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--fg)] underline" href={`/${rid}/settings/ai-account`}>{t('aiAccountBilling')}</Link>}
     <ConfirmDialog open={leaving !== null} onOpenChange={open => { if (!open) setLeaving(null); }} title={t('discardUnsavedChanges')} confirmLabel={t('discardChanges')} cancelLabel={t('cancel')} onConfirm={() => { const target = leaving; setLeaving(null); setDraft(baseline); setSaveError(false); setSaved(false); if (target && target !== 'reset') router.push(target); }} />
   </div>;
 }
