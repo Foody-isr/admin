@@ -543,6 +543,8 @@ date, or `FOODY_HEADER_CHOICES=scheduled-pickup` to allow only time selection.
 
 ### Billing (`/[restaurantId]/billing`)
 
+For a Foody CST offer with `recurring_sale_enabled`, show the gross amount due today. Collect explicit recurring sale consent for monthly or renewable annual purchases. Annual prepayment without renewal stays available. A resumed checkout uses the original payment's `recurring_sale` value. The server verifies the payment and schedules the next debit on the local anniversary. If the period is paid and renewal is off, show that status and the paid-through date. Existing standing orders keep their own schedule and controls. Coordinate this screen with API migration 383.
+
 Self-service subscription management:
 
 **Subscription status card:**

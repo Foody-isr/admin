@@ -102,11 +102,13 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
   const accepted = !amended ? offer : view.accepted_offer?.id === agreement?.offer_id ? view.accepted_offer : null;
   const showOffer = !agreement || amended || canPay;
   const price = cycle ? offer[cycle] : null;
-  const signupMinor = view.standing_order_signup_minor ?? 0;
+  const recurringSale = !!view.recurring_sale_enabled && !freeUpgrade;
+  const signupMinor = recurringSale ? 0 : view.standing_order_signup_minor ?? 0;
   const standingOrder = signupMinor > 0 && !freeUpgrade && (cycle === 'monthly' || (cycle === 'annual' && renew));
   const sameDayMonthly = signupMinor > 0 && !!view.monthly_first_charge_on_signup && !upgrade;
   const firstChargeOnSignup = sameDayMonthly && cycle === 'monthly';
   const scheduled = view.scheduled_charge_at;
+  const showNoRenewal = payment?.recurring_sale && payment.status === 'paid' && !agreement?.renews;
   const stopLabel = scheduled ? c.cancelMandate : t('foodyPilotStop');
   const reset = () => { setCycle(null); setAccept(false); setRenew(false); };
 
@@ -124,6 +126,7 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
           offer_id: kind === 'resume' ? payment!.offer_id : offer.id, cycle: chosen, accept_terms: true,
           accept_renewal: kind === 'resume' ? (chosen === 'monthly' || !!payment?.accept_renewal)
             : freeUpgrade ? (chosen === 'monthly' || !!agreement?.renews) : renew, locale,
+          ...((kind === 'resume' ? payment?.recurring_sale : recurringSale && renew) ? { accept_recurring_sale: true as const } : {}),
           ...(standingOrder && kind === 'pay' ? { accept_standing_order: true as const } : {}),
           ...(firstChargeOnSignup && kind === 'pay' ? { accept_first_charge_on_signup: true as const } : {}),
         });
@@ -186,13 +189,15 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
           </div>}
           <a className={styles.shortcut} href="#documents"><FileText size={16} aria-hidden="true" />{c.history}<ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
+        {showNoRenewal &&
+          <p role="status" className={styles.hint}>{t('foodyPilotNoRenewal')}</p>}
         <div className={styles.disclosures}>
           {accepted && <OfferDetails offer={accepted} publicTerms={view.onboarding?.mode === 'public' && !amended} label={c.detailsAccepted} />}
           <details className={styles.disclosure}>
             <summary>{c.manage}<ChevronDown size={16} aria-hidden="true" /></summary>
             <div className={styles.detailBody}>
               <p>{t('foodyPilotPaidUntil').replace('{date}', date(agreement.period_end))}</p>
-              {!agreement.renews && <p>{t('foodyPilotNoRenewal')}</p>}
+              {!agreement.renews && !showNoRenewal && <p>{t('foodyPilotNoRenewal')}</p>}
               {amended && <p>{t(upgrade ? 'foodyUpgradeNextPrice' : 'foodyPilotAmended')}</p>}
               {agreement.renews && <Button variant="secondary" disabled={busy || open} onClick={() => setConfirmStop(true)}>{t('foodyPilotStop')}</Button>}
             </div>
@@ -268,7 +273,8 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
                 <label><input type="checkbox" checked={accept} disabled={busy} onChange={e => setAccept(e.target.checked)} />{t('foodyPilotAccept')}</label>
                 {!freeUpgrade && (cycle === 'monthly' || view.annual_renewal_enabled) && <label>
                   <input type="checkbox" checked={renew} disabled={busy} onChange={e => setRenew(e.target.checked)} />
-                  {firstChargeOnSignup ? c.monthlyConsentOnSignup.replace('{amount}', money(price.total_minor))
+                  {recurringSale && !upgrade ? (cycle === 'monthly' ? c.monthlySaleConsent : c.annualSaleConsent).replace('{amount}', money(price.total_minor))
+                    : firstChargeOnSignup ? c.monthlyConsentOnSignup.replace('{amount}', money(price.total_minor))
                     : t(cycle === 'monthly' ? 'foodyPilotAuthorize' : 'foodyPilotAuthorizeAnnual').replace('{total}', money(price.total_minor))}
                 </label>}
                 <Button type="submit" disabled={busy || !accept || cycle === 'monthly' && !freeUpgrade && !renew}>{standingOrder ? c.validateMandate : t(freeUpgrade ? 'confirm' : 'foodyPilotPay')}</Button>

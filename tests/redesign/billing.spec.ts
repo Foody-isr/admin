@@ -86,9 +86,10 @@ test(`the owner can pay a private ${cycle} offer with renewal ${renewal} and ver
     start_date: '2026-11-09', monthly: { net_minor: 33898, vat_minor: 6102, total_minor: 40000 },
     annual: { net_minor: 386441, vat_minor: 69559, total_minor: 456000 },
   };
-  const pending = { offer_id: 7, cycle, accept_renewal: renewal, status: 'pending', amount_minor: offer[cycle].total_minor, reference: 'FB-synthetic' };
+  const pending = { offer_id: 7, cycle, accept_renewal: renewal, recurring_sale: renewal, status: 'pending', amount_minor: offer[cycle].total_minor, reference: 'FB-synthetic' };
   const initial = {
     offer, accepted_offer: null, agreement: null, payment: null,
+    recurring_sale_enabled: true,
     checkout_enabled: true, monthly_enabled: true, annual_renewal_enabled: true, due: true, can_resume: false,
   };
   await page.route('**/api/v1/restaurants/1/foody-billing**', async (route) => {
@@ -128,12 +129,16 @@ test(`the owner can pay a private ${cycle} offer with renewal ${renewal} and ver
   if (cycle === 'monthly') await page.screenshot({ path: info.outputPath('checkout-fr.png'), animations: 'disabled' });
   const mandate = page.getByRole('checkbox', { name: /J’autorise Foody/ });
   await expect(mandate).not.toBeChecked();
+  await expect(page.getByText('À payer maintenant', { exact: true })).toBeVisible();
+  await expect(page.getByText(/0,01|Valider le mandat/)).toHaveCount(0);
+  await expect(mandate).toHaveAccessibleName(cycle === 'monthly' ? /400,00.*aujourd’hui.*même date/ : /4.560,00.*12 mois/);
   if (cycle === 'monthly') await expect(pay).toBeDisabled();
   else { await expect(pay).toBeEnabled(); await expect(mandate).toHaveAccessibleName(/12 mois/); }
   if (renewal) await mandate.check();
   await pay.click();
   await expect(page.getByText('Sandbox checkout fixture')).toBeVisible();
-  expect(checkoutCalls).toEqual([{ offer_id: 7, cycle, accept_terms: true, accept_renewal: renewal, locale: 'fr' }]);
+  expect(checkoutCalls).toEqual([{ offer_id: 7, cycle, accept_terms: true, accept_renewal: renewal,
+    ...(renewal ? { accept_recurring_sale: true } : {}), locale: 'fr' }]);
   await page.goto('/1/billing?foody_billing_return=1');
   await expect(page.getByText(/Paiement de test confirmé/)).toBeVisible();
   expect(verifications).toBe(1);
@@ -145,6 +150,42 @@ test(`the owner can pay a private ${cycle} offer with renewal ${renewal} and ver
   await expect(billing).toHaveCount(0);
 });
 }
+
+test('a resumed full sale keeps consent and a paid period without a token never prompts another payment', async ({ page }) => {
+  await install(page);
+  const offer = {
+    id: 7, version: 2, title: 'Offre pilote démo', includes: 'Logiciel Foody', terms: 'Conditions de test.',
+    start_date: '2026-11-09', monthly: { net_minor: 59000, vat_minor: 10620, total_minor: 69620 },
+    annual: { net_minor: 649000, vat_minor: 116820, total_minor: 765820 },
+  };
+  const calls: unknown[] = [];
+  await page.route('**/api/v1/restaurants/1/foody-billing**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/documents')) return route.fulfill({ json: emptyDocuments });
+    if (path.endsWith('/usage')) return route.fulfill({ json: { month: '2026-11', quotas: null, observed: {}, complete: true } });
+    if (path.endsWith('/checkout')) {
+      calls.push(route.request().postDataJSON());
+      return route.fulfill({ json: { checkout_url: 'https://cst.checkout.vficloud.net/sandbox-resume' } });
+    }
+    const paid = path.endsWith('/reconcile');
+    return route.fulfill({ json: {
+      offer, accepted_offer: paid ? offer : null, recurring_sale_enabled: true,
+      agreement: paid ? { offer_id: 7, cycle: 'monthly', period_end: '2026-12-09T10:00:00Z', renews: false } : null,
+      payment: { offer_id: 7, cycle: 'monthly', accept_renewal: true, recurring_sale: true,
+        status: paid ? 'paid' : 'pending', amount_minor: 69620, reference: 'FB-synthetic' },
+      checkout_enabled: true, monthly_enabled: true, can_resume: !paid, due: !paid,
+    } });
+  });
+  await page.route('https://cst.checkout.vficloud.net/sandbox-resume', route => route.fulfill({ body: 'Resumed checkout' }));
+  await page.goto('/1/billing');
+  await page.getByRole('button', { name: 'Reprendre le paiement Verifone' }).click();
+  await expect(page.getByText('Resumed checkout')).toBeVisible();
+  await page.goto('/1/billing?foody_billing_return=1');
+  await expect(page.getByText(/Paiement de test confirmé/)).toBeVisible();
+  await expect(page.getByText(/Cette période ne se renouvelle pas automatiquement/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /Verifone|Valider le mandat/ })).toHaveCount(0);
+  expect(calls).toEqual([{ offer_id: 7, cycle: 'monthly', accept_terms: true, accept_renewal: true, accept_recurring_sale: true, locale: 'fr' }]);
+});
 
 test('a monthly standing order shows its first charge and can be cancelled before payment', async ({ page }) => {
   await install(page);
