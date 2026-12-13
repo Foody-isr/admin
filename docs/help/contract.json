@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "WORKSPACE",
+  "documentationRef": "0d66e28ae64b842c8999259af832ba29fb09ade2",
   "documentationRevision": "89374a5b436c3b85c26277ca0b25591f40d6097b607a7e9ac2abd2bff5d79f9d",
   "articles": {
     "getting-started/first-login": {
