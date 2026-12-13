@@ -1,0 +1,28 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "00a10ea52d5351895126b41483280ecd1d2ce02e2c21cfabfad08d5efa8fcb96",
+      "baseSha256": "7a6fe3a105339689a39f068c948aae3c354a4c77300061baada8ad3b4e476d15",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the private Foody subscription view and consent payload gain optional fields. No calls, permissions or screen behavior in the other features sharing this API module change."
+    }
+  ]
+}
