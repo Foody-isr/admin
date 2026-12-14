@@ -1782,3 +1782,29 @@ and accepted grants retain their snapshots. Production activation requires the
 normal coordinated API/client release and catalogue review.
 
 Dispatch opens on the restaurant’s current service day. A dated dispatch link and the next planned day shortcut support upcoming deliveries. Managers can review each mistaken incident before undoing a departure. The courier, date, stop order and original incident audit are retained. A recorded arrival or receipt blocks the correction. Deploy the matching API before Admin.
+
+## Restaurant email editor
+
+Open Settings → Emails with settings edit permission after API migrations 386 and 387.
+The owner connects a sender. The web OAuth return path is `/email-connect`.
+Use one browser tab for authorization. Test deliveries use synthetic examples
+and the current account address.
+
+The shared editor lives in `src/components/email-editor`. Run
+`node scripts/sync-email-editor.mjs ../foodybackoffice` to update the standalone
+Backoffice checkout, then `node scripts/sync-email-editor.mjs ../foodybackoffice --check`
+to verify it. The two apps supply separate authenticated API adapters.
+
+The trigger list covers customer order confirmation, supplier purchase orders,
+delivery schedule exports, customer registration, customer password recovery,
+team invitations and SMTP mailbox confirmation. Restaurant customer accounts
+has separate templates for registration and password recovery on this store.
+The owner can customize the subject, text, signature and styling. Foody sends
+the required one-time code to the customer through its own transport.
+Team invitations use the local template and Foody delivers the one-time link.
+Mailbox verification uses the candidate account. Deactivating a publication
+restores the built-in message for that language. The restaurant's reusable
+designs have no automatic delivery. The Sender component lives only in Admin.
+Each event provides its allowed variables and examples through the API.
+Select text or place the cursor, then choose a field to insert it. For example,
+`{{date_livraison|to be confirmed}}` handles an unavailable delivery date.

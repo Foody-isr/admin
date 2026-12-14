@@ -12392,3 +12392,12 @@ export async function postLoyaltyAdjustment(rid:number,member:string,body:Loyalt
   if(result.revision!==body.expected_revision+1||![result.balance,result.issued,result.revoked].every(Number.isSafeInteger))throw new Error('invalid_adjustment_response');
   return result;
 }
+
+/** Bind mail administration to the same restaurant in both the URL and the session header. */
+export function restaurantEmailAPI(restaurantId: number) {
+  return function emailRequest<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+    return apiFetch<T>(`/api/v1/restaurants/${restaurantId}/emails${path}`, restaurantId, {
+      method, cache: 'no-store', body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  };
+}
