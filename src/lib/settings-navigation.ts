@@ -63,6 +63,7 @@ export function settingsNavigation(restaurantId: number, showPrivateBilling = fa
     { labelKey: 'settingsGroupCommunications', items: [
       { href: `${base}/settings/stories`, labelKey: 'reels' },
       { href: `${base}/settings/whatsapp`, labelKey: 'whatsapp' },
+      { href: `${base}/settings/emails`, labelKey: 'mailTemplates', perm: ['settings.edit'] },
       { href: `${base}/settings/message-templates`, labelKey: 'messageTemplates' },
     ] },
     { labelKey: 'settingsGroupOrg', items: [

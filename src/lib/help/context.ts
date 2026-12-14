@@ -1,6 +1,7 @@
 /** Maps a workspace route to a public topic without sending restaurant IDs or account data. */
 export function supportTopicForPath(pathname: string): string {
   const [, , area, section] = pathname.split('/');
+  if (area === 'settings' && section === 'emails') return 'communications';
   if (area === 'loyalty' && section === 'program') return 'customers';
   if ((area === 'orders' && (section === 'deliveries' || section === 'courier-mode')) || (area === 'settings' && section === 'delivery')) return 'delivery';
   return ({ menu: 'menu', kitchen: 'kitchen', orders: 'orders', website: 'website-qr', 'website-v3': 'website-qr',

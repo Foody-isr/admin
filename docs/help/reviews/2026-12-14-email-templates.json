@@ -1,0 +1,89 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "4154e66bd16457addf440f563f0eda0fa958e1bc590143311dd97fac55511c77",
+      "sha256": "aad88d5cb42b9f391995960a4067bfcb47e6c3bf05c940468b2ede5d2718fdf4",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability"
+      ],
+      "reason": "Only the authenticated restaurant email client is appended. No existing customer, payment, order, kitchen or menu request changes its method, body or destination."
+    },
+    {
+      "path": "src/lib/help/context.ts",
+      "baseSha256": "4cae70396e1cf614aae9b87dbc28daa1a55febbb3436f44a3e23667cd3d8fe30",
+      "sha256": "3ddbfd0e695d8f462c2252f48db9dd2e7abad0b27f45111176450093be8ea3bc",
+      "disposition": "no-user-impact",
+      "features": [
+        "google-account-setup",
+        "customers-loyalty-program"
+      ],
+      "reason": "Only the new restaurant email path selects communications. Google setup and loyalty still resolve their existing help topics."
+    },
+    {
+      "path": "src/lib/help/registry.ts",
+      "baseSha256": "9d5070db8480b188e37bb83f81e00895fece6d1ada0341030fac18425108ef08",
+      "sha256": "49fd6520e6c92fbc9043c780729fd0453864c2c9071a65277318655c0ece3d7f",
+      "disposition": "no-user-impact",
+      "features": [
+        "orders-internal-sumit-checkout"
+      ],
+      "reason": "Adds the restaurant email article and its intro keys. The existing checkout help destination and intro are unchanged."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "51c17fda1096a19a490e757f8df5d0bfc14506ff1f804a440196411cbde74851",
+      "sha256": "6acdc19750b6e2372c15ded00ef6f02ed7c0c8bd5eff4cc8767153fc6596b797",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability"
+      ],
+      "reason": "Only the email navigation entry and guide intro are added in each language. No existing labels, errors or permission descriptions change."
+    },
+    {
+      "path": "src/lib/route-permissions.ts",
+      "baseSha256": "4e3f21436d8ec188b90a4a304809487a75f556f40bf3ed4bbd4375c8fa9b0044",
+      "sha256": "22cd0ddab1275581134c82adaa0d6b88967f6ebc1053819a84a60fda8c0c0358",
+      "disposition": "no-user-impact",
+      "features": [
+        "staff-roles",
+        "pos-payments",
+        "payments-transactions"
+      ],
+      "reason": "The additional edit-settings check targets only the new email path. There is no change to permissions, payment actions or role assignment on existing screens."
+    }
+  ]
+}
