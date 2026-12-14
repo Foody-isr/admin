@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions-context';
 import { addTrustedCustomer, getCustomerProfile, removeTrustedCustomer, updateCustomerProfile, type TrustedCustomer } from '@/lib/api';
 import { normalizeCustomerPhone, validateCustomerPhones } from '@/lib/customer-phone';
+import { CustomerLoyaltyPanel } from './CustomerLoyalty';
 import { CustomerPhoneFields, type CustomerPhoneDraft } from './CustomerPhoneFields';
 import { CustomerDeliveryFields, EMPTY_DELIVERY, type CustomerDeliveryValue } from './CustomerDeliveryFields';
 
@@ -89,6 +90,7 @@ export function CustomerEditor({restaurantId,row,onClose,onSaved}:{restaurantId:
       {phase>0&&!session.saved&&<p role="status" className="text-sm">{t('customerPartiallySaved')}</p>}{session.feedback}<div className="flex flex-wrap justify-end gap-2"><Button variant="secondary" disabled={session.busy} onClick={session.close}>{t(session.saved?'close':'cancel')}</Button><Button form="customer-edit-form" type="submit" disabled={session.busy||loading||!!loadError||!session.canManage}>{t(session.busy?'saving':phase>0?'retry':'save')}</Button></div></div>}>
       {loading&&<p role="status" className="py-5 text-sm">{t('loading')}</p>}
       {loadError&&<div role="alert" className="mb-4 text-sm text-[var(--danger-500)]"><p>{loadError}</p><Button variant="secondary" onClick={()=>void load()}>{t('retry')}</Button></div>}
+      <CustomerLoyaltyPanel restaurantId={restaurantId} phone={row.phone}/>
       <form ref={formRef} id="customer-edit-form" onSubmit={event=>{event.preventDefault();if(!loading&&!loadError)void save();}}><fieldset disabled={blocked} className="min-w-0 space-y-5">
         <Field label={t('nameOptional')}><Input dir="auto" value={form.name} onChange={event=>setForm(current=>({...current,name:event.target.value}))}/></Field>
         <CustomerPhoneFields value={form.phones} attempted={attempted} disabled={blocked} onChange={phones=>setForm(current=>({...current,phones}))}/>

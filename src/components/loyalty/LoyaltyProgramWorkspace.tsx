@@ -6,6 +6,7 @@ import { ArrowLeft, Pencil, Plus, RefreshCw } from 'lucide-react';
 import LoyaltyEarningEditor from './LoyaltyEarningEditor';
 import LoyaltyProgramOverview from './LoyaltyProgramOverview';
 import { ApiError, getLoyaltyProgram, getStoredUser, listAllItems, saveLoyaltyProgram, type LoyaltyProgramState, type MenuItem } from '@/lib/api';
+import { LoyaltyAdjustments } from '@/components/customers/LoyaltyAdjustments';
 import { useAuth } from '@/lib/auth-context';
 import { useI18n, type Locale } from '@/lib/i18n';
 import { clearProgramIntent, loyaltyProgressMode, loyaltyLanguages, loyaltyProgramDraft, loyaltyProgramPayload, readProgramIntent, storeProgramIntent, type LoyaltyProgramDraft, type PendingLoyaltyProgram } from '@/lib/loyalty-program';
@@ -126,6 +127,7 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
     {state && draft && <>
       {!state.can_manage_program && <p className="text-sm text-[var(--fg-muted)]">{t('loyaltyProgramReadOnly')}</p>}
       {code !== state.restaurant_currency && <p role="alert" className="text-sm">{t('loyaltyProgramCurrencyChanged')}</p>}
+      {view === 'overview' && state.program?.enabled && state.can_manage_program && <LoyaltyAdjustments rid={rid}/>}
       {view === 'overview' ? <LoyaltyProgramOverview rid={rid} program={state.program} onEarning={()=>setView('earning')} survey={state.survey}
         item={items?.find(item => item.id === state.program?.rules.reward_item_id)} onTerms={() => { setNotice(''); setView('terms'); }} /> : <>
         {pending && <p role="status" className="border-s-2 border-[var(--warning-500)] ps-4 text-sm">{t('loyaltyProgramPending')}</p>}
