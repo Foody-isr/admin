@@ -1,0 +1,53 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "7a6fe3a105339689a39f068c948aae3c354a4c77300061baada8ad3b4e476d15",
+      "sha256": "74901b0af8b7b8428e4e2217474f68cc0d058947f24a527bf40b6038a8eed585",
+      "features": [
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "guest-ai-settings",
+        "kitchen-lot-traceability",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Ajout isolé du type et de la lecture groupée des données de fidélité depuis la liste et la fiche client. Aucune autre méthode du client API, requête de paiement, règle de commande ou configuration matérielle ne change."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "958bbcb0ed31197a92700e11d49e5a8816e120fa1d111ea538408a5f9270df87",
+      "sha256": "51c17fda1096a19a490e757f8df5d0bfc14506ff1f804a440196411cbde74851",
+      "features": [
+        "account-access",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "google-account-setup",
+        "kitchen-lot-traceability",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections",
+        "whatsapp"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Seules les nouvelles clés de la rubrique Compte et fidélité sont ajoutées en trois langues. Aucun des libellés existants ni des écrans partagés par les autres fonctions n’est modifié."
+    }
+  ]
+}
