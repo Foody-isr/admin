@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "0d66e28ae64b842c8999259af832ba29fb09ade2",
-  "documentationRevision": "89374a5b436c3b85c26277ca0b25591f40d6097b607a7e9ac2abd2bff5d79f9d",
+  "documentationRef": "470a4a76c21c73557d5a8aabe82168db63ad4b0a",
+  "documentationRevision": "8b74df07854c6d22a2f839e4a498a5e6d6b361266a34c0d2de9fb99c234a6e09",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -107,15 +107,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/customers/managing-customers.mdx",
-          "sha256": "43ea7108d1faeb2956e94bf1e8c099df941f3defe8ba71b39a6d658a1fe4149d"
+          "sha256": "d3a4119e0d071a75c0081fd0add28b48df8ad723ba0c687941d08ee95ecc7a41"
         },
         "fr": {
           "path": "src/content/help/fr/customers/managing-customers.mdx",
-          "sha256": "333335390b4a39ed826053aba9e9627a8a1f145e8f7bc71c32518495b3a6573b"
+          "sha256": "a0368a581255b3cd449a65a89836b29d6f297cb1723e8e3eb409903d725b6010"
         },
         "he": {
           "path": "src/content/help/he/customers/managing-customers.mdx",
-          "sha256": "fb86fcd08391c35e757542198b518c3eeed41e29b0751c722c0b48266d6d56bf"
+          "sha256": "8c0831e06b3a7d17fe16af75f039fe8f1418e6e78fb634a43b3d1f46694f9198"
         }
       }
     },
@@ -145,15 +145,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/subscription.mdx",
-          "sha256": "d3a7bddea4c6c67c1dde552b1249cb974eb8a4e4df5f3093e5e67877141e57c3"
+          "sha256": "8a21c3b1a1f7d12a4c632459b30e66ea20f064ae806a851865345d5a5be6e4f3"
         },
         "fr": {
           "path": "src/content/help/fr/account/subscription.mdx",
-          "sha256": "6694398c451d8c33a3ff8f7a6a6ada3c3fefd236322753f18f63548bb3734277"
+          "sha256": "be86d749a339b6487d8e841e82ea6f96d498a2b661b59f73537012670b0f2954"
         },
         "he": {
           "path": "src/content/help/he/account/subscription.mdx",
-          "sha256": "fdb070fbb8d90d67a25f10393970704c02e527f2b7fde6927357a5a4be78ccaa"
+          "sha256": "38510e4c6954e6ae91be7883de21de69a63ed4c027c038a8a654e13855b0344f"
         }
       }
     },
@@ -164,15 +164,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/foody-billing-sandbox.md",
-          "sha256": "958a981dfbf57d7380c7512f93af3e28f4c0b39b08d124788a9b66aaed9d7314"
+          "sha256": "ea36135007a654379a9004bdab94df289dee0fa8f830c69a1ae1fc0b40e80996"
         },
         "fr": {
           "path": "docs/help/internal/fr/foody-billing-sandbox.md",
-          "sha256": "1b6a958ae9459ffbc959259d3ae867b944be906f925d2047595e4bae0a166615"
+          "sha256": "e1f8eafbd925bfa34edb8016e3a5e103d259c52cd936da88744d156beda3733a"
         },
         "he": {
           "path": "docs/help/internal/he/foody-billing-sandbox.md",
-          "sha256": "1b123ade324fcf0480fb9be95b9c9c574dda97072aa224338ad388010c03511c"
+          "sha256": "2fad439b57c079bf30345de164e59a43f5cf571360883809228eb14b873b90cc"
         }
       }
     },
@@ -1057,15 +1057,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/navigation-and-footer.mdx",
-          "sha256": "db8b8a8983fa5adfc56aed2d255ebf969b17c3797f66d08c87822548a0fdcab5"
+          "sha256": "1a3a9c3322678cb6d8fd8a472743e8122170db7985b438a36b52697e34c79e89"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/navigation-and-footer.mdx",
-          "sha256": "68568945f3c81df9e2f48e8c1512a54574fac36446f3b85e5ba47030f9314f91"
+          "sha256": "f666bc30bfd95b81abd74260f13af4e05a13e275b6d50dbbc225db4d89151aa2"
         },
         "he": {
           "path": "src/content/help/he/website-qr/navigation-and-footer.mdx",
-          "sha256": "ff10deab3213b57ac4290ee3a35e50f37cbbc54b229afeb74a5c180e9410069c"
+          "sha256": "18c87b0d4176ad419c1d72513896436e7409e5800fb50771415cbbef3b48495d"
         }
       }
     },
@@ -1741,15 +1741,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/online-ordering.mdx",
-          "sha256": "c18bd57ab08c59fb9978270c82d32fd7f47cd310caf7dc3dbf0c0c828b7c23d4"
+          "sha256": "32d9f4daa01f9b550e37089fbd42bbc5f70eca08b2a86ae2ed65f57f5875d158"
         },
         "fr": {
           "path": "src/content/help/fr/guest/online-ordering.mdx",
-          "sha256": "ae682c56c23066e88576b1991ca5d0d2d31f32f17cf16c8f54f2c0cb79005da6"
+          "sha256": "323461a625fe957db5fff2e21ce41f1ac92eb33157894ad006eb9e84fbac2384"
         },
         "he": {
           "path": "src/content/help/he/guest/online-ordering.mdx",
-          "sha256": "4799b75823d54e33d860f19e96087cd8faa3987d392bd6d6a7028907ecfa4da1"
+          "sha256": "33fb023840e38f1626ae03d8b9278b653772c3b5e1ccf26432d124cce673f3b9"
         }
       }
     },
@@ -1779,15 +1779,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/tracking-and-account.mdx",
-          "sha256": "295df3684df376823f8e460527aad2c07d02c3d48105736d44468502c3b932fc"
+          "sha256": "e163a6f91a2a6f264bc115c91f4a5d279e2d488af0fd6be1f8d3b4ac860cfb9e"
         },
         "fr": {
           "path": "src/content/help/fr/guest/tracking-and-account.mdx",
-          "sha256": "002736cf710415f392425aa417e3b2e76cd39a824d885adee9d092c641b2ecd3"
+          "sha256": "c38969f95aeb24a4b1ff8fe6e8688b056f83401b5fcf22cff3da4f3cc9df166e"
         },
         "he": {
           "path": "src/content/help/he/guest/tracking-and-account.mdx",
-          "sha256": "d87f708f7c3e88cc2e208991bf45899c5c7322c0a4cee16a0f7892c5fc177139"
+          "sha256": "9374188220c49a5f83307bd60b67debdc5f98fb9f85502a7c78aef464f964537"
         }
       }
     },
@@ -2273,15 +2273,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/customers/loyalty-program.mdx",
-          "sha256": "6e1effe8d5a77ea05c39aad6d3fed2948291d324d8bdc10b7ba21ed91a4096f9"
+          "sha256": "f9e4ee7c032cc47b827ae20994ceab150f003887e7e1b8ea45c2a84a871a2786"
         },
         "fr": {
           "path": "src/content/help/fr/customers/loyalty-program.mdx",
-          "sha256": "82bfabd38f96a16227f20cf06cfd2c3afebd7976201589ee98584e5888d513e8"
+          "sha256": "265f37fcccd0405c9562b4b01a8e66096d399b0a97d60ba74e6576ca121f7b2e"
         },
         "he": {
           "path": "src/content/help/he/customers/loyalty-program.mdx",
-          "sha256": "cae47946dfb88c45b3dbf41c9b96aa1ac7613d44bc9db8d18346cc8e86c36149"
+          "sha256": "25092088458f9159bb4e157013d3fb06e556271faff2cb4473b13d3186ce883e"
         }
       }
     },
@@ -2557,9 +2557,10 @@
       ]
     },
     "src/app/[restaurantId]/customers/page.tsx": {
-      "sha256": "fb277d0585962939c3abac331b626991cf35a51f9c4fb6b909517c375525a045",
+      "sha256": "822732c0937a55e0fe2ccb0a34f918f86973678e0ad793b6d125e2be566f89f0",
       "features": [
-        "customers-profiles"
+        "customers-profiles",
+        "customers-loyalty-program"
       ]
     },
     "src/app/[restaurantId]/dashboard/DashboardSidebar.tsx": {
@@ -4429,9 +4430,17 @@
       ]
     },
     "src/components/customers/CustomerForms.tsx": {
-      "sha256": "775c12800150f8c8e994ad7dac2466186de31555d11407adab8db9a073010903",
+      "sha256": "313f44e1f94a4111b6ca5c4c897d25129f7480edd8034ca2d96ec488ef598753",
       "features": [
-        "customers-profiles"
+        "customers-profiles",
+        "customers-loyalty-program"
+      ]
+    },
+    "src/components/customers/CustomerLoyalty.tsx": {
+      "sha256": "f7499dbd41daa4ff2a05c4c7a1194a095dc8d755ae4089f1aeb3df042a7cb468",
+      "features": [
+        "customers-profiles",
+        "customers-loyalty-program"
       ]
     },
     "src/components/customers/CustomerPhoneCorrectionModal.tsx": {
@@ -4444,6 +4453,13 @@
       "sha256": "c784b6f6fbe8f1c3d6a31e8ea76b6761716d0a7fe923bdcb239e9c7479a8f1fe",
       "features": [
         "customers-profiles"
+      ]
+    },
+    "src/components/customers/LoyaltyAdjustments.tsx": {
+      "sha256": "6a24277571725e017e87737712dafdc805230ef964b3ac685211b183fa84ec89",
+      "features": [
+        "customers-profiles",
+        "customers-loyalty-program"
       ]
     },
     "src/components/data-table/ColumnPicker.tsx": {
@@ -4966,7 +4982,7 @@
       ]
     },
     "src/components/loyalty/LoyaltyProgramWorkspace.tsx": {
-      "sha256": "01d95bd4c0c8f99915abaa4a30a606fe7998cb5a05e83a852b4561679592459c",
+      "sha256": "795e407c2c2b069522f7cd3fd1fba097c6ad9e4fb07fbe67396b7e1806915de5",
       "features": [
         "customers-loyalty-program",
         "customers-wallet-studio"
@@ -7190,7 +7206,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "00a10ea52d5351895126b41483280ecd1d2ce02e2c21cfabfad08d5efa8fcb96",
+      "sha256": "4154e66bd16457addf440f563f0eda0fa958e1bc590143311dd97fac55511c77",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7428,7 +7444,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "958bbcb0ed31197a92700e11d49e5a8816e120fa1d111ea538408a5f9270df87",
+      "sha256": "51c17fda1096a19a490e757f8df5d0bfc14506ff1f804a440196411cbde74851",
       "features": [
         "account-access",
         "customers-profiles",
@@ -9668,7 +9684,8 @@
       "source": "src/app/[restaurantId]/customers/page.tsx",
       "line": 1,
       "features": [
-        "customers-profiles"
+        "customers-profiles",
+        "customers-loyalty-program"
       ],
       "route": "/[restaurantId]/customers"
     },
@@ -9678,13 +9695,15 @@
       "source": "src/app/[restaurantId]/customers/page.tsx",
       "line": 1,
       "features": [
-        "customers-profiles"
+        "customers-profiles",
+        "customers-loyalty-program"
       ],
       "labels": [
         "addCustomer",
         "address",
         "canPayCash",
         "correctCustomerPhonesSelected",
+        "crmLoyalty",
         "customerLoadFailed",
         "customers",
         "editCustomer",
@@ -17089,7 +17108,8 @@
       "source": "src/components/customers/CustomerForms.tsx",
       "line": 1,
       "features": [
-        "customers-profiles"
+        "customers-profiles",
+        "customers-loyalty-program"
       ],
       "labels": [
         "addTrustedCustomer",
@@ -17123,6 +17143,33 @@
         "saved",
         "savedPhone"
       ]
+    },
+    {
+      "id": "foodyadmin:src/components/customers/CustomerLoyalty.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/customers/CustomerLoyalty.tsx",
+      "line": 1,
+      "features": [
+        "customers-profiles",
+        "customers-loyalty-program"
+      ],
+      "labels": [
+        "adjTotal",
+        "crmAvailable",
+        "crmBalance",
+        "crmEarned",
+        "crmEarnedHint",
+        "crmJoined",
+        "crmLastEarned",
+        "crmLinked",
+        "crmLoyalty",
+        "crmLoyaltyMissing",
+        "crmNotMember",
+        "crmRedeemed",
+        "loading",
+        "retry"
+      ],
+      "actions": []
     },
     {
       "id": "foodyadmin:src/components/customers/CustomerPhoneCorrectionModal.tsx:ui-controls:1",
@@ -17163,6 +17210,44 @@
         "removeCustomerPhone"
       ],
       "actions": []
+    },
+    {
+      "id": "foodyadmin:src/components/customers/LoyaltyAdjustments.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/customers/LoyaltyAdjustments.tsx",
+      "line": 1,
+      "features": [
+        "customers-profiles",
+        "customers-loyalty-program"
+      ],
+      "labels": [
+        "adjAction",
+        "adjAdd",
+        "adjAfter",
+        "adjCardHint",
+        "adjDebitWarning",
+        "adjDone",
+        "adjFind",
+        "adjHistory",
+        "adjIssued",
+        "adjNumber",
+        "adjOrder",
+        "adjOrderHint",
+        "adjReason",
+        "adjRemove",
+        "adjRetro",
+        "adjRevoked",
+        "adjThreshold",
+        "adjUnavailable",
+        "adjUnknown",
+        "crmBalance",
+        "loading",
+        "retry"
+      ],
+      "actions": [
+        "refresh",
+        "submit"
+      ]
     },
     {
       "id": "foodyadmin:src/components/data-table/ColumnPicker.tsx:ui-controls:1",

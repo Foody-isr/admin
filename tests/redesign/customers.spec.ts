@@ -39,6 +39,9 @@ async function installCustomers(page:Page,options:{locale?:string;theme?:string;
   const request=route.request(),url=new URL(request.url()),path=url.pathname,method=request.method(),body=request.postDataJSON()??{},restaurant=Number(request.headers()['x-restaurant-id'])||1;
   const send=(json:unknown,status=200)=>route.fulfill({json,status});const fail=()=>send({error:'Échec synthétique clients'},503);
   const consume=(key:keyof typeof faults)=>{if(faults[key]>0){faults[key]--;return true;}return false;};
+  if(path==='/api/v1/loyalty/customer-summaries'&&method==='POST'){
+   return send({customers:body.phones.map(()=>({account:'unlinked',balance:0,earned:0,available:0,redeemed:0}))});
+  }
   const handled=path==='/api/v1/analytics/customers'||/^\/api\/v1\/restaurants\/\d+\/customers\//.test(path);
   if(handled){
    if(method==='GET')reads.push({path,restaurant,query:url.search});else{writes.push({path,restaurant,method,body,query:url.search});if(faults.writeDelay)await new Promise(resolve=>setTimeout(resolve,faults.writeDelay));}
@@ -287,4 +290,103 @@ test('customers phone corrections are unavailable with view permission only',asy
  await installCustomers(page,{readOnly:true});await page.goto('/1/customers');
  await expect(page.getByRole('table').getByText(phones[0],{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:/Corriger/})).toHaveCount(0);
+});
+
+test('restaurant customer directory and profile distinguish balance, net earned, guest and shared accounts',async({page})=>{
+ await installCustomers(page);
+ await page.route('**/api/v1/loyalty/customer-summaries',async route=>{
+  const request=route.request();
+  expect(request.headers()['x-restaurant-id']).toBe('1');
+  const customers=request.postDataJSON().phones.map((phone:string)=>{
+    const empty={account:'unlinked',balance:0,earned:0,available:0,redeemed:0};
+    if(phone===phones[0])return {...empty,account:'linked',membership:'active',joined_at:'2026-11-10T12:00:00Z',last_earned_at:'2026-12-12T12:00:00Z',balance:200,earned:1200,unit:'points',threshold:1000,available:1};
+    if(phone===phones[1])return {...empty,account:'linked',membership:'none'};
+    if(phone===phones[2])return {...empty,account:'multiple'};
+    return empty;
+  });
+  return route.fulfill({json:{customers}});
+ });
+ await page.goto('/1/customers');
+ await expect(page.getByRole('row').filter({hasText:names[0]})).toContainText('200 points',{timeout:15000});
+ await expect(page.getByRole('row').filter({hasText:names[1]})).toContainText('Non adhérent');
+ await expect(page.getByRole('row').filter({hasText:names[2]})).toContainText('Plusieurs comptes');
+ await expect(page.getByText('Aucun compte lié',{exact:true}).first()).toBeVisible();
+ await page.getByRole('button',{name:'Modifier le client · '+names[0],exact:true}).click();
+ const panel=page.locator('[data-customer-loyalty]');
+ await expect(panel).toContainText(/1\s?200 points/);
+ await expect(panel.getByRole('progressbar')).toHaveAttribute('value','200');
+ await expect(panel).toContainText('Compte lié');
+ await expect(panel).toContainText('Solde actuel');
+ await page.setViewportSize({width:390,height:844});
+ expect(await panel.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBeTruthy();
+});
+
+
+test('unavailable loyalty data does not invent a zero or prevent retrying from the profile',async({page})=>{
+ await installCustomers(page);
+ let unavailable=true;
+ await page.route('**/api/v1/loyalty/customer-summaries',async route=>{
+  if(unavailable)return route.fulfill({status:503,json:{error:'unavailable'}});
+  return route.fulfill({json:{customers:[{account:'linked',membership:'active',unit:'visits',balance:0,earned:6,threshold:6,available:1,redeemed:0,joined_at:'2026-12-09T08:00:00Z'}]}});
+ });
+ await openFirst(page);
+ const panel=page.locator('[data-customer-loyalty]');
+ await expect(panel).toContainText('Fidélité indisponible');
+ await expect(panel.getByRole('progressbar')).toHaveCount(0);
+ unavailable=false;
+ await panel.getByRole('button',{name:'Réessayer'}).click();
+ await expect(panel).toContainText('6 visites');
+ await expect(panel.getByRole('progressbar')).toHaveAttribute('value','0');
+});
+
+test('historical order, uncertain result and manual correction update the card and directory',async({page})=>{
+ await installCustomers(page);
+ const member='33333333-3333-4333-8333-333333333333',version='44444444-4444-4444-8444-444444444444';
+ let balance=300,revision=1,manual=0,issued=0;
+ const history:Array<{created_at:string;actor:string;reason:string;delta:number;balance:number;order_id?:number}>=[];
+ const requests:Array<{request_id:string;expected_revision:number;actor_user_id?:number;order_id?:number;delta:number;reason:string}>=[];
+ await page.route('**/api/v1/loyalty/customer-summaries',route=>{
+   const customers=route.request().postDataJSON().phones.map((phone:string)=>phone===phones[0]?{member_id:member,account:'linked',membership:'active',joined_at:'2026-11-10T12:00:00Z',last_earned_at:'2026-12-12T12:00:00Z',balance,earned:300,manual,unit:'points',threshold:1000,available:issued,redeemed:0}:{account:'unlinked',balance:0,earned:0,available:0,redeemed:0});
+   return route.fulfill({json:{customers}});
+ });
+ await page.route('**/api/v1/loyalty/members/*/adjustments',route=>{
+   const req=route.request();
+   expect(req.headers()['x-restaurant-id']).toBe('1');
+   if(req.method()==='GET')return route.fulfill({json:{member_id:member,program_version_id:version,revision,unit:'points',threshold:1000,balance,adjustments:history}});
+   const body=req.postDataJSON();requests.push(body);
+   if(requests.length===1)return route.fulfill({status:503,json:{error:'unknown'}});
+   if(requests.length===2)expect(body).toEqual(requests[0]);
+   expect(body.expected_revision).toBe(revision);
+   expect(body.actor_user_id).toBeUndefined();
+   manual+=body.delta;balance+=body.delta;revision++;
+   if(balance>=1000){issued++;balance-=1000}
+   if(balance<0){issued--;balance+=1000}
+   history.unshift({created_at:'2026-12-14T10:00:00Z',actor:'Responsable démo',reason:body.reason,order_id:body.order_id,delta:body.delta,balance});
+   return route.fulfill({json:{revision,balance,issued,revoked:issued?0:1}});
+ });
+ await openFirst(page);
+ const box=page.locator('[data-adjustments]');
+ await box.getByRole('button',{name:/Ajuster le solde/}).click();
+ const amount=box.getByLabel('Nombre de points'),reason=box.getByLabel('Motif interne obligatoire'),apply=box.getByRole('button',{name:'Appliquer l’ajustement'});
+ await box.getByRole('combobox').selectOption('order');
+ await amount.fill('700');
+ await box.getByLabel('N° de commande').fill('117');
+ await expect(apply).toBeDisabled();
+ await reason.fill('Commande antérieure à l’adhésion');
+ await expect(box).toContainText(/Bons émis\s*1/);
+ await apply.click();
+ await box.getByRole('button',{name:'Réessayer le même ajustement'}).click();
+ await expect(box).toContainText('Ajustement enregistré');
+ await expect(box.getByRole('list')).toContainText('Responsable démo');
+ await expect(page.getByRole('row',{includeHidden:true}).filter({hasText:names[0]})).toContainText('0 points');
+ expect(requests[0]).toMatchObject({delta:700,order_id:117});
+ await page.setViewportSize({width:390,height:844});
+ await box.getByRole('combobox').selectOption('subtract');
+ await amount.fill('700');await reason.fill('Correction du crédit');
+ await expect(box).toContainText('Ce retrait peut annuler');
+ await apply.click();
+ await expect(box.getByRole('listitem')).toHaveCount(2);
+ await expect(box).toContainText('Bons annulés 1');
+ expect(requests[2].delta).toBe(-700);
+ expect(await box.evaluate(n=>n.scrollWidth<=n.clientWidth)).toBeTruthy();
 });

@@ -11,6 +11,7 @@ import { Button, Badge } from '@/components/ds';
 import { ListToolbar, ListPagination, DataTable, DataTableHead, DataTableHeadCell, DataTableHeadSpacerCell, DataTableBody, DataTableRow, DataTableCell } from '@/components/data-table';
 import { MergeCustomersModal } from './MergeCustomersModal';
 import { DuplicateSuggestions } from './DuplicateSuggestions';
+import { CustomerLoyaltyLabel, useCustomerLoyalty } from '@/components/customers/CustomerLoyalty';
 import { CustomerAddModal, CustomerEditor, type CustomerEditorTarget } from '@/components/customers/CustomerForms';
 
 import { CustomerPhoneCorrectionModal } from '@/components/customers/CustomerPhoneCorrectionModal';
@@ -47,6 +48,8 @@ function CustomerWorkspace({rid}:{rid:number}) {
   const extras=page===1?trusted.filter(customer=>!seen.has(phoneKey(customer.phone))&&(!search||[customer.name,customer.phone,...(customer.phones??[])].some(value=>value.toLocaleLowerCase().includes(search.toLocaleLowerCase())))).map(customer=>({phone:customer.phone,name:customer.name,orders:0,lastOrderAt:null,trusted:customer,phones:customer.phones})):[];
   return [...extras,...analyticsRows];
  },[data,trusted,trustedByKey,page,search]);
+ const loyaltyPhones=useMemo(()=>rows.map(row=>row.phone),[rows]);
+ const {rows:loyalty}=useCustomerLoyalty(rid,loyaltyPhones,canManage&&!loading&&!error);
  const totalPages=Math.max(1,Math.ceil((data?.total??0)/PER_PAGE));
  const selectedRows=rows.filter(row=>selected.has(phoneKey(row.phone)));
  const toggle=(key:string)=>setSelected(current=>{const next=new Set(current);if(next.has(key))next.delete(key);else next.add(key);return next;});
@@ -65,13 +68,14 @@ function CustomerWorkspace({rid}:{rid:number}) {
   {canManage&&<DuplicateSuggestions restaurantId={rid} onChanged={refreshAfterMerge}/>}
   {error?<div role="alert" className="rounded-xl border border-[var(--line)] p-5"><p className="text-sm text-[var(--danger-500)]">{error}</p><Button className="mt-3" variant="secondary" onClick={()=>void reload().catch(()=>{/* Error is displayed above. */})}>{t('retry')}</Button></div>:loading?<p role="status" className="py-12 text-center text-sm text-[var(--fg-muted)]">{t('loading')}</p>:rows.length===0?<div className="rounded-xl border border-[var(--line)] p-8 text-center text-[var(--fg-muted)]">{t('noCustomers')}</div>:<>
    <DataTable className="list-table">
-    <DataTableHead>{canManage&&<DataTableHeadSpacerCell><label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" className="size-4 accent-[var(--action)]" aria-label={t('selectAll')} checked={rows.every(row=>selected.has(phoneKey(row.phone)))} onChange={event=>setSelected(event.target.checked?new Set(rows.map(row=>phoneKey(row.phone))):new Set())}/></label></DataTableHeadSpacerCell>}{['phone','name','address','orders','lastOrder','canPayCash'].map(key=><DataTableHeadCell key={key}>{t(key)}</DataTableHeadCell>)}</DataTableHead>
+    <DataTableHead>{canManage&&<DataTableHeadSpacerCell><label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" className="size-4 accent-[var(--action)]" aria-label={t('selectAll')} checked={rows.every(row=>selected.has(phoneKey(row.phone)))} onChange={event=>setSelected(event.target.checked?new Set(rows.map(row=>phoneKey(row.phone))):new Set())}/></label></DataTableHeadSpacerCell>}{['phone','name',...(canManage?['crmLoyalty']:[]),'address','orders','lastOrder','canPayCash'].map(key=><DataTableHeadCell key={key}>{t(key)}</DataTableHeadCell>)}</DataTableHead>
     <DataTableBody>{rows.map((row,index)=>{
      const address=formatDeliveryAddress({address:row.address,city:row.city,floor:row.floor,apt:row.apt,entryCode:row.entryCode},t,{compact:true});const key=phoneKey(row.phone);
      return <DataTableRow key={key||index} index={index}>
       {canManage&&<DataTableCell data-mobile-select=""><label className="inline-flex min-h-11 min-w-11 items-center justify-center"><input type="checkbox" className="size-4 accent-[var(--action)]" aria-label={`${t('select')} ${row.name||row.phone}`} checked={selected.has(key)} onChange={()=>toggle(key)}/></label></DataTableCell>}
       <DataTableCell mobilePrimary><div className="flex flex-wrap items-center gap-2">{canManage?<button type="button" className="min-h-11 text-start font-semibold text-[var(--action)] underline-offset-4 hover:underline" aria-label={`${t('editCustomer')} · ${row.name||row.phone}`} onClick={()=>setEditRow(row)}><bdi dir="ltr">{row.phone}</bdi></button>:<bdi dir="ltr" className="font-semibold">{row.phone}</bdi>}{!normalizeCustomerPhone(row.phone)&&<Badge tone="warning">{t('invalidPhoneBadge')}</Badge>}{(row.phones?.length??1)>1&&<Badge tone="neutral">{t('mergeCustomersNumbers').replace('{n}',String(row.phones!.length))}</Badge>}</div></DataTableCell>
       <DataTableCell mobileLabel={t('name')}><span dir="auto" className="break-words">{row.name||'—'}</span></DataTableCell>
+      {canManage&&<DataTableCell mobileLabel={t('crmLoyalty')}><CustomerLoyaltyLabel row={loyalty?.get(row.phone)} loading={loyalty===undefined}/></DataTableCell>}
       <DataTableCell mobileLabel={t('address')}>{address?<div dir="auto" className="text-sm"><p>{address.line1}</p>{address.line2&&<p className="mt-1 text-[var(--fg-muted)]">{address.line2}</p>}</div>:'—'}</DataTableCell>
       <DataTableCell mobileLabel={t('orders')} className="tabular-nums">{row.orders}</DataTableCell><DataTableCell mobileLabel={t('lastOrder')}>{date(row.lastOrderAt)}</DataTableCell><DataTableCell mobileLabel={t('canPayCash')}><Badge tone={row.trusted?'success':'neutral'}>{t(row.trusted?'yes':'no')}</Badge></DataTableCell>
      </DataTableRow>;

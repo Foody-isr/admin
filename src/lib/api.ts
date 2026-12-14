@@ -12310,3 +12310,85 @@ export function getAIProvider(id: number, signal?: AbortSignal) {
 export function saveAIProvider(id: number, input: { provider: AIProviderStatus['provider']; openai_key?: string; anthropic_key?: string }) {
   return apiFetch<AIProviderStatus>(`/api/v1/restaurants/${id}/ai-provider`, id, { method: 'PUT', body: JSON.stringify(input) });
 }
+
+/** Summary linked through orders at one restaurant, with no global account identifier. */
+export interface CustomerLoyalty {
+  member_id?: string;
+  manual?: number;
+  account: 'unlinked' | 'linked' | 'multiple';
+  membership?: 'active' | 'closed' | 'none';
+  joined_at?: string;
+  last_earned_at?: string;
+  unit?: 'points' | 'visits';
+  balance: number;
+  earned: number;
+  threshold?: number;
+  available: number;
+  redeemed: number;
+}
+
+/** Read the visible customers in batches without putting phone numbers in the URL. */
+export async function getCustomerLoyalty(restaurantId: number, phones: string[], signal: AbortSignal) {
+  const byPhone = new Map<string, CustomerLoyalty>();
+  const contacts = Array.from(new Set(phones.filter(p => /\d/.test(p) && new TextEncoder().encode(p).length <= 80)));
+  for (let i = 0; i < contacts.length; i += 100) {
+    const batch = contacts.slice(i, i + 100);
+    const data = await apiFetch<{ customers: CustomerLoyalty[] }>('/api/v1/loyalty/customer-summaries', restaurantId, {
+      method: 'POST', cache: 'no-store', signal, body: JSON.stringify({ phones: batch }),
+    });
+    if (!Array.isArray(data.customers) || data.customers.length !== batch.length) throw new Error('invalid_loyalty_summary');
+    data.customers.forEach((item, index) => {
+      if (!item || !['linked','multiple','unlinked'].includes(item.account) ||
+          (item.account === 'linked' && !['none','active','closed'].includes(item.membership ?? '')) ||
+          (item.membership && item.membership !== 'none' && (!item.joined_at || !Number.isFinite(Date.parse(item.joined_at)) ||
+            (item.last_earned_at && !Number.isFinite(Date.parse(item.last_earned_at))) ||
+            !['points','visits'].includes(item.unit ?? '') || ![item.balance,item.earned,item.threshold,item.available,item.redeemed].every(Number.isSafeInteger)))) {
+        throw new Error('invalid_loyalty_summary');
+      }
+      byPhone.set(batch[index], item);
+    });
+  }
+  return byPhone;
+}
+
+/** Restaurant-scoped correction journal. Private reasons never reach the customer. */
+export type LoyaltyAdjustmentPanel = {
+  member_id:string;
+  program_version_id:string;
+  revision:number;
+  unit:'points'|'visits';
+  threshold:number;
+  balance:number;
+  adjustments: Array<{created_at:string;delta:number;balance:number;actor:string;reason:string;order_id?:number}>;
+};
+
+export type LoyaltyAdjustment = {
+  request_id:string;
+  program_version_id:string;
+  expected_revision:number;
+  order_id?:number;
+  delta:number;
+  reason:string;
+};
+
+const adjustmentPath=(member:string)=>'/api/v1/loyalty/members/'+encodeURIComponent(member)+'/adjustments';
+
+/** Read the current card revision before writing a signed correction. */
+export async function getLoyaltyAdjustments(rid:number,member:string,signal:AbortSignal) {
+  const data=await apiFetch<LoyaltyAdjustmentPanel>(adjustmentPath(member),rid,{signal,cache:'no-store'});
+  if (data.member_id !== member || !data.program_version_id || !Number.isSafeInteger(data.revision) || data.revision < 1 ||
+    !Number.isSafeInteger(data.balance) || !Number.isSafeInteger(data.threshold) || data.threshold<1 ||
+    !['points','visits'].includes(data.unit) || !Array.isArray(data.adjustments) ||
+    data.adjustments.some(r=>!Number.isSafeInteger(r.delta) || !Number.isSafeInteger(r.balance) || typeof r.reason!=='string' ||
+      typeof r.actor!=='string' || !Number.isFinite(Date.parse(r.created_at)))) throw new Error('invalid_adjustment_panel');
+  return data;
+}
+
+/** Submit one journal entry. Reuse the same request ID if the response is lost. */
+export async function postLoyaltyAdjustment(rid:number,member:string,body:LoyaltyAdjustment){
+  const result=await apiFetch<{balance:number;revision:number;issued:number;revoked:number}>(adjustmentPath(member),rid,{
+    method:'POST',cache:'no-store',body:JSON.stringify(body)
+  });
+  if(result.revision!==body.expected_revision+1||![result.balance,result.issued,result.revoked].every(Number.isSafeInteger))throw new Error('invalid_adjustment_response');
+  return result;
+}
