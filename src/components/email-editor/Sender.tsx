@@ -5,6 +5,27 @@ import { Dialog, Icon } from './MailUI';
 import { availableProviders, ProviderLogo, providerNames, type Provider } from './Provider';
 import ui from './email.module.css';
 
+const googleCopy: Record<Language, { hint: string; privacy: string; disconnect: string; access: string }> = {
+  fr: {
+    hint: 'Foody Mail vérifie votre adresse et conserve une autorisation chiffrée pour envoyer les e-mails du restaurant depuis Gmail, même en votre absence. Foody ne peut pas lire votre boîte de réception.',
+    privacy: 'Utilisation des données Gmail',
+    disconnect: 'Foody supprimera la connexion de ce restaurant. Vous pouvez aussi retirer l’accès de Foody Mail dans votre compte Google. Cette action peut affecter les autres restaurants utilisant le même compte.',
+    access: 'Gérer les accès Google',
+  },
+  en: {
+    hint: 'Foody Mail verifies your address and stores an encrypted authorization to send restaurant emails from Gmail, even while you are signed out. Foody cannot read your inbox.',
+    privacy: 'How Foody uses Gmail data',
+    disconnect: 'Foody will remove this restaurant’s connection. You can also revoke Foody Mail access in your Google Account. Revoking access may affect other restaurants using the same account.',
+    access: 'Manage Google access',
+  },
+  he: {
+    hint: 'Foody Mail מאמתת את כתובת הדוא״ל ושומרת הרשאה מוצפנת לשליחת הודעות של המסעדה דרך Gmail גם לאחר היציאה מהמערכת. ל־Foody אין גישה לקריאת תיבת הדואר הנכנס.',
+    privacy: 'השימוש בנתוני Gmail',
+    disconnect: 'החיבור של המסעדה יוסר מ־Foody. אפשר גם לבטל את הגישה של Foody Mail בחשבון Google. ביטול הגישה עלול להשפיע על מסעדות נוספות שמשתמשות באותו חשבון.',
+    access: 'ניהול הגישה בחשבון Google',
+  },
+};
+
 interface Props {
   call: Call;
   data: Settings;
@@ -230,6 +251,19 @@ export default function Sender({ call, data, locale, onRefresh }: Props) {
               </label>
               <p>{mailText('verifyHint')}</p>
             </>
+          ) : selected === 'google' ? (
+            <p>
+              {googleCopy[locale].hint}{' '}
+              {active && <>{mailText('oauthHint')}{' '}</>}
+              <a
+                href={`${(process.env.NEXT_PUBLIC_LANDING_URL || 'https://foody-pos.co.il').replace(/\/+$/, '')}/${locale}/privacy#gmail`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
+                {googleCopy[locale].privacy}
+              </a>
+            </p>
           ) : (
             <p>{mailText('oauthHint')}</p>
           )}
@@ -275,6 +309,14 @@ export default function Sender({ call, data, locale, onRefresh }: Props) {
             {active && (
               <p>
                 {mailText('disconnectHint')} <bdi dir="ltr">{active.address}</bdi>
+              </p>
+            )}
+            {provider === 'google' && (
+              <p>
+                {googleCopy[locale].disconnect}{' '}
+                <a href="https://myaccount.google.com/connections" rel="noopener noreferrer" target="_blank" className="underline">
+                  {googleCopy[locale].access}
+                </a>
               </p>
             )}
             {data.pending && (
