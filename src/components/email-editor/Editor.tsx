@@ -15,12 +15,14 @@ import {
   Trigger,
   Variable,
   label,
-  languages,
+  searchText,
+  testSender,
   newDraft,
   workspaceData,
-  groupTriggers,
   permitsButton,
 } from './catalog';
+import Library, { CreateDialog } from './Library';
+import { Dialog, Icon, type IconName } from './MailUI';
 import ui from './email.module.css';
 
 interface SenderProps {
@@ -29,12 +31,14 @@ interface SenderProps {
   locale: Language;
   onRefresh: () => Promise<void>;
 }
-type Props = { call: Call; locale: Language } & (
+type Props = { call: Call; locale: Language; testAddress?: string } & (
   | { workspace: 'restaurant'; senderPanel: ComponentType<SenderProps> }
   | { workspace: 'foody'; senderPanel?: never }
 );
 type Mode = 'list' | 'edit' | 'sender';
-const choices = ['title', 'text', 'image', 'logo', 'button', 'signature', 'divider'];
+const choices: IconName[] = ['title', 'text', 'image', 'logo', 'button', 'signature', 'divider'];
+const blockIcon = (type: string): IconName =>
+  choices.find((icon) => icon === type) || (['code', 'action'].includes(type) ? 'shield' : 'receipt');
 
 function MailFrame({
   preview,
@@ -65,23 +69,45 @@ function MailFrame({
       cell.style.cursor = 'pointer';
       const n = Number(cell.dataset.block);
       cell.onclick = () => onChoose(n);
+      cell.tabIndex = 0;
+      cell.setAttribute('role', 'button');
+      cell.onkeydown = (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onChoose(n);
+        }
+      };
       cell.style.outlineOffset = '-2px';
       cell.style.outline = n === index ? '2px solid #eb5204' : '';
+      cell.onfocus = () => {
+        cell.style.outline = '2px solid #eb5204';
+      };
+      cell.onblur = () => {
+        cell.style.outline = cell.getAttribute('aria-pressed') === 'true' ? '2px solid #eb5204' : '';
+      };
+      cell.setAttribute('aria-pressed', String(n === index));
     });
     height();
   }
   useEffect(() => {
     frame.current?.contentDocument?.querySelectorAll<HTMLElement>('[data-block]').forEach((cell) => {
+      cell.setAttribute('aria-pressed', String(Number(cell.dataset.block) === index));
       cell.style.outline = Number(cell.dataset.block) === index ? '2px solid #eb5204' : '';
     });
   }, [index]);
   return (
-    <iframe ref={frame} title={preview.subject} sandbox="allow-same-origin" onLoad={load} srcDoc={preview.html} />
+    <iframe
+      ref={frame}
+      title={preview.subject}
+      sandbox="allow-same-origin"
+      onLoad={load}
+      srcDoc={preview.html}
+    />
   );
 }
 
 /** Shared visual template workspace. The host only supplies its authorized API and language. */
-export default function Editor({ call, locale, workspace, senderPanel: SenderPanel }: Props) {
+export default function Editor({ call, locale, workspace, testAddress, senderPanel: SenderPanel }: Props) {
   const platform = workspace === 'foody';
   const mailText = (key: string) => label(locale, key);
   const [data, setData] = useState<Settings>();
@@ -90,14 +116,17 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
     newDraft({ kind: platform ? 'foody_custom' : 'custom', required: '', restaurant: !platform }, locale),
   );
   const [lang, setLang] = useState<Language>(locale);
-  const [kind, setKind] = useState(platform ? 'billing' : 'order');
+  const [query, setQuery] = useState('');
+  const [dialog, setDialog] = useState<'create' | 'test'>();
   const [versions, setVersions] = useState<Version[]>([]);
   const [busy, setBusy] = useState(false),
     [status, say] = useState('');
   const [dirty, mark] = useState(false);
   const [index, select] = useState(-1);
   const [panel, setPanel] = useState('settings');
-  const [result, display] = useState<Preview>();
+  const [rendered, display] = useState<{ source: Document; preview: Preview }>();
+  const result = rendered?.preview;
+  const inspector = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(false);
   const [device, setDevice] = useState('desktop');
   const [undo, before] = useState<Document[]>([]),
@@ -110,6 +139,12 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
   const changeBlock = useCallback((i: number) => {
     select(i);
     setPanel('block');
+    const controls = inspector.current;
+    if (controls) {
+      controls.scrollTop = 0;
+      if (controls.getBoundingClientRect().top > window.innerHeight * 0.75)
+        controls.scrollIntoView({ block: 'start' });
+    }
   }, []);
   const refresh = useCallback(async () => {
     const next = await call<Settings>('?locale=' + locale);
@@ -120,6 +155,7 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
       .then((s) => {
         setData(workspaceData(s, workspace));
         setLang(s.locale || locale);
+        if (workspace === 'restaurant' && window.location.hash === '#sender') setMode('sender');
         say('');
       })
       .catch(() => say('fail'));
@@ -143,7 +179,7 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
     const timer = setTimeout(() => {
       call<Preview>('/preview', 'POST', { kind: draft.kind, locale: draft.locale, document: doc })
         .then((r) => {
-          if (alive) display(r);
+          if (alive) display({ source: doc, preview: r });
         })
         .catch(() => {
           if (alive) {
@@ -183,10 +219,19 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
   function leave(next: Mode) {
     if (dirty && !window.confirm(mailText('discard'))) return;
     mark(false);
+    if (!platform) {
+      const hash = next === 'sender' ? '#sender' : '';
+      window.history.replaceState(
+        window.history.state,
+        '',
+        window.location.pathname + window.location.search + hash,
+      );
+    }
     setMode(next);
     say('');
   }
   function start(d: Draft, history: Version[] = [], changed = false) {
+    setDialog(undefined);
     setDraft(d);
     setVersions(history);
     mark(changed);
@@ -233,7 +278,7 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
     patch({ blocks: doc.blocks.map((b, i) => (i === index ? { ...b, ...p } : b)) });
   }
   function move(i: number, j: number) {
-    if (i < 0 || j < 0 || j >= doc.blocks.length || j === i) return;
+    if (i < 0 || i >= doc.blocks.length || j < 0 || j >= doc.blocks.length || j === i) return;
     const blocks = doc.blocks.slice();
     blocks.splice(j, 0, blocks.splice(i, 1)[0]);
     patch({ blocks });
@@ -265,6 +310,7 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
       before(undo.slice(0, -1));
       after([...redo, doc]);
     }
+    say('');
     setDraft({ ...draft, document: stack[stack.length - 1] });
     mark(true);
     select(-1);
@@ -296,6 +342,7 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
       const r = await call<Design>('/designs', 'PUT', { id, revision, kind, locale, name, document, publish });
       setDraft({ ...r, document });
       mark(false);
+      setQuery('');
       setLang(locale);
       setMode('list');
       await refresh();
@@ -326,54 +373,44 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
         {status && <button onClick={init}>{mailText('retry')}</button>}
       </div>
     );
-  const list = data.designs.filter((d) => d.locale === lang);
-  const byKind = (key: string) => data.triggers.find((t) => t.kind === key);
-  const current = byKind(kind);
   const manual = selected?.manual;
-  const automatic = data.triggers.filter((t) => !t.manual);
-  const groups = groupTriggers(data.triggers);
-  function customize(event: Trigger) {
-    const langForEvent = event.language || lang;
-    const published = data?.designs.find((d) => d.kind === event.kind && d.active && d.locale === langForEvent);
-    if (published) load(published);
-    else start(newDraft(event, langForEvent), [], true);
-  }
   const rtl = draft.locale === 'he';
-  const tabs = !platform && (
-    <div className={ui.row}>
-      <button type="button" data-on={mode === 'list'} onClick={() => leave('list')}>
-        {mailText('models')}
-      </button>
-      <button type="button" data-on={mode === 'sender'} onClick={() => leave('sender')}>
-        {mailText('sender')}
-      </button>
-    </div>
-  );
+  const current = !!result && rendered?.source === doc && !error && !!selected;
+  const create = (event: Trigger, language: Language) => start(newDraft(event, language), [], true);
+  const deactivate = (d: Design) =>
+    void run(async () => {
+      await call('/designs/' + d.id + '/active?revision=' + d.published, 'DELETE');
+      await refresh();
+      say('unpublished');
+    });
+  const sender = selected && testSender(data, selected);
+  const failure = ['invalid', 'changed', 'fail', 'failure', 'upload'].includes(status);
   return (
     <section className={ui.root} dir={locale === 'he' ? 'rtl' : 'ltr'}>
-      <div className={ui.top}>
-        <div>
-          <h1>{mailText(platform ? 'foodyEmails' : 'restaurantEmails')}</h1>
-          <p>
-            {platform
-              ? mailText('foodyIntro')
-              : [data.restaurant, data.sender?.address || mailText('system')].filter(Boolean).join(' · ')}
-          </p>
-        </div>
-        {mode === 'edit' ? (
-          <div className={ui.row}>
-            <button disabled={busy} onClick={() => leave('list')}>
-              {mailText('back')}
-            </button>
+      {mode === 'edit' ? (
+        <div className={ui.editorTop}>
+          <div className={ui.editorName}>
             <button
-              disabled={busy || error || !result}
-              onClick={() =>
-                void run(async () => {
-                  await call('/test', 'POST', { kind: draft.kind, locale: draft.locale, document: doc });
-                  say('testOk');
-                })
-              }
+              aria-label={mailText('back')}
+              title={mailText('back')}
+              disabled={busy}
+              onClick={() => leave('list')}
             >
+              <Icon name="back" size={19} />
+            </button>
+            <div>
+              <h1 dir="auto">{draft.name || mailText('new')}</h1>
+              <small>
+                {draft.locale.toUpperCase()} ·{' '}
+                {dirty
+                  ? mailText('dirty')
+                  : mailText(draft.active && draft.revision === draft.published ? 'active' : 'draft')}
+              </small>
+            </div>
+          </div>
+          <div className={ui.row}>
+            <button disabled={busy || !current} onClick={() => setDialog('test')}>
+              <Icon name="send" />
               {mailText('test')}
             </button>
             <button disabled={busy || !draft.name.trim()} onClick={() => save(false)}>
@@ -381,219 +418,235 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
             </button>
             <button
               className={ui.primary}
-              disabled={busy || error || !result || !draft.name.trim()}
+              disabled={busy || !current || !draft.name.trim()}
               onClick={() => save(true)}
             >
               {mailText('publish')}
             </button>
           </div>
-        ) : (
-          tabs
-        )}
-      </div>
+        </div>
+      ) : (
+        <>
+          <div className={ui.top}>
+            <div>
+              <h1>{mailText(platform ? 'foodyEmails' : 'restaurantEmails')}</h1>
+              <p>{platform ? mailText('foodyIntro') : <bdi>{data.restaurant}</bdi>}</p>
+            </div>
+            {mode === 'list' && (
+              <button
+                className={ui.primary}
+                disabled={busy || !data.triggers.length}
+                onClick={() => setDialog('create')}
+              >
+                <Icon name="plus" size={19} />
+                {mailText('new')}
+              </button>
+            )}
+          </div>
+          {!platform && (
+            <nav className={ui.tabs} aria-label={mailText('emails')}>
+              <button
+                aria-current={mode === 'list' ? 'page' : undefined}
+                disabled={busy}
+                onClick={() => leave('list')}
+              >
+                <Icon name="models" />
+                {mailText('models')}
+              </button>
+              <button
+                aria-current={mode === 'sender' ? 'page' : undefined}
+                disabled={busy}
+                onClick={() => leave('sender')}
+              >
+                <Icon name="send" />
+                {mailText('sender')}
+                {data.sender && <span className={ui.dot} role="img" aria-label={mailText('linked')} />}
+              </button>
+            </nav>
+          )}
+        </>
+      )}
       {status && (
-        <p role="status" className={ui.notice}>
+        <p role={failure ? 'alert' : 'status'} className={ui.notice}>
+          {!failure && <Icon name="check" />}
           {mailText(status)}
+          <button aria-label={mailText('close')} className={ui.quiet} onClick={() => say('')}>
+            <Icon name="close" />
+          </button>
         </p>
       )}
       {mode === 'sender' && SenderPanel && (
         <SenderPanel call={call} data={data} locale={locale} onRefresh={refresh} />
       )}
       {mode === 'list' && (
-        <>
-          <div className={ui.actions}>
-            <label>
-              {mailText('language')}
-              <select value={lang} onChange={(e) => setLang(e.target.value as Language)}>
-                {languages.map((l) => (
-                  <option value={l} key={l}>
-                    {l === 'fr' ? 'Français' : l === 'he' ? 'עברית' : 'English'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {mailText('type')}
-              <select value={kind} onChange={(e) => setKind(e.target.value)}>
-                {groups.map(([group, items]) => (
-                  <optgroup key={group} label={mailText(group)}>
-                    {items.map(({ kind: k }) => (
-                      <option key={k} value={k}>
-                        {mailText(k)}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
+        <Library
+          query={query}
+          onQuery={setQuery}
+          data={data}
+          locale={locale}
+          busy={busy}
+          lang={lang}
+          onLanguage={setLang}
+          create={create}
+          load={load}
+          deactivate={deactivate}
+        />
+      )}
+      {dialog === 'create' && (
+        <CreateDialog
+          data={data}
+          lang={lang}
+          locale={locale}
+          create={create}
+          onClose={() => setDialog(undefined)}
+        />
+      )}
+      {dialog === 'test' && result && (
+        <Dialog locale={locale} title={mailText('test')} onClose={() => setDialog(undefined)}>
+          <dl>
+            <div>
+              <dt>{mailText('sender')}</dt>
+              <dd>
+                <bdi>{sender || 'Foody'}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{mailText('recipient')}</dt>
+              <dd>
+                <bdi>{testAddress || mailText('signedInAddress')}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{mailText('subject')}</dt>
+              <dd dir={rtl ? 'rtl' : 'ltr'}>[TEST] {result.subject}</dd>
+            </div>
+          </dl>
+          <p>{mailText('testInfo')}</p>
+          <footer>
+            <button onClick={() => setDialog(undefined)}>{mailText('cancel')}</button>
             <button
-              disabled={busy || !current}
               className={ui.primary}
-              onClick={() => current && start(newDraft(current, current.language || lang), [], true)}
+              disabled={busy || !current}
+              onClick={() => {
+                setDialog(undefined);
+                void run(async () => {
+                  await call('/test', 'POST', { kind: draft.kind, locale: draft.locale, document: doc });
+                  say('testOk');
+                });
+              }}
             >
-              ＋ {mailText('new')}
+              <Icon name="send" />
+              {mailText('sendTest')}
             </button>
-          </div>
-          {current && (
-            <div className={ui.triggerIntro}>
-              <strong>{mailText(current.kind)}</strong>
-              <p>
-                {current.when} {current.language && mailText(current.language === 'en' ? 'english' : 'french')}
-              </p>
-            </div>
-          )}
-          <h2>
-            {mailText('library')} · {lang.toUpperCase()}
-          </h2>
-          {!list.length && <p className={ui.empty}>{mailText('empty')}</p>}
-          {list.map((d) => (
-            <div className={ui.entry} key={d.id}>
-              <div>
-                <b dir="auto">{d.name}</b>
-                <p>{mailText(d.kind)}</p>
-              </div>
-              <small>
-                {d.active
-                  ? mailText('active') +
-                    ' · v' +
-                    d.published +
-                    (d.revision !== d.published ? ' + ' + mailText('draft') : '')
-                  : mailText('draft')}
-              </small>
-              <div className={ui.row}>
-                <button disabled={busy} onClick={() => load(d)}>
-                  {mailText('edit')}
-                </button>
-                <button disabled={busy} onClick={() => load(d, true)}>
-                  {mailText('copy')}
-                </button>
-                {d.active && (
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        await call('/designs/' + d.id + '/active?revision=' + d.published, 'DELETE');
-                        await refresh();
-                        say('unpublished');
-                      })
-                    }
-                  >
-                    {mailText('removeLive')}
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-          <div className={ui.triggers}>
-            <h2>
-              {mailText('triggers')} · {automatic.length}
-            </h2>
-            {groups
-              .filter(([group]) => group !== 'reusable')
-              .map(([group, items]) => (
-                <section key={group}>
-                  <h3 className={ui.groupTitle}>{mailText(group)}</h3>
-                  {group === 'identity' && <p>{mailText('identityHint')}</p>}
-                  {items.map((event) => {
-                    const language = event.language || lang;
-                    const published = data.designs.find(
-                      (d) => d.locale === language && d.kind === event.kind && d.active,
-                    );
-                    return (
-                      <div key={event.kind} className={ui.entry}>
-                        <div>
-                          <strong>{mailText(event.kind)}</strong>
-                          <p>{event.when}</p>
-                          {event.fallback && !published && (
-                            <small>
-                              {mailText('fallbackModel')} · {mailText(event.fallback)}
-                            </small>
-                          )}
-                        </div>
-                        <small>
-                          {language.toUpperCase()} · {published?.name || mailText('defaultMail')}
-                        </small>
-                        <button disabled={busy} onClick={() => customize(event)}>
-                          {mailText(published ? 'edit' : 'customize')}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </section>
-              ))}
-            <h3>{mailText('other')}</h3>
-            {!platform && <p>{mailText('outside')}</p>}
-            <p>{mailText('testTrigger')}</p>
-          </div>
-        </>
+          </footer>
+        </Dialog>
       )}
       {mode === 'edit' && (
         <fieldset disabled={busy} className={ui.work}>
           <div className={ui.outline}>
-            <h3>{mailText('blocks')}</h3>
-            <div className={ui.row}>
-              <button onClick={() => rewind(false)} disabled={!undo.length} title={mailText('undo')}>
-                ↶
-              </button>
-              <button onClick={() => rewind(true)} disabled={!redo.length} title={mailText('redo')}>
-                ↷
-              </button>
+            <div className={ui.line}>
+              <h3>{mailText('structure')}</h3>
+              <div className={ui.row}>
+                <button
+                  className={ui.quiet}
+                  onClick={() => rewind(false)}
+                  disabled={!undo.length}
+                  title={mailText('undo')}
+                  aria-label={mailText('undo')}
+                >
+                  <Icon name="undo" />
+                </button>
+                <button
+                  className={ui.quiet}
+                  onClick={() => rewind(true)}
+                  disabled={!redo.length}
+                  title={mailText('redo')}
+                  aria-label={mailText('redo')}
+                >
+                  <Icon name="redo" />
+                </button>
+              </div>
             </div>
-            {doc.blocks.map((b, i) => (
-              <button
-                key={i}
-                draggable
-                data-on={index === i && panel === 'block'}
-                onDragStart={(e) => {
-                  drag.current = i;
-                  e.dataTransfer.setData('text/plain', String(i));
-                }}
-                onDragEnd={() => (drag.current = -1)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  move(drag.current, i);
-                  drag.current = -1;
-                }}
-                onClick={() => changeBlock(i)}
-              >
-                <span aria-hidden>⠿</span> {mailText(b.type)}
-                {selected?.required === b.type ? '  •' : ''}
-              </button>
-            ))}
-            <label>
-              {mailText('add')}
-              <select value="" disabled={doc.blocks.length >= 32} onChange={(e) => add(e.target.value)}>
-                <option disabled value="">
-                  ＋
+            <select
+              className={ui.layerChoice}
+              aria-label={mailText('structure')}
+              value={panel === 'block' ? index : -1}
+              onChange={(e) => changeBlock(Number(e.target.value))}
+            >
+              <option disabled value={-1}>
+                {mailText('chooseBlock')}
+              </option>
+              {doc.blocks.map((b, i) => (
+                <option key={i} value={i}>
+                  {i + 1} · {mailText(b.type)}
                 </option>
-                {choices
-                  .filter((k) => k !== 'button' || (selected && permitsButton(selected)))
-                  .map((k) => (
-                    <option key={k} value={k}>
-                      {mailText(k)}
-                    </option>
-                  ))}
-              </select>
-            </label>
+              ))}
+            </select>
+            <div className={ui.layers}>
+              {doc.blocks.map((b, i) => (
+                <button
+                  key={i}
+                  draggable
+                  data-on={index === i && panel === 'block'}
+                  onDragStart={(e) => {
+                    drag.current = i;
+                    e.dataTransfer.setData('text/plain', String(i));
+                  }}
+                  onDragEnd={() => (drag.current = -1)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    move(drag.current, i);
+                    drag.current = -1;
+                  }}
+                  onClick={() => changeBlock(i)}
+                >
+                  <Icon name="grip" size={14} />
+                  <Icon name={blockIcon(b.type)} size={16} />
+                  <span>{mailText(b.type)}</span>
+                  {selected?.required === b.type && <Icon name="lock" size={13} />}
+                </button>
+              ))}
+            </div>
+            <h3>{mailText('add')}</h3>
+            <div className={ui.palette}>
+              {choices
+                .filter((k) => k !== 'button' || (selected && permitsButton(selected)))
+                .map((k) => (
+                  <button key={k} disabled={doc.blocks.length >= 32} onClick={() => add(k)}>
+                    <Icon name={k} size={19} />
+                    {mailText(k)}
+                  </button>
+                ))}
+            </div>
           </div>
           <div className={ui.stage}>
-            <div className={ui.line}>
-              <b>{draft.locale.toUpperCase()}</b>
-              <div className={ui.row}>
-                {['desktop', 'phone', 'plain'].map((d) => (
-                  <button key={d} data-on={device === d} onClick={() => setDevice(d)}>
-                    {mailText(d)}
+            <div className={ui.previewBar}>
+              <h3>{mailText('preview')}</h3>
+              <div className={ui.switcher}>
+                {(['desktop', 'phone', 'plain'] as const).map((d) => (
+                  <button
+                    key={d}
+                    title={mailText(d)}
+                    aria-label={mailText(d)}
+                    aria-pressed={device === d}
+                    onClick={() => setDevice(d)}
+                  >
+                    <Icon name={d === 'plain' ? 'text' : d} />
+                    <span>{mailText(d)}</span>
                   </button>
                 ))}
               </div>
             </div>
-            <div className={ui.preview} data-device={device}>
+            <div className={ui.preview} data-device={device} aria-busy={!current && !error}>
               {error ? (
                 <p role="alert">{mailText('invalid')}</p>
               ) : result ? (
                 <>
-                  <b dir={rtl ? 'rtl' : 'ltr'}>{result.subject}</b>
+                  <div className={ui.subject}>
+                    <small>{mailText('subject')}</small>
+                    <strong dir={rtl ? 'rtl' : 'ltr'}>{result.subject}</strong>
+                  </div>
                   {device === 'plain' ? (
                     <pre dir={rtl ? 'rtl' : 'ltr'}>{result.text}</pre>
                   ) : (
@@ -605,15 +658,20 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
               )}
             </div>
             <p>
-              {mailText('previewHint')} {mailText('fieldHint')}
+              {!current && !error ? (
+                mailText('updating')
+              ) : (
+                <>
+                  {mailText('previewHint')} {device !== 'plain' && mailText('fieldHint')}
+                </>
+              )}
             </p>
-            {dirty && <p>{mailText('dirty')}</p>}
           </div>
-          <div className={ui.options}>
-            <div className={ui.row}>
+          <div className={ui.options} ref={inspector}>
+            <div className={ui.switcher}>
               {['settings', 'style', ...(block ? ['block'] : [])].map((p) => (
-                <button data-on={panel === p} key={p} onClick={() => setPanel(p)}>
-                  {mailText(p === 'block' ? 'blocks' : p)}
+                <button aria-pressed={panel === p} key={p} onClick={() => setPanel(p)}>
+                  {mailText(p === 'block' ? 'selectedBlock' : p)}
                 </button>
               ))}
             </div>
@@ -634,7 +692,7 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
                   <label key={key}>
                     {mailText(key === 'subject' ? 'subject' : 'pre')}
                     <textarea
-                      rows={2}
+                      rows={key === 'subject' ? 3 : 2}
                       id={'mail-' + key}
                       dir={rtl ? 'rtl' : 'ltr'}
                       onFocus={() => (lastField.current = key)}
@@ -644,11 +702,13 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
                   </label>
                 ))}
                 {vars()}
-                <h3>{mailText(draft.kind)}</h3>
-                <p>{selected?.when}</p>
-                {manual && <p>{mailText('draftOnly')}</p>}
-                {selected?.language === 'en' && <p>{mailText('english')}</p>}
-                {selected?.language === 'fr' && <p>{mailText('french')}</p>}
+                <div className={ui.context}>
+                  <h3>{mailText(draft.kind)}</h3>
+                  <p>{selected?.when}</p>
+                  {manual && <p>{mailText('draftOnly')}</p>}
+                  {selected?.language === 'en' && <p>{mailText('english')}</p>}
+                  {selected?.language === 'fr' && <p>{mailText('french')}</p>}
+                </div>
                 {versions.length > 0 && (
                   <label>
                     {mailText('history')}
@@ -693,7 +753,10 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
                 {(['color', 'accent', 'background'] as const).map((k) => (
                   <label key={k} className={ui.line}>
                     {mailText(k === 'background' ? 'bg' : k)}
-                    <input type="color" value={doc[k]} onChange={(e) => patch({ [k]: e.target.value })} />
+                    <span className={ui.swatch}>
+                      <bdi dir="ltr">{doc[k]}</bdi>
+                      <input type="color" value={doc[k]} onChange={(e) => patch({ [k]: e.target.value })} />
+                    </span>
                   </label>
                 ))}
                 <label>
@@ -718,14 +781,14 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
                       title={mailText('previous')}
                       onClick={() => move(index, index - 1)}
                     >
-                      ↑
+                      <Icon name="up" />
                     </button>
                     <button
                       disabled={index === doc.blocks.length - 1}
                       title={mailText('next')}
                       onClick={() => move(index, index + 1)}
                     >
-                      ↓
+                      <Icon name="down" />
                     </button>
                   </div>
                 </div>
@@ -848,11 +911,14 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
                               </label>
                             )}
                             <div className={ui.row}>
-                              <button data-on={!!block.bold} onClick={() => patchBlock({ bold: !block.bold })}>
+                              <button
+                                aria-pressed={!!block.bold}
+                                onClick={() => patchBlock({ bold: !block.bold })}
+                              >
                                 <b>{mailText('bold')}</b>
                               </button>
                               <button
-                                data-on={!!block.italic}
+                                aria-pressed={!!block.italic}
                                 onClick={() => patchBlock({ italic: !block.italic })}
                               >
                                 <i>{mailText('italic')}</i>
@@ -864,6 +930,7 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
                     )}
                     <div className={ui.row}>
                       <button disabled={doc.blocks.length >= 32} onClick={() => add(block.type, block)}>
+                        <Icon name="copy" size={15} />
                         {mailText('copy')}
                       </button>
                       <button
@@ -873,6 +940,7 @@ export default function Editor({ call, locale, workspace, senderPanel: SenderPan
                           setPanel('settings');
                         }}
                       >
+                        <Icon name="trash" size={15} />
                         {mailText('delete')}
                       </button>
                     </div>
@@ -900,18 +968,13 @@ function VariablePicker({
   const mailText = (key: string) => label(locale, key);
   const [search, filter] = useState('');
   const [fallback, setFallback] = useState('');
-  const normalize = (s: string) =>
-    s
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/_/g, ' ');
-  const matches = fields.filter((f) => normalize(f.label + ' ' + f.key).includes(normalize(search.trim())));
+  const matches = fields.filter((f) => searchText(f.label + ' ' + f.key).includes(searchText(search)));
   if (!fields.length) return null;
   return (
     <details className={ui.picker}>
       <summary>
-        {mailText('vars')} · {fields.length}
+        <Icon name="variable" />
+        {mailText('vars')} <span className={ui.count}>{fields.length}</span>
       </summary>
       <div>
         <input

@@ -21,12 +21,12 @@ export default function MailAuthorization() {
       sessionStorage.removeItem('foody.email.connect');
       const rid = /^\/(\d+)\/settings\/emails\/?$/.exec(stored?.path)?.[1];
       if (!rid) throw new Error();
-      setBack(stored.path);
+      setBack(stored.path + '#sender');
       const state = query.get('state');
       const code = query.get('code');
       if (!state || !code || stored.state !== state) throw new Error();
       await restaurantEmailAPI(Number(rid))('/sender/exchange', 'POST', { state, code });
-      window.location.replace(stored.path);
+      window.location.replace(stored.path + '#sender');
     }
     void complete().catch(() => setFailed(true));
   }, []);

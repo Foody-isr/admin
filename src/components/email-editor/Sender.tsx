@@ -1,6 +1,8 @@
 'use client';
-import { FormEvent, useState } from 'react';
-import { Call, Language, Settings, label } from './catalog';
+import { type FormEvent, useState } from 'react';
+import { type Call, type Language, type Settings, label } from './catalog';
+import { Dialog, Icon } from './MailUI';
+import { availableProviders, ProviderLogo, providerNames, type Provider } from './Provider';
 import ui from './email.module.css';
 
 interface Props {
@@ -9,30 +11,46 @@ interface Props {
   locale: Language;
   onRefresh: () => Promise<void>;
 }
-/** Connects a restaurant mailbox, keeping credentials out of persistent browser state. */
+
+/** Keep the active identity visible during replacement. Only mount credential inputs on demand. */
 export default function Sender({ call, data, locale, onRefresh }: Props) {
   const mailText = (k: string) => label(locale, k);
+  const active = data.sender;
+  const provider = active?.provider as Provider | undefined;
+  const providers = availableProviders(data);
   const [busy, wait] = useState(false);
-  const [message, say] = useState('');
-  const [name, setName] = useState(data.sender?.name || data.restaurant || '');
-  const providers = [
-    ...(data.smtp_hosts.length ? ['smtp'] : []),
-    ...(data.google ? ['google'] : []),
-    ...(data.microsoft ? ['microsoft'] : []),
-  ];
-  const [selected, pick] = useState(providers[0]);
-  async function submit(e: FormEvent<HTMLFormElement>, action: string) {
+  const [error, setError] = useState('');
+  const [changing, change] = useState(false);
+  const [confirming, confirm] = useState(false);
+  const [name, setName] = useState(active?.name || data.restaurant || '');
+  const [preferred, pick] = useState<Provider>();
+  const selected = preferred && providers.includes(preferred) ? preferred : providers[0];
+  const connecting = data.can_connect && !!selected && (changing || (!active && !data.pending));
+
+  function toggleForm(open: boolean) {
+    setError('');
+    setName(active?.name || data.restaurant || '');
+    pick(provider && providers.includes(provider) ? provider : undefined);
+    change(open);
+  }
+  async function submit(e: FormEvent<HTMLFormElement>, action: 'connect' | 'verify' | 'disconnect') {
     e.preventDefault();
     if (busy) return;
-    const form = e.currentTarget,
-      input = new FormData(form);
+    const form = e.currentTarget;
+    const input = new FormData(form);
     wait(true);
-    say('');
+    setError('');
     try {
       if (action === 'connect' && selected !== 'smtp') {
-        const result = await call<{ url: string }>('/sender/connect', 'POST', { name, provider: selected });
+        const result = await call<{ url: string }>('/sender/connect', 'POST', {
+          name: name.trim(),
+          provider: selected,
+        });
         const state = new URL(result.url).searchParams.get('state');
-        sessionStorage.setItem('foody.email.connect', JSON.stringify({ state, path: window.location.pathname }));
+        sessionStorage.setItem(
+          'foody.email.connect',
+          JSON.stringify({ state, path: window.location.pathname }),
+        );
         window.location.assign(result.url);
         return;
       }
@@ -41,124 +59,239 @@ export default function Sender({ call, data, locale, onRefresh }: Props) {
         const secret = form.elements.namedItem('password') as HTMLInputElement;
         secret.value = '';
         await call('/sender/smtp?locale=' + locale, 'POST', {
-          name,
+          name: name.trim(),
           password,
           address: input.get('address'),
           host: input.get('host'),
           port: input.get('port'),
         });
-        say(mailText('verifyHint'));
       } else if (action === 'verify') {
         await call('/sender/verify', 'POST', { code: input.get('code') });
-        say(mailText('connected'));
       } else {
         await call('/sender', 'DELETE');
-        say(mailText('system'));
       }
       await onRefresh();
+      if (action === 'disconnect') setName(data.restaurant || '');
+      pick(undefined);
+      change(false);
     } catch (err) {
-      say(mailText(String(err).includes('mail_unconfirmed') ? 'failure' : 'fail'));
+      setError(String(err).includes('mail_unconfirmed') ? 'failure' : 'fail');
     } finally {
+      confirm(false);
       wait(false);
     }
   }
-  const active = data.sender;
   return (
     <div className={ui.connect}>
-      <h2>{mailText('sender')}</h2>
-      <div className={ui.account}>
-        <strong>{active ? active.name : mailText('system')}</strong>
-        <div>{active?.address}</div>
-        <small>{active?.host || active?.provider}</small>
-        {data.can_connect && (active || data.pending) && (
-          <form onSubmit={(e) => submit(e, 'disconnect')}>
-            <button disabled={busy}>{mailText('disconnect')}</button>
-          </form>
-        )}
-      </div>
-      <p>{mailText('secure')}</p>
-      {message && <p role="status">{message}</p>}
-      {!data.can_connect ? (
-        <p>{mailText('ownerOnly')}</p>
-      ) : (
-        <>
-          {data.pending && (
-            <form onSubmit={(e) => submit(e, 'verify')}>
-              <b dir="ltr">{data.pending}</b>
-              <label>
-                {mailText('six')}
-                <input
-                  dir="ltr"
-                  autoComplete="one-time-code"
-                  name="code"
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  required
-                  maxLength={6}
-                />
-              </label>
-              <button className={ui.primary} disabled={busy}>
-                {mailText('activate')}
-              </button>
-            </form>
-          )}
-          {!providers.length ? (
-            <p>{mailText('config')}</p>
+      <section className={ui.identity}>
+        <div className={ui.line}>
+          <h2>{mailText('sendingAccount')}</h2>
+          {active ? (
+            <span className={ui.live}>
+              <Icon name="check" size={14} />
+              {mailText('linked')}
+            </span>
           ) : (
-            <form onSubmit={(e) => submit(e, 'connect')}>
-              <h3>{mailText('choose')}</h3>
-              <div className={ui.row}>
-                {providers.map((p) => (
-                  <button disabled={busy} data-on={selected === p} type="button" key={p} onClick={() => pick(p)}>
-                    {p === 'smtp' ? 'SMTP' : p === 'google' ? 'Google / Gmail' : 'Microsoft 365'}
-                  </button>
-                ))}
+            <span className={ui.tag}>{mailText(data.system_available ? 'byDefault' : 'unavailable')}</span>
+          )}
+        </div>
+        <div className={ui.profile}>
+          <span className={ui.mark}>
+            <ProviderLogo provider={provider || 'foody'} size={36} />
+          </span>
+          <div>
+            <strong dir="auto">{active?.name || mailText('system')}</strong>
+            {active && (
+              <div>
+                <bdi dir="ltr">{active.address}</bdi>
+              </div>
+            )}
+            {active && (
+              <small>
+                {providerNames[provider || 'foody'] || 'SMTP'}
+                {active?.host && (
+                  <>
+                    {' '}
+                    · <bdi dir="ltr">{active.host}</bdi>
+                  </>
+                )}
+              </small>
+            )}
+          </div>
+        </div>
+        {data.can_connect && (active || data.pending) && !connecting && (
+          <div className={ui.accountActions}>
+            {!!selected && (
+              <button disabled={busy} onClick={() => toggleForm(true)}>
+                <Icon name="swap" />
+                {mailText('changeAccount')}
+              </button>
+            )}
+            <button disabled={busy} className={ui.quiet} onClick={() => confirm(true)}>
+              {mailText(active ? 'disconnect' : 'cancelVerification')}
+            </button>
+          </div>
+        )}
+        {!data.can_connect && <p>{mailText('ownerOnly')}</p>}
+        {data.can_connect && !selected && !active && !data.pending && <p>{mailText('config')}</p>}
+      </section>
+      {data.can_connect && data.pending && !connecting && (
+        <form className={ui.setup} onSubmit={(e) => submit(e, 'verify')}>
+          <h2>{mailText('verifyAddress')}</h2>
+          <div>
+            <bdi dir="ltr">{data.pending}</bdi>
+            <p>{mailText('verifyHint')}</p>
+          </div>
+          <label>
+            {mailText('six')}
+            <input
+              dir="ltr"
+              className={ui.code}
+              autoComplete="one-time-code"
+              name="code"
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              required
+              maxLength={6}
+            />
+          </label>
+          <div className={ui.row}>
+            <button className={ui.primary} disabled={busy}>
+              {mailText('activate')}
+            </button>
+          </div>
+        </form>
+      )}
+      {connecting && (
+        <form className={ui.setup} onSubmit={(e) => submit(e, 'connect')}>
+          <div className={ui.line}>
+            <h2>{mailText(active ? 'changeAccount' : 'choose')}</h2>
+            {changing && (
+              <button type="button" className={ui.quiet} disabled={busy} onClick={() => toggleForm(false)}>
+                {mailText('cancel')}
+              </button>
+            )}
+          </div>
+          <div className={ui.providers} role="group" aria-label={mailText('provider')}>
+            {providers.map((p) => (
+              <button
+                key={p}
+                disabled={busy}
+                type="button"
+                aria-pressed={selected === p}
+                onClick={() => {
+                  pick(p);
+                  setError('');
+                }}
+              >
+                <ProviderLogo provider={p} size={23} />
+                {providerNames[p]}
+                {p === selected && <Icon name="check" size={15} />}
+              </button>
+            ))}
+          </div>
+          <label>
+            {mailText('from')}
+            <input dir="auto" required value={name} onChange={(e) => setName(e.target.value)} maxLength={70} />
+          </label>
+          {selected === 'smtp' ? (
+            <>
+              <div className={ui.smtpFields}>
+                <label>
+                  {mailText('server')}
+                  <select name="host" dir="ltr">
+                    {data.smtp_hosts.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  TLS
+                  <select name="port" dir="ltr">
+                    <option value="465">465 · TLS</option>
+                    <option value="587">587 · STARTTLS</option>
+                  </select>
+                </label>
               </div>
               <label>
-                {mailText('from')}
-                <input required value={name} onChange={(e) => setName(e.target.value)} maxLength={70} />
+                {mailText('address')}
+                <input dir="ltr" autoComplete="off" type="email" required name="address" />
               </label>
-              {selected === 'smtp' && (
-                <>
-                  <label>
-                    {mailText('server')}
-                    <select name="host" dir="ltr">
-                      {data.smtp_hosts.map((v) => (
-                        <option key={v}>{v}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    TLS
-                    <select name="port" dir="ltr">
-                      <option value="465">465 · TLS</option>
-                      <option value="587">587 · STARTTLS</option>
-                    </select>
-                  </label>
-                  <label>
-                    {mailText('address')}
-                    <input dir="ltr" autoComplete="off" type="email" required name="address" />
-                  </label>
-                  <label>
-                    {mailText('secret')}
-                    <input
-                      type="password"
-                      dir="ltr"
-                      autoComplete="new-password"
-                      name="password"
-                      maxLength={1024}
-                      required
-                    />
-                  </label>
-                  <p>{mailText('verifyHint')}</p>
-                </>
-              )}
-              <button disabled={busy} className={ui.primary}>
-                {selected === 'smtp' ? mailText('verify') : mailText('choose')}
-              </button>
-            </form>
+              <label>
+                {mailText('secret')}
+                <input
+                  type="password"
+                  dir="ltr"
+                  autoComplete="new-password"
+                  name="password"
+                  maxLength={1024}
+                  required
+                />
+              </label>
+              <p>{mailText('verifyHint')}</p>
+            </>
+          ) : (
+            <p>{mailText('oauthHint')}</p>
           )}
-        </>
+          <div className={ui.row}>
+            <button className={ui.primary} disabled={busy || !name.trim()}>
+              {mailText(
+                selected === 'smtp' ? 'verify' : selected === 'google' ? 'continueGoogle' : 'continueMicrosoft',
+              )}
+              <Icon name="next" size={15} />
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className={ui.notice}>
+          {mailText(error)}
+        </p>
+      )}
+      <div className={ui.routes}>
+        <div>
+          <Icon name="send" size={19} />
+          <div>
+            <h3>{mailText('operations')}</h3>
+            <p>{mailText('restaurantSends')}</p>
+          </div>
+        </div>
+        <div>
+          <Icon name="shield" size={19} />
+          <div>
+            <h3>{mailText('system')}</h3>
+            <p>{mailText('secure')}</p>
+          </div>
+        </div>
+      </div>
+      {confirming && (
+        <Dialog
+          title={mailText(active ? 'disconnect' : 'cancelVerification')}
+          locale={locale}
+          busy={busy}
+          onClose={() => confirm(false)}
+        >
+          <form onSubmit={(e) => submit(e, 'disconnect')}>
+            {active && (
+              <p>
+                {mailText('disconnectHint')} <bdi dir="ltr">{active.address}</bdi>
+              </p>
+            )}
+            {data.pending && (
+              <p>
+                {mailText('cancelPending')} <bdi dir="ltr">{data.pending}</bdi>
+              </p>
+            )}
+            <footer>
+              <button type="button" disabled={busy} onClick={() => confirm(false)}>
+                {mailText('cancel')}
+              </button>
+              <button className={ui.primary} disabled={busy}>
+                {mailText(active ? 'disconnect' : 'cancelVerification')}
+              </button>
+            </footer>
+          </form>
+        </Dialog>
       )}
     </div>
   );

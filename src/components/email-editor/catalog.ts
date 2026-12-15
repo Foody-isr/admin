@@ -84,6 +84,67 @@ export const fonts = ['Arial', 'Georgia', 'Verdana', 'Times', 'Trebuchet', 'Cour
 export const editable = ['title', 'text', 'image', 'logo', 'button', 'divider', 'signature'];
 // The same dictionary is shared by both portals. Template language is independent of the editor language.
 const copy: Record<string, [string, string, string]> = {
+  sendingAccount: ['Compte d’envoi', 'Sending account', 'חשבון שליחה'],
+  linked: ['Connecté', 'Connected', 'מחובר'],
+  byDefault: ['Par défaut', 'Default', 'ברירת מחדל'],
+  unavailable: ['Indisponible', 'Unavailable', 'לא זמין'],
+  changeAccount: ['Changer de compte', 'Change account', 'החלפת חשבון'],
+  cancelVerification: ['Annuler la vérification', 'Cancel verification', 'ביטול האימות'],
+  disconnectHint: [
+    'Foody reprendra les envois du restaurant. Cette adresse sera déconnectée du restaurant.',
+    'Foody will resume sending for the restaurant. This mailbox will be disconnected.',
+    'Foody תחזור לשלוח בשם המסעדה. הכתובת הבאה תנותק מהמסעדה.',
+  ],
+  cancelPending: [
+    'Le code envoyé à cette adresse ne sera plus valide.',
+    'The code sent to this address will no longer be valid.',
+    'קוד האימות שנשלח לכתובת זו לא יהיה תקף עוד.',
+  ],
+  verifyAddress: ['Vérifier l’adresse', 'Verify the address', 'אימות הכתובת'],
+  provider: ['Service de messagerie', 'Email provider', 'ספק הדואר'],
+  continueGoogle: ['Continuer avec Google', 'Continue with Google', 'המשך עם Google'],
+  continueMicrosoft: ['Continuer avec Microsoft', 'Continue with Microsoft', 'המשך עם Microsoft'],
+  oauthHint: [
+    'Choisissez une adresse chez votre fournisseur et autorisez Foody à envoyer des e-mails. Le compte actuel reste actif jusqu’à la fin de la connexion.',
+    'Choose an address with your provider and allow Foody to send email. Your current sender stays active until you finish connecting.',
+    'יש לבחור כתובת אצל הספק ולאפשר ל־Foody לשלוח הודעות. החשבון הנוכחי יישאר פעיל עד לסיום החיבור.',
+  ],
+  restaurantSends: [
+    'Les confirmations de commande, les commandes fournisseurs et les plannings de livraison partent du compte d’envoi.',
+    'Order confirmations, supplier orders and delivery schedules use the sending account.',
+    'אישורי הזמנה, הזמנות מספקים ולוחות משלוחים נשלחים מחשבון השליחה.',
+  ],
+  chooseBlock: ['Choisir un bloc', 'Select a block', 'בחירת רכיב'],
+  searchPlaceholder: ['Modèle ou déclencheur…', 'Template or trigger…', 'תבנית או אירוע שליחה…'],
+  searchLibrary: [
+    'Rechercher un modèle ou un déclencheur',
+    'Search templates or triggers',
+    'חיפוש תבנית או אירוע שליחה',
+  ],
+  noMatches: [
+    'Aucun résultat pour cette recherche.',
+    'No results for this search.',
+    'לא נמצאו תוצאות לחיפוש זה.',
+  ],
+  clearSearch: ['Effacer la recherche', 'Clear search', 'ניקוי החיפוש'],
+  starters: ['Modèles de départ', 'Starter templates', 'תבניות להתחלה'],
+  openEditor: ['Ouvrir l’éditeur', 'Open editor', 'פתיחת העורך'],
+  recipient: ['Destinataire', 'Recipient', 'נמען'],
+  sendTest: ['Envoyer le test', 'Send test', 'שליחת הבדיקה'],
+  testInfo: [
+    'Ce test utilise des données d’exemple. Seule votre adresse de connexion le recevra.',
+    'This test uses sample data and goes only to your sign-in address.',
+    'הבדיקה כוללת נתוני דוגמה ותישלח רק לכתובת החשבון שלך.',
+  ],
+  signedInAddress: ['Votre adresse de connexion', 'Your sign-in address', 'כתובת החשבון שלך'],
+  clearedLive: [
+    'Cette version cessera d’être utilisée pour les prochains envois. Vous pourrez la republier.',
+    'Future messages will no longer use this version. You can publish it again.',
+    'הודעות חדשות לא ישתמשו עוד בגרסה זו. ניתן לפרסם אותה שוב.',
+  ],
+  selectedBlock: ['Bloc', 'Block', 'רכיב'],
+  structure: ['Structure', 'Layout', 'מבנה'],
+  updating: ['Actualisation…', 'Updating…', 'מעדכן…'],
   triggers: ['Déclencheurs', 'Triggers', 'אירועי שליחה'],
   triggerTitle: ['Quand cet e-mail est-il envoyé ?', 'When is this email sent?', 'מתי הודעה זו נשלחת?'],
   customize: ['Personnaliser', 'Customize', 'התאמה אישית'],
@@ -287,7 +348,11 @@ const copy: Record<string, [string, string, string]> = {
   reset: ['Réinitialisation du mot de passe', 'Reset password', 'איפוס סיסמה'],
   signup: ['Inscription client hors boutique', 'Global customer registration', 'הרשמת לקוח מחוץ לאתר מסעדה'],
   login: ['Connexion du client', 'Customer sign-in', 'כניסת לקוח'],
-  recovery: ['Récupération du compte client hors boutique', 'Global customer recovery', 'שחזור חשבון לקוח מחוץ לאתר מסעדה'],
+  recovery: [
+    'Récupération du compte client hors boutique',
+    'Global customer recovery',
+    'שחזור חשבון לקוח מחוץ לאתר מסעדה',
+  ],
   mfa: ['Code de connexion du personnel', 'Staff security code', 'קוד כניסה לעובד'],
   billing: ['Souscription à un plan Foody', 'Foody plan subscription', 'הצטרפות למסלול Foody'],
   previewHint: [
@@ -355,9 +420,9 @@ const copy: Record<string, [string, string, string]> = {
     'רק הבעלים יכול לשנות את החשבון.',
   ],
   secure: [
-    'Les messages liés aux accès et aux abonnements restent envoyés par Foody.',
-    'Foody still sends access and subscription messages.',
-    'הודעות גישה ומנוי ממשיכות להישלח דרך Foody.',
+    'Foody envoie les invitations de l’équipe et les codes d’inscription et de récupération des clients.',
+    'Foody sends staff invitations and customer registration and recovery codes.',
+    'Foody שולחת הזמנות לצוות וקודי הרשמה ושחזור ללקוחות.',
   ],
   config: [
     'Aucun fournisseur disponible. Contactez Foody.',
@@ -413,6 +478,22 @@ export function workspaceData(data: Settings, workspace: 'foody' | 'restaurant')
   const kinds = new Set(triggers.map((t) => t.kind));
   return { ...data, triggers, designs: data.designs.filter((d) => kinds.has(d.kind)) };
 }
+// Mirrors Studio.preview on /test. The recipient is always the signed-in user.
+export function testSender(data: Settings, event: Trigger) {
+  return event.restaurant && !['staff', 'customer_signup', 'customer_recovery'].includes(event.kind)
+    ? data.sender?.address
+    : undefined;
+}
+
+export function searchText(text: string) {
+  return text
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/_/g, ' ');
+}
+
 export function permitsButton(event: Trigger) {
   return event.manual || (event.restaurant && event.required !== 'action' && event.required !== 'code');
 }
@@ -421,7 +502,8 @@ export function groupTriggers(triggers: Trigger[]): [string, Trigger[]][] {
   for (const t of triggers) {
     let key: string;
     if (t.manual) key = 'reusable';
-    else if (t.restaurant && ['customer_signup', 'customer_recovery'].includes(t.kind)) key = 'customerAccounts';
+    else if (t.restaurant && ['customer_signup', 'customer_recovery'].includes(t.kind))
+      key = 'customerAccounts';
     else if (t.restaurant) key = ['staff', 'mailbox'].includes(t.kind) ? 'restaurantTeam' : 'operations';
     else if (t.kind.startsWith('billing')) key = 'plans';
     else if (['owner', 'access', 'branch_manager'].includes(t.kind)) key = 'onboarding';
@@ -451,7 +533,8 @@ export function newDraft(event: Pick<Trigger, 'kind' | 'required' | 'restaurant'
     customer_recovery: 'customerRecoveryText',
   };
   const generic = main === 'code' ? 'security' : main === 'action' ? 'securityLink' : 'hello';
-  const customerMessage = kind === 'customer_signup' ? 'customerSignup' : kind === 'customer_recovery' ? 'customerRecovery' : '';
+  const customerMessage =
+    kind === 'customer_signup' ? 'customerSignup' : kind === 'customer_recovery' ? 'customerRecovery' : '';
   const heading = customerMessage ? customerMessage + 'Heading' : kind === 'order' ? 'welcome' : kind;
   const subject = customerMessage ? customerMessage + 'Subject' : kind === 'order' ? 'orderSubject' : kind;
   const blocks: Block[] = [
