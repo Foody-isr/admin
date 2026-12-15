@@ -4879,7 +4879,7 @@
       ]
     },
     "src/components/email-editor/Sender.tsx": {
-      "sha256": "5dc758164e7f43a5a2623504bb4707164b9487c49a7568a4d1eaef1468acfb7d",
+      "sha256": "2c4622683e90583288115b45a2c7605dcc661a0121813f3a19f9d940792f6dff",
       "features": [
         "email-templates"
       ]
