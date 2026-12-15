@@ -9,6 +9,8 @@ import {
   workspaceData,
   groupTriggers,
   permitsButton,
+  testSender,
+  searchText,
   type Settings,
 } from '../components/email-editor/catalog';
 import { requiredPermissionsForPath } from './route-permissions';
@@ -104,6 +106,12 @@ test('the two portals have separate triggers, designs, buttons and starters', ()
       .sort(),
     ['identity', 'onboarding', 'plans', 'reusable', 'sales'],
   );
+  const sender = {name:'Restaurant', provider:'google', address:'hello@example.org'};
+  for (const t of triggers) {
+    const useMailbox = t.restaurant && !['staff','customer_signup','customer_recovery'].includes(t.kind);
+    assert.equal(testSender({...data,sender},t), useMailbox ? sender.address : undefined, t.kind);
+    assert.equal(testSender(data,t),undefined);
+  }
   for (const item of foody.designs) assert.ok(!local.designs.some((t) => t.kind === item.kind));
   for (const t of triggers) {
     if (t.required === 'action' || t.required === 'code') assert.ok(!permitsButton(t));
@@ -138,7 +146,7 @@ test('every starter contains its required section and only supported variables i
 // The portable dictionary is separate from the portal's useI18n catalogue.
 test('each static editor label and message type resolves in every supported language', () => {
   const keys = new Set([...allEvents, ...editable, ...Object.values(required).filter(Boolean)]);
-  for (const file of ['Editor.tsx', 'Sender.tsx', 'catalog.ts']) {
+  for (const file of ['Editor.tsx', 'Library.tsx', 'MailUI.tsx', 'Sender.tsx', 'catalog.ts']) {
     const source = readFileSync('src/components/email-editor/' + file, 'utf8');
     for (const [, key] of Array.from(source.matchAll(/\bmailText\(\s*'([a-zA-Z_]+)'\s*\)/g))) keys.add(key);
   }
@@ -147,4 +155,9 @@ test('each static editor label and message type resolves in every supported lang
       assert.notEqual(label(locale, key), key, locale + '/' + key);
       assert.ok(label(locale, key).trim());
     }
+});
+
+test('templates and variables use the same case- and accent-insensitive search', () => {
+  assert.equal(searchText('  Numéro_COMMANDE '), 'numero commande');
+  assert.equal(searchText('  לקוח  '), 'לקוח');
 });
