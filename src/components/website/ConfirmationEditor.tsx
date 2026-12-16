@@ -1,5 +1,6 @@
 'use client';
 
+import { useI18n } from '@/lib/i18n';
 import { Switch } from '@/components/ui/switch';
 import { useCallback, useMemo } from 'react';
 import {
@@ -44,6 +45,7 @@ interface ConfirmationEditorProps {
  * nothing is persisted until they trigger an actual change.
  */
 export default function ConfirmationEditor({ value, onChange }: ConfirmationEditorProps) {
+  const { t } = useI18n();
   const config = useMemo<ConfirmationConfig>(() => value ?? defaultConfirmationConfig(), [value]);
 
   const update = useCallback((patch: Partial<ConfirmationConfig>) => {
@@ -131,6 +133,11 @@ export default function ConfirmationEditor({ value, onChange }: ConfirmationEdit
         <h3 className="text-[11px] uppercase tracking-[0.12em] text-fg-secondary font-semibold">
           En-tête
         </h3>
+        <div className="flex items-center justify-between gap-3 text-sm">
+          {t('editorConfirmationOrderDate')}
+          <Toggle title={t('editorConfirmationOrderDate')} checked={config.show_order_date !== false}
+            onChange={show_order_date => update({ show_order_date })} />
+        </div>
         <FormRow label="Titre">
           <input
             type="text"

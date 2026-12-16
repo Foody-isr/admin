@@ -32,6 +32,7 @@ import type { CheckoutFieldConfig } from '@/lib/api';
 export const BUILTIN_LABELS: Record<string, { en: string; fr: string; he: string }> = {
   customer_first_name: { en: 'First name',     fr: 'Prénom',            he: 'שם פרטי' },
   customer_name:    { en: 'Full name',         fr: 'Nom complet',       he: 'שם מלא' },
+  customer_email:   { en: 'Confirmation email', fr: 'E-mail de confirmation', he: 'דוא״ל לאישור ההזמנה' },
   customer_phone:   { en: 'Phone number',      fr: 'Téléphone',         he: 'טלפון' },
   delivery_address: { en: 'Delivery address',  fr: 'Adresse de livraison', he: 'כתובת למשלוח' },
   delivery_city:    { en: 'City',              fr: 'Ville',             he: 'עיר' },
@@ -176,8 +177,8 @@ export function detectFieldConflict(
  * back to its own BUILTIN_DEFAULT_LABELS, which are translated — so the swap
  * gains the customer two languages.
  *
- * `enabled`, `required` and the visibility rule survive: those are the owner's
- * decisions about their form, not about this field's identity.
+ * The confirmation address is unconditional so its requirement can be
+ * checked by the server. All other visibility rules survive the switch.
  */
 export function asBuiltinField(field: CheckoutFieldConfig, builtinId: string): CheckoutFieldConfig {
   return {
@@ -185,6 +186,6 @@ export function asBuiltinField(field: CheckoutFieldConfig, builtinId: string): C
     kind: 'builtin',
     enabled: field.enabled,
     required: field.required,
-    visible_when: field.visible_when ?? null,
+    visible_when: builtinId === 'customer_email' ? null : field.visible_when ?? null,
   };
 }

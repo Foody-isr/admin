@@ -1555,6 +1555,7 @@ export interface CheckoutFieldConfig {
 export interface CheckoutFormConfig {
   require_auth: boolean;
   address_autocomplete?: boolean;
+  date_only?: boolean;
   fields: CheckoutFieldConfig[];
 }
 
@@ -1608,6 +1609,7 @@ export interface ConfirmationDelivery {
 }
 
 export interface ConfirmationConfig {
+  show_order_date?: boolean;
   title?: Record<string, string>;
   subtitle?: Record<string, string>;
   actions?: ConfirmationAction[];
@@ -1642,6 +1644,7 @@ export const BUILTIN_DELIVERY_FIELDS: ReadonlyArray<{ id: string; type: Checkout
   { id: 'customer_first_name', type: 'text',  defaultRequired: false },
   { id: 'customer_name',    type: 'text',     defaultRequired: true  },
   { id: 'customer_phone',   type: 'tel',      defaultRequired: true  },
+  { id: 'customer_email',   type: 'email',    defaultRequired: true  },
   { id: 'delivery_address', type: 'text',     defaultRequired: true  },
   { id: 'delivery_city',    type: 'text',     defaultRequired: true  },
   { id: 'delivery_floor',   type: 'text',     defaultRequired: false },
@@ -1655,13 +1658,14 @@ export const BUILTIN_PICKUP_FIELDS: ReadonlyArray<{ id: string; type: CheckoutFi
   { id: 'customer_first_name', type: 'text', defaultRequired: false },
   { id: 'customer_name',   type: 'text',     defaultRequired: true  },
   { id: 'customer_phone',  type: 'tel',      defaultRequired: true  },
+  { id: 'customer_email',   type: 'email',    defaultRequired: true  },
   { id: 'pickup_notes',    type: 'textarea', defaultRequired: false },
   { id: 'whatsapp_number', type: 'tel',      defaultRequired: false },
 ];
 
 // Builtins that are part of the catalogue (offered as addable chips) but OFF in
 // the default/legacy form, so opening the editor never silently introduces them.
-const OPT_IN_BUILTINS = new Set(['whatsapp_number', 'customer_first_name']);
+const OPT_IN_BUILTINS = new Set(['whatsapp_number', 'customer_first_name', 'customer_email']);
 
 export function legacyCheckoutForm(orderType: 'delivery' | 'pickup'): CheckoutFormConfig {
   const fields = (orderType === 'delivery' ? BUILTIN_DELIVERY_FIELDS : BUILTIN_PICKUP_FIELDS).map((f) => ({

@@ -187,7 +187,7 @@ export default function CheckoutEditor({ value, onChange, placesAvailable, subTa
       id: builtinId,
       kind: 'builtin',
       enabled: true,
-      required: false,
+      required: builtinId === 'customer_email',
     };
     writeForm({ ...form, fields: [...form.fields, next] });
     setExpandedFieldId(builtinId);
@@ -207,7 +207,7 @@ export default function CheckoutEditor({ value, onChange, placesAvailable, subTa
   }, [form.fields]);
 
   const builtinCatalogue = orderType === 'delivery' ? BUILTIN_DELIVERY_FIELDS : BUILTIN_PICKUP_FIELDS;
-  const usedBuiltinIds = new Set(form.fields.filter((f) => f.kind === 'builtin').map((f) => f.id));
+  const usedBuiltinIds = new Set(form.fields.map((f) => f.id));
   const missingBuiltins = builtinCatalogue.filter((b) => !usedBuiltinIds.has(b.id));
 
   // One conflict slot per field, positional rather than keyed by id — two
@@ -274,6 +274,12 @@ export default function CheckoutEditor({ value, onChange, placesAvailable, subTa
             <Toggle title={t('editorCheckoutOtp')} checked={form.require_auth} onChange={setRequireAuth} />
           </Row>
 
+          {orderType === 'delivery' && (
+            <Row title={t('editorCheckoutDateOnly')} description={t('editorCheckoutDateOnlyHint')}>
+              <Toggle title={t('editorCheckoutDateOnly')} checked={!!form.date_only}
+                onChange={date_only => writeForm({ ...form, date_only })} />
+            </Row>
+          )}
           {orderType === 'delivery' && (
             <Row
               title={t("addressAutocompleteTitle")}
@@ -582,7 +588,9 @@ function FieldEditor({
         </>
       )}
 
-      {!lockedReason && <div className="space-y-2">
+      {field.kind === 'builtin' && field.id === 'customer_email' &&
+        <p className="text-xs text-fg-secondary">{t('editorCheckoutEmailHint')}</p>}
+      {!lockedReason && !(field.kind === 'builtin' && field.id === 'customer_email') && <div className="space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs text-fg-primary">{t('editorCheckoutCondition')}</span>
           <Toggle
