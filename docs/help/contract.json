@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "ee51bc370163af5cd3a6f4a26b8ecd9afbd7af4a",
-  "documentationRevision": "fd05d01e12e87e7adb54dacfac09c34fe794d17b2c852df676f3ae3a87869e65",
+  "documentationRef": "493420fc00085afefc66639bc86e20d59d235513",
+  "documentationRevision": "e5107d7efbd5f535d806cf7223371d95d3c7a01bef791b08be0b51159144e92f",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -164,15 +164,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/foody-billing-sandbox.md",
-          "sha256": "69d0a19ad827505505b49ae1c7ef70b823242955b0f34b1b1b763775f973f064"
+          "sha256": "05d1bde2c2f3c480a78a8bf6437259f3ca732451e211e9111425c9e1673f31b6"
         },
         "fr": {
           "path": "docs/help/internal/fr/foody-billing-sandbox.md",
-          "sha256": "e8f032be1ab32baee61f684281f2e087b8f19eb4e1f1a4dfe33f349165301efc"
+          "sha256": "105ed09549cb99d47bbb158fd4dff881c9c6d5fd9dcfe8434aeef1ae7eac145e"
         },
         "he": {
           "path": "docs/help/internal/he/foody-billing-sandbox.md",
-          "sha256": "11f4ca85b10c5ab5eb69ed3a1bfee197cd9040bd1bff142e1cbc0e1eaa51149a"
+          "sha256": "4729ef2c542dff5924d381e7bd375cc60fd9332253b032d48c85c9fa391d6a1e"
         }
       }
     },
@@ -1836,15 +1836,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/offers-and-contact.mdx",
-          "sha256": "e2a5424c17eeaa3a57be276216178aeda6dcb7c6a912f2ce0e8ebd4010912b6a"
+          "sha256": "11f682b77b39c782ccfdeea89e3e891b2aeccc8e1842bb17af133df404df47d9"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/offers-and-contact.mdx",
-          "sha256": "38260397ab24e9f22ddcb38d8ffa9d1c7b955854b8193c0ca3a1bac76fe7b989"
+          "sha256": "cb7597dcdb96c1ca1fa72c0ff1a40d876d5599a04e181f573631d61c5436d1f2"
         },
         "he": {
           "path": "src/content/help/he/getting-started/offers-and-contact.mdx",
-          "sha256": "49f971d7aca8dd1fe82c716a463b481f9276c9688886df5822d0917d63a0f384"
+          "sha256": "4a3b4862dad98fa246080d51259a2f990029260b214f1a44e5b0234e4f8e0354"
         }
       }
     },
@@ -1893,15 +1893,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/features-and-payments.md",
-          "sha256": "5a79795f06fa8b488ecb6458031e534c9807c165be064a16c92cd0c5b9a5c4fa"
+          "sha256": "b8d89e5f783492147c29ac3316a97e00749079dbcff3b6c67057fda0fe0d8726"
         },
         "fr": {
           "path": "docs/help/internal/fr/features-and-payments.md",
-          "sha256": "a63bc14f57d3d2ef2ad9cd284f8c9d7f805fcdecb4daf4eb4a56b16d9f559b1b"
+          "sha256": "2601c2d39c4b7f82b53a572b909d81879188454425dda521cc4c0b12c48004e8"
         },
         "he": {
           "path": "docs/help/internal/he/features-and-payments.md",
-          "sha256": "0f3ff449b93e435869c28c6916ce4e744b5d32c7f7081caa66e98324f208c7da"
+          "sha256": "873f3043c055712bf82f64fb428de9a4e9d991ddcae6074be32c7007870d3bdc"
         }
       }
     },
