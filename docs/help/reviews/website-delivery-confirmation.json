@@ -1,0 +1,73 @@
+{
+  "files": [
+    {
+      "path": "src/components/website-v3/SectionContentEditors.tsx",
+      "baseSha256": "a4fd54e351b3fc3d473036b16fc82443f273afb2434319d79a9106833ffb40bb",
+      "sha256": "cb79b64e4c61ae437cd9f898a9b06fe623f0b5347c2c3c7d06bfdf1ae22b7563",
+      "features": [
+        "website-qr-customize-your-site"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only testimonial content gains a file picker. Website setup, branding and the existing publication controls are unchanged. See website-sections for the import procedure."
+    },
+    {
+      "path": "src/components/website/CheckoutEditor.tsx",
+      "baseSha256": "3b1dfd6c6f9c680aa8b53d456a8c23723c12aab52e4ce08fa772ffdf4733493b",
+      "sha256": "dd82e897f5d4a496c89fb6cdf99ae70062cc6d3f537194e288b7b55601f25abe",
+      "features": [
+        "external-api-quotas",
+        "maps-usage"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The delivery form gains day selection and a contact email. No change to address suggestions, Maps calls, usage reporting or quota management."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "aad88d5cb42b9f391995960a4067bfcb47e6c3bf05c940468b2ede5d2718fdf4",
+      "sha256": "e562511089b27491574d478f7b442d07cb48403f6ed1ba94839511dccb2e9d77",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "kitchen-lot-traceability",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the checkout form types, opt-in built-in field catalog and confirmation date flag change. Existing dashboard, payment, catalog, customer and device API actions have identical contracts."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "6acdc19750b6e2372c15ded00ef6f02ed7c0c8bd5eff4cc8767153fc6596b797",
+      "sha256": "237a4bc26cfc220f54c7ae36757345beebfdf8139a897e9904fbad278de384cb",
+      "features": [
+        "account-access",
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "device-kds",
+        "google-account-setup",
+        "kitchen-lot-traceability",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "whatsapp"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only translation keys for the website order form, confirmation date and testimonial editor were added. No existing strings or controls of the listed modules changed."
+    }
+  ]
+}

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { DraftSectionPayload } from "@/lib/website-v3/types";
-import { heroImageReplacement } from "../SectionContentEditors";
+import { heroImageReplacement, parseTestimonials } from "../SectionContentEditors";
 import { ElementInspector } from "../ElementInspector";
 import { squareDefaultSettings } from "@/lib/website-v3/square-components";
 import { SectionInspector } from "../SectionInspector";
@@ -424,5 +424,15 @@ test("moving text panels expose stable content fields, including alternating phr
       assert.match(markup, /section.settings.rotating_color/);
       assert.match(markup, /section.settings.speed/);
     }
+  }
+});
+
+test("testimonial imports keep names and plain text, without inventing a score or carrying over IDs", () => {
+  const item = { name: " A ", text: " Excellent ", id: 24 };
+  assert.deepEqual(parseTestimonials(JSON.stringify([item, {...item, rating: 4}])), [
+    {name: "A", text: "Excellent", rating: 0}, {name: "A", text: "Excellent", rating: 4},
+  ]);
+  for (const invalid of [[], {}, [item, {name:"A"}], [{...item, rating: 6}], [{...item, text: " "}], Array(51).fill(item)]) {
+    assert.throws(() => parseTestimonials(JSON.stringify(invalid)));
   }
 });

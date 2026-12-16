@@ -3,6 +3,7 @@
 import { MotionTextContentFields } from "./MotionTextContentFields";
 import { TextImageContentEditor } from "./TextImageContentEditor";
 import { CampaignSlidesEditor } from "./CampaignSlidesEditor";
+import { useI18n } from "@/lib/i18n";
 import { useRef, useState } from "react";
 import { ImageFramingControl } from "./ImageFramingControl";
 import { normalizeImageFraming } from "@/lib/website-v3/image-framing";
@@ -697,6 +698,20 @@ function OrderDiscoveryEditor({
   );
 }
 
+/** Import plain review data only. Never copy HTML, settings or IDs into the draft. */
+export function parseTestimonials(json: string): Array<Record<string, unknown>> {
+  const reviews: unknown = JSON.parse(json);
+  if (!Array.isArray(reviews) || !reviews.length || reviews.length > 50) throw new Error("invalid_reviews");
+  return reviews.map(review => {
+    if (!review || typeof review.name !== "string" || !review.name.trim() ||
+      typeof review.text !== "string" || !review.text.trim() ||
+      (review.rating !== undefined && (!Number.isInteger(review.rating) || review.rating < 1 || review.rating > 5))) {
+      throw new Error("invalid_review");
+    }
+    return { name: review.name.trim(), text: review.text.trim(), rating: review.rating ?? 0 };
+  });
+}
+
 function TestimonialsEditor({
   reviews,
   onChange,
@@ -704,6 +719,21 @@ function TestimonialsEditor({
   reviews: Array<Record<string, unknown>>;
   onChange: (reviews: Array<Record<string, unknown>>) => void;
 }) {
+  const { t } = useI18n();
+  const [importError, setImportError] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+
+  async function importReviews(file: File) {
+    try {
+      if (file.size > 256 * 1024) throw new Error("file_too_large");
+      const reviews = parseTestimonials(await file.text());
+      setImportError(false);
+      onChange(reviews);
+    } catch {
+      setImportError(true);
+    }
+  }
+
   function updateReview(index: number, key: string, value: unknown) {
     onChange(
       reviews.map((review, reviewIndex) =>
@@ -713,45 +743,61 @@ function TestimonialsEditor({
   }
 
   return (
-    <Repeater
-      items={reviews}
-      itemLabel="Avis"
-      addLabel="Ajouter un avis"
-      onAdd={() => onChange([...reviews, { name: "", text: "", rating: 5 }])}
-      onRemove={(index) =>
-        onChange(reviews.filter((_, reviewIndex) => reviewIndex !== index))
-      }
-      renderItem={(review, index) => (
-        <>
-          <TextField
-            label="Nom"
-            value={text(review.name)}
-            onChange={(value) => updateReview(index, "name", value)}
-          />
-          <TextField
-            label="Avis"
-            value={text(review.text)}
-            onChange={(value) => updateReview(index, "text", value)}
-            multiline
-          />
-          <InspectorField label="Note">
-            <select
-              value={number(review.rating, 5)}
-              onChange={(event) =>
-                updateReview(index, "rating", Number(event.target.value))
-              }
-              className={controlClass}
-            >
-              {[5, 4, 3, 2, 1].map((rating) => (
-                <option key={rating} value={rating}>
-                  {rating}/5
-                </option>
-              ))}
-            </select>
-          </InspectorField>
-        </>
-      )}
-    />
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <button type="button" onClick={() => picker.current?.click()} className="sqe-checkout-add">
+          {t("editorImportReviews")}
+        </button>
+        <input hidden ref={picker} type="file" accept=".json,application/json"
+          onChange={event => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void importReviews(file);
+          }} />
+        <p className="text-xs text-fg-secondary">{t("editorImportReviewsHint")}</p>
+        {importError && <p role="alert" className="text-xs text-red-600">{t("editorImportReviewsError")}</p>}
+      </div>
+      <Repeater
+        items={reviews}
+        itemLabel={t("editorReview")}
+        addLabel={t("editorAddReview")}
+        onAdd={() => onChange([...reviews, { name: "", text: "", rating: 0 }])}
+        onRemove={(index) =>
+          onChange(reviews.filter((_, reviewIndex) => reviewIndex !== index))
+        }
+        renderItem={(review, index) => (
+          <>
+            <TextField
+              label={t("editorReviewAuthor")}
+              value={text(review.name)}
+              onChange={(value) => updateReview(index, "name", value)}
+            />
+            <TextField
+              label={t("editorReview")}
+              value={text(review.text)}
+              onChange={(value) => updateReview(index, "text", value)}
+              multiline
+            />
+            <InspectorField label={t("editorReviewRating")}>
+              <select
+                value={number(review.rating, 0)}
+                onChange={(event) =>
+                  updateReview(index, "rating", Number(event.target.value))
+                }
+                className={controlClass}
+              >
+                <option value={0}>{t("editorReviewUnrated")}</option>
+                {[5, 4, 3, 2, 1].map((rating) => (
+                  <option key={rating} value={rating}>
+                    {rating}/5
+                  </option>
+                ))}
+              </select>
+            </InspectorField>
+          </>
+        )}
+      />
+    </div>
   );
 }
 
@@ -804,6 +850,7 @@ function Repeater({
   onRemove: (index: number) => void;
   renderItem: (item: Record<string, unknown>, index: number) => React.ReactNode;
 }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-4">
       {items.map((item, index) => (
@@ -820,7 +867,7 @@ function Repeater({
               onClick={() => onRemove(index)}
               className="text-xs font-medium text-red-600"
             >
-              Supprimer
+              {t("editorDelete")}
             </button>
           </div>
           {renderItem(item, index)}
