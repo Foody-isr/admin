@@ -1,0 +1,61 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "e562511089b27491574d478f7b442d07cb48403f6ed1ba94839511dccb2e9d77",
+      "sha256": "f70cfea7386f0f31a4609f0ea06112d62a4bbd19d95671f65f9b986f0085f2ea",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "customers-wallet-studio",
+        "delivery-dispatch",
+        "device-kds",
+        "email-templates",
+        "guest-ai-settings",
+        "kitchen-lot-traceability",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "shared-runtime",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Optional prepared stock fields are read by the item editor and guest menu and carried at checkout. Unrelated API methods, model fields and workflows sharing this module remain unchanged."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "237a4bc26cfc220f54c7ae36757345beebfdf8139a897e9904fbad278de384cb",
+      "sha256": "5c265c5b78bdd4ca326038db412649ee2fff13cf848bcf8e3c641d2e35ecad10",
+      "features": [
+        "account-access",
+        "customers-loyalty-program",
+        "customers-profiles",
+        "customers-wallet-studio",
+        "delivery-dispatch",
+        "device-kds",
+        "email-templates",
+        "google-account-setup",
+        "kitchen-lot-traceability",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "shared-runtime",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections",
+        "whatsapp"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the prepared stock form and guest date conflict labels change. Text and actions in the other features sharing this translation file remain unchanged."
+    }
+  ]
+}
