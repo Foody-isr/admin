@@ -11954,15 +11954,27 @@ export async function reconcileEventHold(restaurantId: number, orderId: number):
   return data;
 }
 
+/** Optional weekly sales window for a single, non-replenishing prepared pool. */
+export interface PreparedStockPlan {
+  group_name: string;
+  weekdays: number[];
+  pickup: boolean;
+  delivery: boolean;
+  mode: 'same_day' | 'advance';
+  days_before: number;
+  opens_at: string;
+  closes_at: string;
+}
+
 /** Independent remaining shelf stock; null disables the opt-in pool. */
-export interface PreparedStock { available_until: string; quantity: number | null; revision: number }
+export interface PreparedStock { plan?: PreparedStockPlan | null; today?: string; plan_supported?: boolean; available_until: string; quantity: number | null; revision: number }
 /** Read the selected restaurant's current shelf quantity before editing. */
 export async function getPreparedStock(rid: number, itemId: number): Promise<PreparedStock> {
   return apiFetch<PreparedStock>(`/api/v1/menu/items/${itemId}/prepared-stock`, rid);
 }
 /** Save a reviewed remaining quantity, rejecting concurrent reservation changes. */
-export async function setPreparedStock(rid: number, itemId: number, quantity: number | null, revision: number, availableUntil: string): Promise<PreparedStock> {
-  return apiFetch<PreparedStock>(`/api/v1/menu/items/${itemId}/prepared-stock`, rid, { method: 'PUT', body: JSON.stringify({quantity, expected_revision: revision, available_until: availableUntil}) });
+export async function setPreparedStock(rid: number, itemId: number, quantity: number | null, revision: number, availableUntil: string, plan?: PreparedStockPlan | null): Promise<PreparedStock> {
+  return apiFetch<PreparedStock>(`/api/v1/menu/items/${itemId}/prepared-stock`, rid, { method: 'PUT', body: JSON.stringify({quantity, expected_revision: revision, available_until: availableUntil, plan}) });
 }
 
 // ─── Private Foody software offer (sandbox) ──────────────────────────────────

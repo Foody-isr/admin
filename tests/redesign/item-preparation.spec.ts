@@ -3,7 +3,7 @@ import { createFixture } from './fixtures.mjs';
 
 async function install(page: Page, locale = 'en') {
   const fixture = createFixture({ library: true });
-  const prepared = {available_until:'2030-10-11',quantity:null as number|null, revision:0, conflict:false, writes:[] as unknown[]};
+  const prepared = {plan:null as unknown,available_until:'2030-10-11',quantity:null as number|null, revision:0, conflict:false, writes:[] as unknown[]};
   await page.addInitScript(
     ({ locale }) => {
       localStorage.setItem('foody_restaurant_portal_session', 'fp1p.e30.fixture.00');
@@ -27,9 +27,9 @@ async function install(page: Page, locale = 'en') {
       if (request.method()==='PUT') {
         prepared.writes.push(request.postDataJSON());
         if (prepared.conflict) return route.fulfill({status:409,json:{error:'sales_stock_conflict'}});
-        const input=request.postDataJSON(); expect(input.expected_revision).toBe(prepared.revision); prepared.quantity=input.quantity;prepared.available_until=input.available_until; prepared.revision++;
+        const input=request.postDataJSON(); expect(input.expected_revision).toBe(prepared.revision); prepared.plan=input.plan??null;prepared.quantity=input.quantity;prepared.available_until=input.available_until; prepared.revision++;
       }
-      return route.fulfill({json:{quantity:prepared.quantity,revision:prepared.revision,available_until:prepared.available_until}});
+      return route.fulfill({json:{plan_supported:true,plan:prepared.plan,today:"2030-10-10",quantity:prepared.quantity,revision:prepared.revision,available_until:prepared.available_until}});
     }
     const result = fixture.response(
       request.url(),
@@ -254,4 +254,37 @@ test('prepared stock is opt-in, saves only its own pool and requires reload afte
   await expect(editor.getByLabel('Remaining prepared units')).toHaveValue('2');
   await expect(editor.getByRole('alert')).toHaveCount(0);
   expect(fixture.prepared.writes).toHaveLength(2);
+});
+
+
+test('scheduled group shares prepared units and can switch from advance to same day', async({page}) => {
+  const fixture = await install(page);
+  const section = page.getByRole('region',{name:'Products already prepared'});
+  await section.getByLabel('Use an independent shelf counter').check();
+  await section.getByLabel('Remaining prepared units').fill('3');
+  await section.getByLabel('Show in a scheduled menu group').check();
+  const apply = section.getByRole('button',{name:'Apply',exact:true});
+  await expect(apply).toBeDisabled();
+  await section.getByLabel('Group name').fill('Friday counter');
+  await section.getByLabel('Saturday').check();
+  await expect(section.getByRole('note')).toContainText('Extend');
+  await section.getByLabel('Saturday').uncheck();
+  await section.getByLabel('Friday').check();
+  await section.getByLabel('When can customers order?').selectOption('advance');
+  await section.getByLabel('Orders open at').fill('18:00');
+  await section.getByLabel('Closing time').fill('12:00');
+  await apply.click();
+  await expect(section.getByRole('status')).toHaveText('Prepared stock saved.');
+  expect(fixture.prepared.plan).toEqual({group_name:'Friday counter',pickup:true,delivery:true,mode:'advance',days_before:1,weekdays:[5],opens_at:'18:00',closes_at:'12:00'});
+  await section.getByLabel('When can customers order?').selectOption('same_day');
+  await expect(apply).toBeDisabled();
+  await section.getByLabel('Orders open at').fill('09:00');
+  await section.getByLabel('Delivery',{exact:true}).uncheck();
+  await apply.click();
+  await expect(section.getByRole('status')).toHaveText('Prepared stock saved.');
+  expect(fixture.prepared.plan).toMatchObject({mode:'same_day',days_before:0,delivery:false});
+  await section.getByLabel('Show in a scheduled menu group').uncheck();
+  await apply.click();
+  await expect(section.getByRole('status')).toHaveText('Prepared stock saved.');
+  expect(fixture.prepared.writes[2]).toMatchObject({quantity:3,plan:null,expected_revision:2});
 });

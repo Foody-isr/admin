@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "493420fc00085afefc66639bc86e20d59d235513",
-  "documentationRevision": "e5107d7efbd5f535d806cf7223371d95d3c7a01bef791b08be0b51159144e92f",
+  "documentationRef": "2a4dbc00bdcbe0ff3a7502fec0e3f1dad4772f2b",
+  "documentationRevision": "0b51dabfb066d553ba501c49984b7b3e39a87bf06360dd5fcb5348f80bdce409",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -259,15 +259,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/kitchen/availability.mdx",
-          "sha256": "a7e38ab9c7ac3389c662c59f9d660f4731b5474472da003e6d6df85537a2701b"
+          "sha256": "b3fba647e38b7b79d9f933922b144fc665bad8908383d299ed2c048f48ff44e9"
         },
         "fr": {
           "path": "src/content/help/fr/kitchen/availability.mdx",
-          "sha256": "6cbcee4af53a8df68ccacc302755784b07379ae8450564d13ab36ad25d88ec3f"
+          "sha256": "6c1800e07a12c5016a8a133dba0a2fd8dafc026bef384218f898d69ab584163f"
         },
         "he": {
           "path": "src/content/help/he/kitchen/availability.mdx",
-          "sha256": "8949659b2f412d2eaa8a5a2a1847038c135b09e64e350bfe1be0cbf9038366c4"
+          "sha256": "0b563b6a7a52d7a5dde99bb4bed96c7446e6e1dae1fa2bfdc1869dc46f2e9284"
         }
       }
     },
@@ -373,15 +373,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/menu/creating-a-menu-item.mdx",
-          "sha256": "736b529c94cacc180c2483e8bd921b69947c6b722899470606e0d133f2347932"
+          "sha256": "c3db8339389738346fa82de0c38172e840d2ef86fbd47d5aeaefebfd39919554"
         },
         "fr": {
           "path": "src/content/help/fr/menu/creating-a-menu-item.mdx",
-          "sha256": "e5d5cd4e5e7313213a8e91f53c50e08dbaf9c1d30a24edd460a400b4aae2af63"
+          "sha256": "8f3dbbc2528f35fefe159991d04bb5c41a14f9d0f35dd3530dbe5eab78cd2297"
         },
         "he": {
           "path": "src/content/help/he/menu/creating-a-menu-item.mdx",
-          "sha256": "2ee5bd354e0af2bf8241401f0e74a816f4c29f46460446135e2ec1c1cd5ab610"
+          "sha256": "25df1e54ba14bec2eef6844215feb6f7b6d2b27b2c7cda41a73ea995bddb901f"
         }
       }
     },
@@ -734,15 +734,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/preorders-and-batches.mdx",
-          "sha256": "2cebf8ad612eba1e3099a01b4cf299a0347cb73c2877946b39980315112579cd"
+          "sha256": "0cb7dc8bceb562a6293a516fbad8c90ef6dbcb1df66fcf63c176090262aad678"
         },
         "fr": {
           "path": "src/content/help/fr/orders/preorders-and-batches.mdx",
-          "sha256": "c30920ce76a7b1ec6aa2c862fed3c854d30fe58aa980256fb337f83f49a116d9"
+          "sha256": "bf11c520c3f79f0280b2fed87f27b63538aea5be60730c5b982ae8812ed80813"
         },
         "he": {
           "path": "src/content/help/he/orders/preorders-and-batches.mdx",
-          "sha256": "92757317e5cabd5bc257759453824e4d4110085676c740f96c46e3f4de12ecde"
+          "sha256": "8e0e511718d5828cd95125619c106ef44de11d5a109e80d7ec2dedf3a788a7b4"
         }
       }
     },
@@ -772,15 +772,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/zones-and-schedules.mdx",
-          "sha256": "1ed1fc6517859d25a2389481f78c760fd9645507ad0e7deeededd9233727c272"
+          "sha256": "3efb66d66632cd8854edc73c0ca7ef3567962f52f76e340c509081ab4cc339c5"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/zones-and-schedules.mdx",
-          "sha256": "a6891dfb25d40a22f1af9c46f9d216895373dfb413405e3e6a7511a2ee3c10d4"
+          "sha256": "afa464bed9d099b871cd88ab360a1c2a14a46e3afacd58f5944f1399cb10ed65"
         },
         "he": {
           "path": "src/content/help/he/delivery/zones-and-schedules.mdx",
-          "sha256": "3721a66a8cb9df3d55405521f829d52aa13fa4a08021cba6e5de60fca8a4e699"
+          "sha256": "136a502b311abdca1d23affeee6ab3c5ebfa3efad1ec37a5a5b1429d9d573e05"
         }
       }
     },
@@ -1741,15 +1741,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/online-ordering.mdx",
-          "sha256": "bda4a9570ad47f06860c65b624ae8f504918428666a81b8666b07e3a04507fbb"
+          "sha256": "b74f5c507159deff3b195d7e26fedcae0250141717362505a4c9b8d7c07bb9f4"
         },
         "fr": {
           "path": "src/content/help/fr/guest/online-ordering.mdx",
-          "sha256": "fd77e9bbc15fa21953d95e12f2022ba362b4b52d88cf00c4fcd22219b32fac4d"
+          "sha256": "eedde25be3214fce368163bc77c57a39d297b314543d2a9b0834c911da1f8d07"
         },
         "he": {
           "path": "src/content/help/he/guest/online-ordering.mdx",
-          "sha256": "a6482fd092b97a661ff14de35afb7e441753d8fc37a41d40e3294e8f12417201"
+          "sha256": "671efc8002119f8e12d29db27272e9153759e9777b9f6115b39e575ad3786333"
         }
       }
     },
@@ -5355,7 +5355,7 @@
       ]
     },
     "src/components/menu-item/PreparedStockEditor.tsx": {
-      "sha256": "5e13b5ca1330f7e0961e82721b97870b9a065f0532e937d03abd549b0330775e",
+      "sha256": "1fe93bfb635d18f9e295d399913750a54870c9844855bc30be97d15b83f8b61b",
       "features": [
         "kitchen-availability",
         "menu-creating-a-menu-item"
@@ -7298,7 +7298,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "e562511089b27491574d478f7b442d07cb48403f6ed1ba94839511dccb2e9d77",
+      "sha256": "f70cfea7386f0f31a4609f0ea06112d62a4bbd19d95671f65f9b986f0085f2ea",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7539,7 +7539,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "237a4bc26cfc220f54c7ae36757345beebfdf8139a897e9904fbad278de384cb",
+      "sha256": "5c265c5b78bdd4ca326038db412649ee2fff13cf848bcf8e3c641d2e35ecad10",
       "features": [
         "account-access",
         "customers-profiles",
@@ -19957,6 +19957,20 @@
       "labels": [
         "apply",
         "loading",
+        "preparedPlanAdvance",
+        "preparedPlanBefore",
+        "preparedPlanCloses",
+        "preparedPlanDays",
+        "preparedPlanExample",
+        "preparedPlanGroup",
+        "preparedPlanInfo",
+        "preparedPlanLocal",
+        "preparedPlanMode",
+        "preparedPlanName",
+        "preparedPlanOpens",
+        "preparedPlanSameDay",
+        "preparedPlanServices",
+        "preparedPlanUnsupported",
         "preparedStockEnable",
         "preparedStockError",
         "preparedStockHint",
@@ -19967,7 +19981,8 @@
         "preparedStockUntil"
       ],
       "actions": [
-        "save"
+        "save",
+        "submitted"
       ]
     },
     {
