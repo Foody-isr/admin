@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "638a04588d1b8967914b6be3d18ad4693af4afb7",
-  "documentationRevision": "0b51dabfb066d553ba501c49984b7b3e39a87bf06360dd5fcb5348f80bdce409",
+  "documentationRef": "9730bc4e4747a5a07126749dad59280b67084a13",
+  "documentationRevision": "63356b22993d06214dc92261c35350a334c9be4f1605210a470b8bcf7a87535f",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -477,6 +477,25 @@
         "he": {
           "path": "src/content/help/he/orders/managing-orders.mdx",
           "sha256": "718d194df0d2142ed8173ef9c5f06e683c1b26fd811d4fcfecbcf78c09be4299"
+        }
+      }
+    },
+    "orders/create-on-iphone": {
+      "feature": "orders-create-on-iphone",
+      "audience": "public",
+      "status": "published",
+      "translations": {
+        "en": {
+          "path": "src/content/help/en/orders/create-on-iphone.mdx",
+          "sha256": "f38d5b597c5fecd90cf39250091be346ba21865c7a56ecb8f47ba6587dbf5736"
+        },
+        "fr": {
+          "path": "src/content/help/fr/orders/create-on-iphone.mdx",
+          "sha256": "7d17edb4cc8ade9173df9c1dea6266ded4b2a3d9f66ebf491f37358acf7f6f45"
+        },
+        "he": {
+          "path": "src/content/help/he/orders/create-on-iphone.mdx",
+          "sha256": "34ae76523ed4582ef0f3d8dff1280427377ca7d4b6f0ea7d05f56051216eccdd"
         }
       }
     },
@@ -2045,15 +2064,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/analytics/business-assistant.mdx",
-          "sha256": "5da447c9884c147feecff498ef84c384afdbbacd6106526781e375703bbb1f37"
+          "sha256": "4f31bc4d5ee5ad59fd21d9a923386d2c8f54fa53ff0013b80317fe42d6d6f4a6"
         },
         "fr": {
           "path": "src/content/help/fr/analytics/business-assistant.mdx",
-          "sha256": "e74213563113851b244e5089b9b511cf5f391d530f7b82ab734173b792e11006"
+          "sha256": "cdeb04aa45b3b874543a87e46eafd63c765cc853ec2447e8e4740e65018770a0"
         },
         "he": {
           "path": "src/content/help/he/analytics/business-assistant.mdx",
-          "sha256": "2928504c5e4c381ea619659ba71279fc5d2b9fb7fb470fef8c33d7f4e1614363"
+          "sha256": "749013775160a33aced7ec92565defa6e53756ab6c99c4fdc06c78dfe10b1a17"
         }
       }
     },
@@ -2368,15 +2387,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/owner-assistant.md",
-          "sha256": "9e1b230597a3d8b4bfb6dd0926332d86e2ae0162885e6bfe6711c192b607724e"
+          "sha256": "47085bca483090e0cfc5f17b527bd6ff9e1dc8ddf89a22ffae6fc814a12812ed"
         },
         "fr": {
           "path": "docs/help/internal/fr/owner-assistant.md",
-          "sha256": "1b113c4c8d1748deafacf0c79974d336952022e44533b96fbc76977558e8e06e"
+          "sha256": "99d6493fc7c54085e502b346f53ea98ac137efbcb63530d293d3314ef4e56c90"
         },
         "he": {
           "path": "docs/help/internal/he/owner-assistant.md",
-          "sha256": "5882900153fe9ad33208da3a270becc7d0a59219bc515ecf6650c64bc0a767e1"
+          "sha256": "82d6c17c99999e2e3fc3a33c96dd76d5e8df4d72371984d8f1f8e3ec695309aa"
         }
       }
     },
