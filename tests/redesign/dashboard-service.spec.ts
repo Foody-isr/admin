@@ -28,6 +28,58 @@ async function open(page: Page) {
   await expect(page.locator('.dashboard-home')).toHaveAttribute('aria-busy', 'false');
 }
 
+test('personal Friday dashboard explains the history, capacity and comparison', async ({ page }) => {
+  await install(page);
+  const definition = {
+    name: 'Séries du vendredi', period: 'current', series_day: 'fri', comparison: 'previous', compare: 4, threshold: 80,
+    tiles: [{ metric: 'revenue', format: 'kpi' }, { metric: 'capacity', format: 'gauge', wide: true }],
+  };
+  await page.route('**/demo-stock.svg', route => route.fulfill({
+    contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><circle cx="20" cy="20" r="18" fill="brown"/></svg>',
+  }));
+  const keys = ['2026-10-02', '2026-09-25', '2026-09-18', '2026-09-11'];
+  await page.route('**/api/v1/ai/conversations/dashboards**', async route => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      return route.fulfill({ json: { dashboards: [{ id: 'fridays', revision: 1, definition }] } });
+    }
+    const { comparison } = request.postDataJSON();
+    const average = comparison === 'average';
+    return route.fulfill({ json: {
+      currency: 'ILS', series: '2026-10-09',
+      tiles: [
+        { metric: 'revenue', unit: 'money', points: [{ value: 120, label: '2026-10-09' }],
+          delta: average ? 50 : 20, reference: { mode: comparison, value: average ? 80 : 100, keys: average ? keys : keys.slice(0, 1) } },
+        { metric: 'capacity', unit: 'percent', points: [
+          { label: 'Halotes', image_url: 'http://localhost:3103/demo-stock.svg', value: 86.957, secondary: 20, capacity: 23, stock_state: 'low' },
+          { label: 'Haraymé', value: 92.857, secondary: 13, capacity: 14, stock_state: 'sold_out' },
+        ] },
+      ],
+    } });
+  });
+  await open(page);
+  await page.getByRole('combobox', { name: 'Tableaux de bord' }).selectOption('fridays');
+  await expect(page.getByText('20 sur 23 réservés')).toBeVisible();
+  const photo = page.getByRole('row').filter({ hasText: 'Halotes' }).locator('img');
+  await expect(photo).toBeVisible();
+  await expect.poll(() => photo.evaluate(node => (node as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole('row').filter({ hasText: 'Haraymé' }).locator('img')).toHaveCount(0);
+  await expect(page.getByText('87 %', { exact: true })).toBeVisible();
+  await expect(page.getByText('Stock faible', { exact: true })).toBeVisible();
+  await expect(page.getByText('Épuisé', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Personnaliser', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Jour de série' })).toHaveValue('fri');
+  await page.getByRole('button', { name: 'En savoir plus · Seuil de capacité' }).click();
+  await expect(page.getByRole('dialog')).toContainText('aucune notification');
+  await page.keyboard.press('Escape');
+  await page.getByRole('combobox', { name: 'Comparer à' }).selectOption('average');
+  await expect(page.getByRole('combobox', { name: 'Séries précédentes' })).toHaveValue('4');
+  await page.getByRole('button', { name: /Moyenne de 4 séries/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('11 sept. 2026');
+  await expect(page.getByRole('dialog')).toContainText('2 oct. 2026');
+  await expect(page.getByRole('dialog')).toContainText('50 %');
+});
+
 test('preorder home uses service totals and creation-day intake without a daily empty chart', async ({ page }, info) => {
   const { requests } = await install(page);
   await open(page);

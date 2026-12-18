@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Download, Plus, RefreshCw, Send, Settings2, Sparkle, Trash2, X } from 'lucide-react';
-import { ApiError, ownerBoards, type OwnerBoard, type BoardTile, type BoardPreview, type BoardResult, type FulfillmentSeries } from '@/lib/api';
+import { ArrowDown, ArrowUp, ImageIcon, Info, ChevronDown, Download, Plus, RefreshCw, Send, Settings2, Sparkle, Trash2, X } from 'lucide-react';
+import { ApiError, ownerBoards, type OwnerBoard, type BoardTile, type BoardPoint, type BoardPreview, type BoardResult, type FulfillmentSeries } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import styles from './OwnerBoards.module.css';
 
@@ -43,44 +43,118 @@ function csv(view:BoardPreview, label:Translate) {
   setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
-function Figure({result:r, spec, currency, label}:{result:BoardResult;spec:BoardTile;currency:string;label:Translate}) {
+const weekdays=['sun','mon','tue','wed','thu','fri','sat'];
+const dayOf=(date:string)=>weekdays[new Date(date).getUTCDay()];
+function serviceDate(date:string, locale:string, year=false) {
+  return new Intl.DateTimeFormat(locale,{weekday:'short',day:'numeric',month:'short',year:year?'numeric':undefined,timeZone:'UTC'}).format(new Date(date));
+}
+
+function Explanation({title,trigger,children,label}:{title:string;trigger?:ReactNode;children:ReactNode;label:Translate}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  return <>
+    <button type="button" className={trigger?styles.explain:styles.info}
+      aria-haspopup="dialog" aria-label={trigger?undefined:label('info')+' · '+title}
+      onClick={()=>dialog.current?.showModal()}>{trigger??<Info size={17}/>}</button>
+    <dialog className={styles.modal} aria-label={title} ref={dialog} onClick={e=>{if(e.target===dialog.current)dialog.current.close();}}>
+      <div><div className={styles.row}><h2>{title}</h2>
+        <button type="button" aria-label={label('close')} onClick={()=>dialog.current?.close()}><X size={19}/></button></div>
+        {children}</div>
+    </dialog>
+  </>;
+}
+
+function Setting({id,label,children,help='help_'+id,hint}:{id:string;label:Translate;children:ReactNode;help?:string;hint?:string}){
+  return <div className={styles.setting}>
+    <div><b>{label(id)}</b><Explanation label={label} title={label(id)}><p>{label(help)}</p></Explanation></div>
+    {children}{hint && <small>{hint}</small>}
+  </div>;
+}
+
+function Figure({result:r, spec, currency, label, threshold, day}:{result:BoardResult;spec:BoardTile;currency:string;label:Translate;threshold?:number;day:string}) {
   const [more,setMore] = useState(false);
   const {locale} = useI18n();
   function amount(n:number,unit:string) {
     if (unit === 'money') return new Intl.NumberFormat(locale,{style:'currency',currency,currencyDisplay:'narrowSymbol'}).format(n);
-    return n.toLocaleString(locale,{maximumFractionDigits:2}) + (unit === 'percent' ? '%' : !['quantity','orders','count','reserved'].includes(unit) ? ' '+unit : '');
+    return n.toLocaleString(locale,{maximumFractionDigits:unit==='percent'?0:2}) + (unit === 'percent' ? ' %' : !['quantity','orders','count','reserved'].includes(unit) ? ' '+unit : '');
   }
   const shortDate=(date:string)=>new Intl.DateTimeFormat(locale,{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(date));
   function pointName(name:string) {
     if(r.metric==='weekday' && /^[0-6]$/.test(name)) return new Intl.DateTimeFormat(locale,{weekday:'long',timeZone:'UTC'}).format(new Date(Date.UTC(2023,0,1+Number(name))));
-    return ['series','trend','order_trend','forecast'].includes(r.metric)&&/^\d{4}-\d{2}-\d{2}$/.test(name)?shortDate(name):name;
+    if(r.metric==='series')return serviceDate(name,locale);
+    return ['trend','order_trend','forecast'].includes(r.metric)&&/^\d{4}-\d{2}-\d{2}$/.test(name)?shortDate(name):name;
   }
-  const rows = r.metric==='series' ? [...r.points].reverse() : r.points;
+  const series=r.metric==='series';
+  const rows = series ? [...r.points].reverse() : r.points;
   const single = spec.format === 'kpi' && r.points.length === 1;
   const note = r.scope === 'forecast' ? 'baseline' : r.scope === 'catalog' ? 'catalog' : r.metric === 'source' ? 'baseReport' : spec.format === 'multi' ? 'dual' : '';
-  const limit = spec.format === 'table' ? 6 : 3;
+  const gauge=spec.format==='gauge' && r.metric==='capacity';
+  const bars=gauge || (spec.format==='horizontal' && r.points.every(p=>p.value>=0));
+  const limit = bars?8:spec.format==='table'?6:3;
+  const max = gauge?100:Math.max(1,...rows.map(p=>p.value));
+  const ref=r.reference;
+  const dates=ref?.keys||[];
+  const comparison=ref?.mode==='average' && dates.length>1
+    ? label('avgShort').replace('{n}',String(dates.length))
+    : dates.length?serviceDate(dates[0],locale):ref?.from&&ref.to?Array.from(new Set([shortDate(ref.from),shortDate(ref.to)])).join(' – '):r.compared_to?serviceDate(r.compared_to,locale):'';
+  const badge=<span className={styles.delta}>
+    {r.delta!=null?<b data-negative={r.delta<0}>{r.delta<0?'▼':r.delta>0?'▲':'='} {Math.abs(r.delta).toLocaleString(locale)} %</b>:<small>{label('noBase')}</small>}
+    <small>{label('vs')} {comparison}</small>{ref&&<Info size={14} aria-label={label('calc')}/>}
+  </span>;
+  function detail(p:BoardPoint){
+    if(p.secondary==null)return null;
+    if(p.capacity!=null)return <small>{label('reservedOf').replace('{n}',amount(p.secondary,'quantity')).replace('{total}',amount(p.capacity,p.measure||'quantity'))}</small>;
+    return <small>{amount(p.secondary,r.other || 'quantity')} {r.other !== 'money' && label(p.secondary===1 && r.other==='orders'?'order':r.other || 'quantity').toLocaleLowerCase(locale)}</small>;
+  }
+  const axis=series && spec.format==='bar';
+  const shown=bars?(more?rows.length:Math.min(rows.length,limit)):r.visible;
+  const count=shown && shown<rows.length ? label(r.metric==='products'?'productsShown':'shown').replace('{n}',String(shown)).replace('{total}',String(rows.length)):'';
   return <article data-wide={!!spec.wide} className={styles.tile}>
     <h2>{label(r.metric)}</h2>
     {note && <small>{label(note)}</small>}
+    {series && day && <small>{day}</small>}
     {!r.points.length ? <p>{label(r.status || 'empty')}</p> : single ?
       <><strong className={styles.big}>{amount(r.points[0].value,r.unit)}</strong>
-      {r.delta!=null && r.compared_to && <div className={styles.delta}>
-        <b data-negative={r.delta<0}>{r.delta<0?'▼':r.delta>0?'▲':'='} {Math.abs(r.delta).toLocaleString(locale)} %</b>
-        <small>vs {shortDate(r.compared_to)}</small>
-      </div>}</> :
+      {ref ? <Explanation label={label} title={label('change')} trigger={badge}>
+        <p>{label(r.metric)}<strong>{amount(r.points[0].value,r.unit)}</strong></p>
+        <p>{label('ref')} · {comparison}<strong>{amount(ref.value,r.unit)}</strong></p>
+        {dates.length>1&&<small>{dates.map(k=>serviceDate(k,locale,true)).reverse().join(' · ')}</small>}
+        <p>{r.delta==null?label('noBase'):label('calc')}</p>
+        {r.delta!=null&&<b>{r.delta.toLocaleString(locale)} %</b>}
+      </Explanation>:r.delta!=null && r.compared_to && badge}</> :
       <>
-        {r.svg && <>
-          {r.visible && r.visible<r.points.length && <small>{label('top')} · {r.visible}</small>}
+        {count && <small>{count}</small>}
+        {!bars && r.svg && <>
           {['multi','stacked'].includes(spec.format) && <small>● {label(r.unit)}　○ {label(r.other || 'quantity')}</small>}
-          {/* The graphic is server-generated geometry. Use an isolated image, never inline untrusted HTML. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="" width={320} height={148} src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.svg)} />
-          {r.visible && r.visible>1 && ['line','multi','bar','forecast','stacked'].includes(spec.format) && <div className={styles.axis} dir="ltr"><span>{pointName(r.points[0].label)}</span><span>{pointName(r.points[r.visible - 1].label)}</span></div>}
+          <div className={styles.plot} dir="ltr" ref={el=>{if(el && axis && !more) el.scrollLeft=el.scrollWidth;}}>
+            <div style={axis?{minWidth:r.points.length*56}:undefined}>
+              {/* Only display server geometry as an isolated image. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img alt="" width={320} height={148} src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.svg)} />
+              {axis ? <div className={styles.dates}>{r.points.map(p=><span key={p.label}>{shortDate(p.label)}</span>)}</div>
+                : r.visible && r.visible>1 && ['line','multi','bar','forecast','stacked'].includes(spec.format) && <div className={styles.axis}><span>{pointName(r.points[0].label)}</span><span>{pointName(r.points[r.visible - 1].label)}</span></div>}
+            </div>
+          </div>
         </>}
-        <table><tbody>{rows.map((p,i)=><tr key={i} data-alert={!!p.alert} className={!more && i>=limit ? styles.extra:''}>
-          <th scope="row">{p.alert && <span aria-label={label('notice')} role="img">▲ </span>}{r.svg && ['pie','donut'].includes(spec.format) && <span aria-hidden style={{color:['#006aff','#68bfff','#704ce3','#00b28e','#f9b03f','#dc526c','#677892','#16869b','#de9ceb','#98cc59'][i]}}>● </span>}{pointName(p.label)}</th>
-          <td><b>{amount(p.value,p.unit || r.unit)}</b>
-          {p.secondary != null && <small>{amount(p.secondary,r.other || 'quantity')} {r.other !== 'money' && label(p.secondary===1 && r.other==='orders'?'order':r.other || 'quantity').toLocaleLowerCase(locale)}</small>}</td>
+        <table><tbody>{rows.map((p,i)=><tr key={i} className={!more && i>=limit ? styles.extra:''}>
+          <th scope="row" colSpan={bars?2:1}>
+            <div className={styles.barTitle}>
+              {(r.metric==='stock'||r.metric==='capacity')&&<span className={styles.stockImage} aria-hidden="true">
+                <ImageIcon size={18}/>
+                {p.image_url && /^https?:\/\//i.test(p.image_url) &&
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img key={p.image_url} src={p.image_url} alt="" width={40} height={40} loading="lazy" referrerPolicy="no-referrer" onError={event => {event.currentTarget.hidden=true;}}/>}
+              </span>}
+              <div>{r.svg && ['pie','donut'].includes(spec.format) && <span aria-hidden style={{color:['#006aff','#68bfff','#704ce3','#00b28e','#f9b03f','#dc526c','#677892','#16869b','#de9ceb','#98cc59'][i]}}>● </span>}{pointName(p.label)}
+                {p.stock_state&&p.stock_state!=='available'?<small className={styles[p.stock_state]}>{label(p.stock_state)}</small>:p.alert&&<small>{label('notice')}</small>}
+              </div>
+              {bars&&<div><b>{amount(p.value,p.unit||r.unit)}</b>{detail(p)}</div>}
+            </div>
+            {bars&&<div className={styles.track} aria-hidden="true">
+              <span data-state={p.stock_state} style={{width:Math.min(100,p.value/max*100)+'%'}}/>
+              {gauge&&!!threshold&&<i style={{insetInlineStart:'calc('+threshold+'% - 2px)'}}/>}
+            </div>}
+          </th>
+          {!bars&&<td><b>{amount(p.value,p.unit || r.unit)}</b>{detail(p)}</td>}
         </tr>)}</tbody></table>
         {r.points.length>limit && <button className={styles.link} onClick={()=>setMore(!more)}>{label(more?'less':'rows')} ({r.points.length})</button>}
       </>}
@@ -109,7 +183,7 @@ export default function OwnerBoards({restaurantId,enabled,series,children}:Props
   const epoch=useRef(0);
   const current=edit || rows?.find(r=>r.id===selected);
   const d=current?.definition;
-  const query=d?JSON.stringify({...d,name:'preview'}):'';
+  const query=d?JSON.stringify({...d,name:d.series_day?'preview':d.name || 'preview'}):'';
   const view=result?.query===query ? result.view:undefined;
   const load=useCallback(async()=>{
     const turn=++epoch.current;
@@ -150,7 +224,7 @@ export default function OwnerBoards({restaurantId,enabled,series,children}:Props
   function fromTemplate(name:string){
     const items=templates[name];
     const series=items.includes("stock");
-    setEdit({id:crypto.randomUUID(),revision:0,definition:{name:label(name),period:series?'current':'week',compare:4,threshold:series?80:0,tiles:items.map(newTile)}});
+    setEdit({id:crypto.randomUUID(),revision:0,definition:{name:label(name),period:series?'current':'week',series_day:name==='seriesTemplate'?'fri':'all',comparison:'previous',compare:4,threshold:series?80:0,tiles:items.map(newTile)}});
   }
   function create(ai:boolean) {
     open('');
@@ -196,7 +270,13 @@ export default function OwnerBoards({restaurantId,enabled,series,children}:Props
   }
   if(!enabled||(!rows&&!failed))return <>{children}</>;
   const period = d && (periods.includes(d.period)?label(d.period):d.period);
-  const when = view?.series || [view?.from,view?.to].filter(Boolean).join(' – ');
+  const when = view?.series ? serviceDate(view.series, locale, true) : [view?.from,view?.to].filter(Boolean).join(' – ');
+  const isSeries = !!d && !periods.slice(0,4).includes(d.period);
+  const hasChart = d?.tiles.some(t=>t.metric==='series');
+  const showDelta = isSeries && d?.tiles.some(t=>newTile(t.metric).format==='kpi');
+  const day = d?.series_day ?? 'all';
+  const dayLabel = day==='all'?'':label(day);
+  const showCompare = hasChart || (showDelta && d?.comparison==='average');
   return <>
     <div className={styles.root}>
       <nav className={styles.nav} aria-label={label('open')}>
@@ -226,7 +306,7 @@ export default function OwnerBoards({restaurantId,enabled,series,children}:Props
         <header className={styles.row}>
           <div>
             <h1>{d.name || label('draft')}</h1>
-            <small>{period}{when && period !== when ? ' · '+when : ''}</small>
+            <small>{view?.series && !periods.includes(d.period) ? when : [period,when].filter(Boolean).join(' · ')}</small>
           </div>
           <div className={styles.actions}>
             {!edit ? <>
@@ -249,21 +329,34 @@ export default function OwnerBoards({restaurantId,enabled,series,children}:Props
               {Object.keys(templates).map(id=><option key={id} value={id}>{label(id)}</option>)}
             </select>}
             <label>{label('name')}<input maxLength={90} value={d.name} onChange={e=>patch({name:e.target.value})}/></label>
-            <label>{label('period')}
-              <select value={d.period} onChange={e=>patch({period:e.target.value})}>
-                {Array.from(new Set([...periods,...series.map(s=>s.key),d.period])).map(key=><option key={key} value={key}>{periods.includes(key)?label(key):key}</option>)}
+            <Setting label={label} id="period" hint={isSeries ? (view?.series ? serviceDate(view.series,locale,true) : '') : ''} help={isSeries?'help_period':'help_calendar'}>
+              <select aria-label={label('period')} value={d.period} onChange={e=>patch({period:e.target.value})}>
+                {Array.from(new Set([...periods,...series.map(s=>s.key),d.period])).filter(k=>periods.includes(k)||k===d.period||day==='all'||dayOf(k)===day).map(key=><option key={key} value={key}>{periods.includes(key)?label(key):serviceDate(key,locale,true)}</option>)}
               </select>
-            </label>
-            {d.tiles.some(t=>t.metric==='series') && <label>{label('compare')}
-              <select value={d.compare} onChange={e=>patch({compare:Number(e.target.value)})}>
+            </Setting>
+            {(isSeries||hasChart) && <Setting label={label} id="series_day">
+              <select aria-label={label('series_day')} value={day} onChange={e=>{
+                const next=e.target.value;
+                patch({series_day:next,period:!periods.includes(d.period) && next!=='all' && dayOf(d.period)!==next?'current':d.period});
+              }}>
+                {['all',...weekdays].map(k=><option key={k} value={k}>{label(k)}</option>)}
+              </select>
+            </Setting>}
+            {showCompare && <Setting label={label} id="compare" hint={hasChart?label('chartCount').replace('{n}',String(d.compare+1)):''}>
+              <select aria-label={label('compare')} value={d.compare} onChange={e=>patch({compare:Number(e.target.value)})}>
                 {Array.from({length:12},(_,i)=><option key={i}>{i+1}</option>)}
               </select>
-            </label>}
-            {d.tiles.some(t=>['stock','capacity'].includes(t.metric)) && <label>{label('alert')} (%)
-              <select value={d.threshold||0} onChange={e=>patch({threshold:Number(e.target.value)})}>
-                {Array.from({length:101},(_,i)=><option key={i} value={i}>{i?i+'%':label('none')}</option>)}
+            </Setting>}
+            {showDelta && <Setting label={label} id="comparison">
+              <select aria-label={label('comparison')} value={d.comparison||'previous'} onChange={e=>patch({comparison:e.target.value==='average'?'average':'previous'})}>
+                {['previous','average'].map(k=><option key={k} value={k}>{label(k)}</option>)}
               </select>
-            </label>}
+            </Setting>}
+            {isSeries && d.tiles.some(t=>['stock','capacity'].includes(t.metric)) && <Setting label={label} id="alert" hint={d.threshold?label('thresholdHint').replace('{n}',String(d.threshold)):''}>
+              <select aria-label={label('alert')} value={d.threshold||0} onChange={e=>patch({threshold:Number(e.target.value)})}>
+                {Array.from({length:101},(_,i)=><option key={i} value={i}>{i?i+' %':label('none')}</option>)}
+              </select>
+            </Setting>}
             {d.tiles.map((tile,i)=><div className={styles.control} key={tile.metric+'-'+i}>
               <div className={styles.row}>
                 <b>{label(tile.metric)}</b>
@@ -289,7 +382,7 @@ export default function OwnerBoards({restaurantId,enabled,series,children}:Props
           </fieldset>}
           <div className={styles.grid}>
             {reading?<button onClick={()=>void load()}>{label(reading)} · {label('again')}</button>:
-              view?view.tiles.map((r,i)=><Figure key={i+'-'+r.metric} result={r} spec={d.tiles[i]} currency={view.currency} label={label}/>):<progress aria-label={label('preview')}/>}
+              view?view.tiles.map((r,i)=><Figure key={i+'-'+r.metric} result={r} spec={d.tiles[i]} threshold={d.threshold} day={dayLabel} currency={view.currency} label={label}/>):<progress aria-label={label('preview')}/>}
           </div>
         </div>
       </section>}
