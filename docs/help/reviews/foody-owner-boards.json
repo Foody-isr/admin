@@ -1,0 +1,59 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "f70cfea7386f0f31a4609f0ea06112d62a4bbd19d95671f65f9b986f0085f2ea",
+      "sha256": "6629d6660b33658e9c48189250e062112d7136e4f9b0304c577e91271ce4116b",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "reason": "The personal dashboards guide covers the new authenticated AI report and dashboard API. Existing order, payment, item, account and other API clients and contracts are unchanged."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "5c265c5b78bdd4ca326038db412649ee2fff13cf848bcf8e3c641d2e35ecad10",
+      "sha256": "a18fed1d88dec23247b975e2d7ff8fb62a1804832e115f9fc66e20fbda6f1167",
+      "disposition": "no-user-impact",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "reason": "New namespaced personal dashboard translations are documented in the analytics guide. Existing administrative procedures and labels in other modules are unchanged."
+    }
+  ]
+}

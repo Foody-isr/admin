@@ -1,5 +1,6 @@
 'use client';
 
+import { ownerBoardCopy } from '@/lib/owner-boards-i18n';
 import { traceabilityCopy } from '@/lib/traceability-i18n';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { currencySymbol, DEFAULT_CURRENCY, formatMoney, type FormatMoneyOptions } from '@/lib/currency';
@@ -144,6 +145,7 @@ export function i18nOr(t: (key: string) => string, key: string, fallback: string
 const translations: Record<Locale, Record<string, string>> = {
   en: {
     ...traceabilityCopy.en,
+    ...ownerBoardCopy.en,
     engTitle: "Member engagement",
     engToday: "Paid visits today",
     engRewardsAvailable: "Available rewards",
@@ -10591,6 +10593,7 @@ const translations: Record<Locale, Record<string, string>> = {
   // ── Hebrew ──────────────────────────────────────────────────────────────
   he: {
     ...traceabilityCopy.he,
+    ...ownerBoardCopy.he,
     engTitle: "קשר עם חברי המועדון",
     engToday: "ביקורים בתשלום היום",
     engRewardsAvailable: "הטבות זמינות",
@@ -21029,6 +21032,7 @@ const translations: Record<Locale, Record<string, string>> = {
   // ── French ──────────────────────────────────────────────────────────────
   fr: {
     ...traceabilityCopy.fr,
+    ...ownerBoardCopy.fr,
     engTitle: "Engagement des membres",
     engToday: "Visites payées aujourd’hui",
     engRewardsAvailable: "Récompenses disponibles",

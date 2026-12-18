@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "9730bc4e4747a5a07126749dad59280b67084a13",
-  "documentationRevision": "63356b22993d06214dc92261c35350a334c9be4f1605210a470b8bcf7a87535f",
+  "documentationRef": "f7f0ed303936148e2c40ad3780aa5b537d5b2bb8",
+  "documentationRevision": "8685fbfb9d4787aa0c0a610d9cf951f6a7abeb1802b6d49ba6cad95ee47181d1",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -183,15 +183,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/analytics/dashboard.mdx",
-          "sha256": "17e3961d3e5cc75d2ee174502a403cf3ded2182ea1eaa2b0864fca5438521b00"
+          "sha256": "bd8817f472f4286ca64cc6409238075187523d9e640e32e15dacd721dc45d8d6"
         },
         "fr": {
           "path": "src/content/help/fr/analytics/dashboard.mdx",
-          "sha256": "b605191448f4fd5abe3464939707f03047995c3247e043174af57d3251bae5cf"
+          "sha256": "fd0a9bd87b5b64a551764f0651c9d1fd03d476c4c0a886c928a2388a53e23898"
         },
         "he": {
           "path": "src/content/help/he/analytics/dashboard.mdx",
-          "sha256": "352700b56ac2de8a9f35179b7f3e637680a93c2dd6a8933d5a415f51dd9ee7fa"
+          "sha256": "cb22ebe61d2bbbb124b884031a5e8ced60dfc97ad6f5615b0fd4a2beb5951ba2"
         }
       }
     },
@@ -2387,15 +2387,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/owner-assistant.md",
-          "sha256": "47085bca483090e0cfc5f17b527bd6ff9e1dc8ddf89a22ffae6fc814a12812ed"
+          "sha256": "2c99cff5ffa5a567c4ea0ba96988d92539412d412a737354da50818c8d80e1ec"
         },
         "fr": {
           "path": "docs/help/internal/fr/owner-assistant.md",
-          "sha256": "99d6493fc7c54085e502b346f53ea98ac137efbcb63530d293d3314ef4e56c90"
+          "sha256": "ca8b764332e23fca4f6e5e2a52483eec624639fcffb9136b908fd4f60a47b665"
         },
         "he": {
           "path": "docs/help/internal/he/owner-assistant.md",
-          "sha256": "82d6c17c99999e2e3fc3a33c96dd76d5e8df4d72371984d8f1f8e3ec695309aa"
+          "sha256": "fc6670cdc1364efd95cdb8d9b6c806e142f09af38bf6985b433505a014b62eb5"
         }
       }
     },
@@ -2644,6 +2644,18 @@
         "analytics-dashboard"
       ]
     },
+    "src/app/[restaurantId]/dashboard/OwnerBoards.module.css": {
+      "sha256": "5dc9743fe369853ef2ff0a8449f31d02613f0661a54bcab47d2d87ddcee3c4df",
+      "features": [
+        "analytics-dashboard"
+      ]
+    },
+    "src/app/[restaurantId]/dashboard/OwnerBoards.tsx": {
+      "sha256": "e269fef4998a91c146c447729144aad0d86e68ad488def61fd3cd13b98837fcf",
+      "features": [
+        "analytics-dashboard"
+      ]
+    },
     "src/app/[restaurantId]/dashboard/PerformanceSection.tsx": {
       "sha256": "3a1752a41d5d5ba963bf17808cc01d937e06ba9276c83b52ddfe9b939dbb90b3",
       "features": [
@@ -2657,7 +2669,7 @@
       ]
     },
     "src/app/[restaurantId]/dashboard/page.tsx": {
-      "sha256": "2beed0435ee941fb2cda3ebac4252add248ec7d533c42bfa381d4b6eb1aa9829",
+      "sha256": "d44bba5f43eba9316179ebd256ae4c40067a15d142c2f7714cdbbe5f54eba689",
       "features": [
         "analytics-dashboard"
       ]
@@ -7317,7 +7329,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "f70cfea7386f0f31a4609f0ea06112d62a4bbd19d95671f65f9b986f0085f2ea",
+      "sha256": "6629d6660b33658e9c48189250e062112d7136e4f9b0304c577e91271ce4116b",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7558,7 +7570,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "5c265c5b78bdd4ca326038db412649ee2fff13cf848bcf8e3c641d2e35ecad10",
+      "sha256": "a18fed1d88dec23247b975e2d7ff8fb62a1804832e115f9fc66e20fbda6f1167",
       "features": [
         "account-access",
         "customers-profiles",
@@ -8048,6 +8060,13 @@
         "order-detail",
         "shared-runtime",
         "order-lifecycle"
+      ]
+    },
+    "src/lib/owner-boards-i18n.ts": {
+      "sha256": "34227e2bba9faa1ae16247c978d413f70ba9d26742f5121acc3c79457b46a925",
+      "features": [
+        "analytics-dashboard",
+        "shared-runtime"
       ]
     },
     "src/lib/page-state.ts": {
@@ -9895,6 +9914,25 @@
         "viewOrders"
       ],
       "actions": []
+    },
+    {
+      "id": "foodyadmin:src/app/[restaurantId]/dashboard/OwnerBoards.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/app/[restaurantId]/dashboard/OwnerBoards.tsx",
+      "line": 1,
+      "features": [
+        "analytics-dashboard"
+      ],
+      "labels": [
+        "board_"
+      ],
+      "actions": [
+        "create",
+        "load",
+        "open",
+        "save",
+        "saved"
+      ]
     },
     {
       "id": "foodyadmin:src/app/[restaurantId]/dashboard/PerformanceSection.tsx:ui-controls:1",
