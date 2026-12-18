@@ -6382,10 +6382,11 @@ export async function fetchProductionDays(restaurantId: number): Promise<Product
 
 // Foody AI views store queries only. Always re-evaluate using the active session.
 export type BoardTile = { metric: string; format: string; wide?: boolean; source?: number };
-export type BoardDefinition = { name: string; period: string; compare: number; threshold?: number; tiles: BoardTile[] };
+export type BoardDefinition = { name: string; period: string; series_day?: string; comparison?: 'average' | 'previous'; compare: number; threshold?: number; tiles: BoardTile[] };
 export type OwnerBoard = { id: string; revision: number; definition: BoardDefinition };
-export type BoardPoint = { label: string; value: number; unit?: string; secondary?: number; alert?: boolean };
-export type BoardResult = { delta?: number; compared_to?: string; metric: string; status?: string; unit: string; other?: string; points: BoardPoint[]; scope?: string; svg?: string; visible?: number };
+export type BoardPoint = { label: string; image_url?: string; value: number; unit?: string; secondary?: number; alert?: boolean; capacity?: number; measure?: string; stock_state?: 'sold_out' | 'low' | 'available' };
+export type BoardReference = { mode: 'average' | 'previous'; value: number; keys?: string[]; from?: string; to?: string };
+export type BoardResult = { reference?: BoardReference; delta?: number; compared_to?: string; metric: string; status?: string; unit: string; other?: string; points: BoardPoint[]; scope?: string; svg?: string; visible?: number };
 export type BoardPreview = { currency: string; series?: string; from?: string; to?: string; tiles: BoardResult[] };
 
 export function ownerBoards(restaurantId: number) {

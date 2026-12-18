@@ -1,0 +1,30 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "6629d6660b33658e9c48189250e062112d7136e4f9b0304c577e91271ce4116b",
+      "sha256": "724efa36ce03aad6d6ce9bd013aa1535a525a126c27be363970108b1a0a1aa2b",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "reason": "Personal dashboards include typed weekday settings, reference values, per-item capacity and optional item photos. These are covered by the dashboards guide. Other API consumers, payment and account workflows are unchanged."
+    }
+  ]
+}
