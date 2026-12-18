@@ -6380,6 +6380,29 @@ export async function fetchProductionDays(restaurantId: number): Promise<Product
   return data.days ?? [];
 }
 
+// Foody AI views store queries only. Always re-evaluate using the active session.
+export type BoardTile = { metric: string; format: string; wide?: boolean; source?: number };
+export type BoardDefinition = { name: string; period: string; compare: number; threshold?: number; tiles: BoardTile[] };
+export type OwnerBoard = { id: string; revision: number; definition: BoardDefinition };
+export type BoardPoint = { label: string; value: number; unit?: string; secondary?: number; alert?: boolean };
+export type BoardResult = { delta?: number; compared_to?: string; metric: string; status?: string; unit: string; other?: string; points: BoardPoint[]; scope?: string; svg?: string; visible?: number };
+export type BoardPreview = { currency: string; series?: string; from?: string; to?: string; tiles: BoardResult[] };
+
+export function ownerBoards(restaurantId: number) {
+  const request = <T,>(path: string, method: string, data?: unknown, extra = '', headers?: Record<string, string>) =>
+    apiFetch<T>(`/api/v1/ai/conversations/${path}?restaurant_id=${restaurantId}${extra}`, restaurantId,
+      { method, body: data === undefined ? undefined : JSON.stringify(data), headers, cache: 'no-store' });
+  return {
+    list: () => request<{ dashboards: OwnerBoard[] }>('dashboards', 'GET'),
+    preview: (definition: BoardDefinition) => request<BoardPreview>('dashboards/preview', 'POST', definition),
+    put: ({ id, revision, definition }: OwnerBoard) => request<OwnerBoard>(`dashboards/${id}`, 'PUT', { revision, definition }),
+    remove: ({ id, revision }: OwnerBoard) => request<void>(`dashboards/${id}`, 'DELETE', undefined, `&revision=${revision}`),
+    ask: (thread: string, message: string, locale: string) =>
+      request<{ reply: { dashboard: BoardDefinition } }>(`${thread}/messages`, 'POST',
+        { message, request_id: crypto.randomUUID(), dashboard_only: true }, '', { 'Accept-Language': locale }),
+  };
+}
+
 export interface FulfillmentSeries {
   key: string;
   timezone: string;

@@ -21,6 +21,7 @@ import OperationalSummary from './OperationalSummary';
 import OrderVolumeChart from './OrderVolumeChart';
 import PerformanceSection from './PerformanceSection';
 import DashboardSidebar from './DashboardSidebar';
+import OwnerBoards from './OwnerBoards';
 import './dashboard.css';
 
 interface DashboardData {
@@ -182,7 +183,8 @@ export default function DashboardPage() {
     </Menu>
   </>;
 
-  return <div className="dashboard-home" aria-busy={visible.status === 'loading'}>
+  return <OwnerBoards key={rid} restaurantId={rid} enabled={hasPermission('analytics.view')} series={serieList}>
+    <div className="dashboard-home" aria-busy={visible.status === 'loading'}>
     <header className="dashboard-header">
       <div><h1>{t('dashboardHome')}</h1><p>{t(serieMode || basis === 'fulfillment' ? 'dashboardSerieContext' : 'dashboardOrderContext').replace('{range}',
         `${dateRange.from.toLocaleDateString(dateLocale, { weekday: 'long', day: 'numeric', month: 'long' })}${!singleDay ? ` – ${dateRange.to.toLocaleDateString(dateLocale, { day: 'numeric', month: 'long' })}` : ''}`)}</p></div>
@@ -212,5 +214,6 @@ export default function DashboardPage() {
       <DashboardSidebar restaurantId={rid} revenue={volume ? money(volume.current.gross_sales) : '—'} serieMode={serieMode}
         scope={{ ...dateRangeScope(dateRange), dateField: basis, serviceDay: dateRange.serviceDay }} recent={recent} loading={visible.status === 'loading'} />
     </div>
-  </div>;
+  </div>
+  </OwnerBoards>;
 }
