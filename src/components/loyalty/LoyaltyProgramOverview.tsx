@@ -12,8 +12,9 @@ const row = 'group flex min-w-0 items-center gap-3 rounded-r-md py-3 text-start 
 const linkIcon = 'size-5 shrink-0 text-[var(--fg-muted)]';
 
 /** Displays the saved program and the routes a merchant uses to design and share its card. */
-export default function LoyaltyProgramOverview({ rid, program, item, onTerms, onEarning, survey }: {
+export default function LoyaltyProgramOverview({ rid, pilot, program, item, onTerms, onEarning, survey }: {
   rid: number;
+  pilot?: boolean;
   program: LoyaltyProgram | null;
   item?: MenuItem;
   onTerms: () => void;
@@ -35,6 +36,7 @@ export default function LoyaltyProgramOverview({ rid, program, item, onTerms, on
     {program && rules ?
       <section aria-label={t('loyaltyProgramOverview')} className="grid items-center gap-6 rounded-[1.25rem] bg-[var(--surface-2)] p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] lg:gap-10">
         <div className="min-w-0">
+          {pilot && <Badge tone="warning">{t('pilotMode')}</Badge>}
           <Badge dot tone={program.enabled ? 'success' : 'warning'}>{t(program.enabled ? 'loyaltyProgramActive' : 'loyaltyProgramPaused')}</Badge>
           <h2 dir="auto" className="my-3 break-words text-start text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">{name}</h2>
           <p className="text-fs-md text-[var(--fg-muted)]">{rules.earning?.products_only ? t('earnProductHeading') : rules.mode === 'visits' ? t(loyaltyProgressMode(rules.mode, rules.earning) === 'points' ? 'earnVisitPoint' : 'loyaltyProgramEarnVisit') :
@@ -83,7 +85,7 @@ export default function LoyaltyProgramOverview({ rid, program, item, onTerms, on
         </Link>}
         {program && <a href={loyaltyCustomerPage(rid)} target="_blank" rel="noopener noreferrer" className={row + ' border-t border-[var(--line)]'}>
           <Link2 aria-hidden="true" className={linkIcon} />
-          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold group-hover:underline">{t('walletStudioOpenCustomerPage')}</span><span className="block text-sm text-[var(--fg-muted)]">{t(program.enabled ? 'loyaltyProgramEnrollmentOpen' : 'loyaltyProgramEnrollmentClosed')}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-semibold group-hover:underline">{t('walletStudioOpenCustomerPage')}</span><span className="block text-sm text-[var(--fg-muted)]">{t(program.enabled ? pilot ? 'pilotDescription' : 'loyaltyProgramEnrollmentOpen' : 'loyaltyProgramEnrollmentClosed')}</span></span>
           <ArrowUpRight aria-hidden="true" className="size-4 shrink-0 rtl:-scale-x-100" />
         </a>}
       </section>

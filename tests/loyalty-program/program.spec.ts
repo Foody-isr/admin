@@ -7,6 +7,7 @@ const base = { id, version_id: id, revision: 1, enabled: false, rules: { mode: '
 
 async function setup(page: Page, options: { existing?: boolean; readOnly?: boolean; locked?: boolean; locale?: string; mode?: string; permissions?: string[] } = {}) {
   const fixtureOptions = { empty: false, permissions: options.permissions ?? ['customers.view', 'discounts.view', 'settings.view', 'settings.edit', 'menu.view'] }, fixture = createFixture(fixtureOptions);
+  let pilot: string[] | undefined;
   const posts: any[] = [], acks = new Map<string, any>(); let current: any = options.existing ? structuredClone(base) : null;
   await page.addInitScript(({ locale, staff, session }) => {
     localStorage.setItem('foody_restaurant_portal_session', session);
@@ -27,11 +28,11 @@ async function setup(page: Page, options: { existing?: boolean; readOnly?: boole
     if (path === '/api/v1/loyalty/program') {
       expect(req.headers()['authorization']).toBe(`Bearer ${portalSession}`);
       expect([1, 2]).toContain(rid);
-      if (req.method() === 'GET') return route.fulfill({ json: { program: current, can_manage_program: !options.readOnly, identity_locked: !!options.locked, restaurant_currency: 'ILS' } });
+      if (req.method() === 'GET') return route.fulfill({ json: { program: current, ...(pilot ? {pilot:true, pilot_emails: pilot} : {}), can_manage_program: !options.readOnly, identity_locked: !!options.locked, restaurant_currency: 'ILS' } });
       const input = req.postDataJSON(); posts.push(input);
       if (options.mode === 'stale' && posts.length === 1) { current = structuredClone(base); return route.fulfill({ status: 409, json: { error: 'loyalty_conflict' } }); }
       if (options.mode === 'failure') return route.fulfill({ status: 500, json: { error: 'synthetic private SQL provider data' } });
-      if (!acks.has(input.request_id)) { current = { ...structuredClone(base), id: current?.id ?? id, revision: input.expected_revision + 1, enabled: input.enabled, rules: input.rules, content: input.content }; acks.set(input.request_id, structuredClone(current)); }
+      if (!acks.has(input.request_id)) { pilot = input.pilot_emails; current = { ...structuredClone(base), id: input.reset_pilot ? crypto.randomUUID() : current?.id ?? id, revision: input.reset_pilot ? 1 : input.expected_revision + 1, enabled: input.enabled, rules: input.rules, content: input.content }; acks.set(input.request_id, structuredClone(current)); }
       if (options.mode === 'lost' && posts.length === 1) return route.abort('failed');
       return route.fulfill({ json: { program: acks.get(input.request_id) } });
     }
@@ -214,4 +215,44 @@ test('a manager prepares a visit reminder, exports members and stops the rule', 
   expect((await downloaded).suggestedFilename()).toBe('foody-loyalty-1.csv');
   await page.getByRole('button',{name:'Arrêter',exact:true}).click();
   await expect(page.getByText('Arrêté',{exact:true})).toBeVisible();
+});
+
+test('pilot selects verified accounts by email and explicitly archives before public launch', async ({ page }, info) => {
+  const state = await setup(page, { existing: true });
+  const edit = page.getByRole('button', { name: 'Modifier le programme' });
+  const input = page.getByLabel('E-mail du testeur', { exact: true });
+  const saveButton = page.getByRole('button', { name: 'Enregistrer la configuration', exact: true });
+  await edit.click();
+  await page.getByRole('radio', { name: 'Pilote', exact: true }).check();
+  await page.getByRole('switch', { name: 'Programme actif', exact: true }).check();
+  await expect(saveButton).toBeDisabled();
+  await input.fill('invalid');
+  await expect(page.getByRole('button', { name: 'Ajouter', exact: true })).toBeDisabled();
+  await input.fill('ALICE@Example.com');
+  await input.press('Enter');
+  await input.fill('alice@example.com');
+  await expect(page.getByText('Cette adresse figure déjà dans la liste.')).toBeVisible();
+  await expect(saveButton).toBeDisabled();
+  await input.fill('bob@example.com');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await input.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath('pilot.png'), animations: 'disabled' });
+  await save(page);
+  await expect(edit).toBeVisible();
+  expect(state.posts[0].pilot_emails).toEqual(['alice@example.com', 'bob@example.com']);
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('alice@example.com');
+  await page.reload();
+  await edit.click();
+  await page.getByRole('button', {name: 'Retirer bob@example.com'}).click();
+  await save(page);
+  await expect(edit).toBeVisible();
+  expect(state.posts[1].pilot_emails).toEqual(['alice@example.com']);
+  await edit.click();
+  await page.getByRole('radio', { name: 'Public', exact: true }).check();
+  await expect(page.getByText(/Les points et les bons du pilote/)).toBeVisible();
+  await save(page);
+  await expect(edit).toBeVisible();
+  expect(state.posts[2].reset_pilot).toBe(true);
+  expect(state.posts[2].pilot_emails).toBeUndefined();
+  await expect(page.getByText('Pilote', {exact:true})).toHaveCount(0);
 });

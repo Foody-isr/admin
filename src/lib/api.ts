@@ -2610,8 +2610,8 @@ export interface LoyaltyEarningOptions {
 }
 export interface LoyaltyRules { earning?: LoyaltyEarningOptions; mode: 'points' | 'visits'; currency: string; spend_step_minor: number; units_per_step: number; minimum_purchase_minor: number; reward_threshold: number; reward_type: 'fixed' | 'item'; reward_amount_minor: number; reward_item_id?: number; reward_variant_id?: number; reward_validity_days: number; terms_version: string }
 export interface LoyaltyProgram { id: string; version_id: string; revision: number; enabled: boolean; rules: LoyaltyRules; content: Record<'en' | 'fr' | 'he', { name: string; terms: string }>; updated_at: string }
-export interface LoyaltyProgramState { survey?:{count:number;average:number}; program: LoyaltyProgram | null; restaurant_currency: string; identity_locked: boolean; can_manage_program: boolean }
-export interface LoyaltyProgramInput { program_id: string | null; request_id: string; expected_revision: number; enabled: boolean; rules: LoyaltyRules; content: LoyaltyProgram['content'] }
+export interface LoyaltyProgramState { pilot?: boolean; pilot_emails?: string[]; survey?:{count:number;average:number}; program: LoyaltyProgram | null; restaurant_currency: string; identity_locked: boolean; can_manage_program: boolean }
+export interface LoyaltyProgramInput { pilot_emails?: string[]; reset_pilot?: boolean; program_id: string | null; request_id: string; expected_revision: number; enabled: boolean; rules: LoyaltyRules; content: LoyaltyProgram['content'] }
 /** Read current server authority and the exact program revision with no cache. */
 export async function getLoyaltyProgram(rid: number, signal?: AbortSignal): Promise<LoyaltyProgramState> {
   return checkedLoyaltyProgramState(await apiFetch<unknown>('/api/v1/loyalty/program', rid, { cache: 'no-store', signal }));
