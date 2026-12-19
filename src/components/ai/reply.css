@@ -1,0 +1,118 @@
+.foody-question,
+.foody-answer {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--fg);
+  font:
+    400 16px/1.48 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.018em;
+}
+.foody-question {
+  width: fit-content;
+  max-width: 84%;
+  margin-inline-start: auto;
+  white-space: pre-wrap;
+  background: var(--surface-subtle);
+  border-radius: 21px;
+  padding: 10px 16px;
+  line-height: 1.35;
+  font-weight: 480;
+}
+.foody-answer:empty {
+  display: none;
+}
+.foody-answer :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  line-height: 1.23;
+  margin: 1em 0 0.48em;
+}
+.foody-answer :is(h1, h2) {
+  font-size: 1.35em;
+}
+.foody-answer :is(h3, h4, h5, h6) {
+  font-size: 1.13em;
+}
+.foody-answer :is(p, ul, ol, pre, blockquote, hr, .foody-answer-table) {
+  margin: 0.7em 0;
+}
+.foody-answer > :first-child {
+  margin-top: 0;
+}
+.foody-answer > :last-child {
+  margin-bottom: 0;
+}
+.foody-answer :is(ul, ol) {
+  list-style: disc;
+  padding-inline-start: 1.35em;
+}
+.foody-answer ol {
+  list-style: decimal;
+}
+.foody-answer li {
+  padding-inline-start: 3px;
+  margin: 0.28em 0;
+}
+.foody-answer li :is(ul, ol) {
+  margin: 0.3em 0;
+}
+.foody-answer a {
+  color: var(--fg);
+  text-decoration: underline;
+}
+.foody-answer strong {
+  font-weight: 650;
+}
+.foody-answer blockquote {
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--line);
+  color: var(--fg-muted);
+}
+.foody-answer code,
+.foody-answer pre {
+  font-size: 0.9em;
+  background: var(--surface-subtle);
+  border-radius: 5px;
+  padding: 0.1em 0.3em;
+}
+.foody-answer pre {
+  padding: 12px;
+  overflow-x: auto;
+}
+.foody-answer pre code {
+  padding: 0;
+  font-size: 1em;
+}
+.foody-answer-table {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.foody-answer table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.foody-answer :is(th, td) {
+  padding: 10px 8px;
+  text-align: start;
+  border-bottom: 1px solid var(--line);
+  min-width: 5.4em;
+  vertical-align: top;
+}
+.foody-answer th {
+  color: var(--fg-muted);
+  font-size: 0.88em;
+  font-weight: 550;
+}
+.foody-answer :is(th, td):not(:first-child) {
+  text-align: end;
+}
+.foody-answer :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+.foody-answer :is(th, td):last-child {
+  padding-inline-end: 0;
+}

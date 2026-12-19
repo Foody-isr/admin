@@ -6380,6 +6380,34 @@ export async function fetchProductionDays(restaurantId: number): Promise<Product
   return data.days ?? [];
 }
 
+export interface ServiceIngredient {
+  name: string; amount: number; unit: string; stock_id?: number; prep_id?: number;
+}
+export interface ServiceRecipe {
+  name: string; image_url?: string; notes?: string; ingredients?: ServiceIngredient[];
+  steps?: { text: string; minutes?: number; image_url?: string }[];
+}
+export type ServiceDish = ServiceRecipe & { item_id: number; option_id?: number; variant?: string; quantity: number };
+export type ServiceNeed = ServiceRecipe & {
+  id: number; required: number; available: number; missing: number; incoming?: number; direct?: number;
+  unit: string; yield?: number; minutes?: number; category?: string; supplier?: string; supplier_id?: number;
+  packs?: number; pack_size?: number; pack_unit?: string; cost?: number; slot?: { order_by?: string; window?: string };
+};
+export interface ServicePlan {
+  venue: string; currency: string; day?: string; cutoff?: string; basis: string; version: number;
+  orders?: number; days?: number; dishes?: ServiceDish[]; stock?: ServiceNeed[]; preparations?: ServiceNeed[];
+  problems?: { code: string; name: string; choices?: string[]; index?: number }[];
+}
+
+/** Only quantities and references are accepted. Re-read the active restaurant's recipes and stock. */
+export function previewService(restaurantId: number, message?: string, previous?: ServicePlan) {
+  const dishes = previous?.dishes?.map(({ item_id, option_id, variant, quantity }) => ({ item_id, option_id, variant, quantity }));
+  return apiFetch<{ matched: boolean; status?: string; plan?: ServicePlan }>(
+    `/api/v1/ai/conversations/service-plan?restaurant_id=${restaurantId}`, restaurantId,
+    { method: 'POST', cache: 'no-store', body: JSON.stringify({ message, day: previous?.day, cutoff: previous?.cutoff, dishes }) }
+  );
+}
+
 // Foody AI views store queries only. Always re-evaluate using the active session.
 export type BoardTile = { metric: string; format: string; wide?: boolean; source?: number };
 export type BoardDefinition = { name: string; period: string; series_day?: string; comparison?: 'average' | 'previous'; compare: number; threshold?: number; tiles: BoardTile[] };

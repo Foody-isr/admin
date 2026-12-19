@@ -33,18 +33,25 @@ function localeBounds(text) {
 }
 
 const bounds = localeBounds(src);
-const kitchenCopy = fs.readFileSync(path.join(ROOT, 'src/lib/traceability-i18n.ts'), 'utf8');
-const kitchenBounds = localeBounds(kitchenCopy);
+const dictionaries = [
+  ['traceabilityCopy', 'traceability-i18n.ts'],
+  ['servicePlanCopy', 'service-plan-i18n.ts'],
+].map(([name, file]) => {
+  const text = fs.readFileSync(path.join(ROOT, 'src/lib', file), 'utf8');
+  return { name, text, bounds: localeBounds(text) };
+});
 const keyDef = /^[ \t]{4,}([A-Za-z0-9_]+):\s/gm;
 const localeKeys = {};
 for (const loc of LOCALES) {
   const [s, e] = bounds[loc];
-  const mainBlock = src.slice(s, e);
-  if (!mainBlock.includes(`...traceabilityCopy.${loc},`)) {
-    throw new Error(`Kitchen traceability translations are not registered for ${loc}`);
+  let block = src.slice(s, e);
+  for (const dictionary of dictionaries) {
+    if (!block.includes(`...${dictionary.name}.${loc},`)) {
+      throw new Error(`${dictionary.name} translations are not registered for ${loc}`);
+    }
+    const [start, end] = dictionary.bounds[loc];
+    block += '\n' + dictionary.text.slice(start, end);
   }
-  const [start, end] = kitchenBounds[loc];
-  const block = mainBlock + '\n' + kitchenCopy.slice(start, end);
   const keys = new Set();
   let m;
   while ((m = keyDef.exec(block)) !== null) keys.add(m[1]);
