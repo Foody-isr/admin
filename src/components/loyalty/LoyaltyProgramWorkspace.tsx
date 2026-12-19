@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Pencil, Plus, RefreshCw } from 'lucide-react';
 import LoyaltyEarningEditor from './LoyaltyEarningEditor';
+import LoyaltyAudience from './LoyaltyAudience';
 import LoyaltyProgramOverview from './LoyaltyProgramOverview';
 import { ApiError, getLoyaltyProgram, getStoredUser, listAllItems, saveLoyaltyProgram, type LoyaltyProgramState, type MenuItem } from '@/lib/api';
 import { LoyaltyAdjustments } from '@/components/customers/LoyaltyAdjustments';
@@ -48,10 +49,10 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
     try {
       const latest = await getLoyaltyProgram(rid, request.signal); if (!current()) return;
       let saved = readProgramIntent(sessionStorage, rid, actor);
-      if (discardRejected && saved) { clearProgramIntent(sessionStorage, saved); saved = null; setRejected(false); }
+      if (discardRejected) { if (saved) clearProgramIntent(sessionStorage, saved); saved = null; setRejected(false); }
       setPending(saved); setState(latest);
       if (saved) setView(current => current === 'overview' ? 'rules' : current);
-      const next = loyaltyProgramDraft(saved ? saved.input : latest.program);
+      const next = loyaltyProgramDraft(saved ? saved.input : latest.program, saved ? saved.input.pilot_emails : latest.pilot_emails);
       setDraft(next); baseline.current = JSON.stringify(next);
     } catch (failure) { if (current() && !request.signal.aborted) { setState(null); if (failure instanceof Error && failure.message === 'loyalty_program_storage') setBlocked(true); else setError(loadError(failure)); } }
     finally { if (current()) setLoading(false); }
@@ -72,6 +73,7 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
   let valid = false;
   if (draft && state) { try { loyaltyProgramPayload(draft, code, state.program?.revision ?? 0, '00000000-0000-4000-8000-000000000001', state.program?.id ?? null); valid = true; } catch { /* Incomplete fields keep Save disabled. */ } }
   const frozen = busy || loading || !!pending || blocked || !state?.can_manage_program;
+  const identityLocked = !!state?.identity_locked && !draft?.resetPilot;
   const selected = items?.find(item => String(item.id) === draft?.item);
   const options = selected?.option_sets?.filter(set => set.selection_role !== 'identity').flatMap(set => set.options ?? []).filter(option => option.is_active && !option.is_combo_only) ?? [];
   const submit = async () => {
@@ -79,12 +81,18 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
     try { if (getStoredUser()?.id !== actor) { setState(null); setError('loyaltyProgramForbidden'); return; } } catch { setState(null); setError('loyaltyProgramForbidden'); return; }
     lock.current = true; setBusy(true); setConfirm(null); setError(''); setNotice('');
     let saved: PendingLoyaltyProgram;
-    try { saved = storeProgramIntent(sessionStorage, pending ?? { restaurant: rid, actor, program_id: state.program?.id ?? null, input: loyaltyProgramPayload(draft, code, state.program?.revision ?? 0, crypto.randomUUID(), state.program?.id ?? null) }); setPending(saved); }
+    try {
+      // Keep private tester addresses out of browser storage. A retry in this tab
+      // keeps the original request ID and revision until the server confirms it.
+      const intent = pending ?? { restaurant: rid, actor, program_id: state.program?.id ?? null, input: loyaltyProgramPayload(draft, code, state.program?.revision ?? 0, crypto.randomUUID(), state.program?.id ?? null) };
+      saved = intent.input.pilot_emails ? intent : storeProgramIntent(sessionStorage, intent);
+      setPending(saved);
+    }
     catch { lock.current = false; setBusy(false); setBlocked(true); return; }
     try {
       await saveLoyaltyProgram(saved); if (!life.current.alive) return;
       setNotice('loyaltyProgramSaved');
-      try { clearProgramIntent(sessionStorage, saved); setPending(null); } catch { setBlocked(true); return; }
+      try { if (!saved.input.pilot_emails) clearProgramIntent(sessionStorage, saved); setPending(null); } catch { setBlocked(true); return; }
       setRejected(false); await load(); setView('overview');
     } catch (failure) {
       if (!life.current.alive) return;
@@ -95,7 +103,7 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
   };
   const openOverview = () => {
     if (!state || pending) return;
-    setDraft(loyaltyProgramDraft(state.program));
+    setDraft(loyaltyProgramDraft(state.program, state.pilot_emails));
     setView('overview');
     setConfirm(null);
   };
@@ -128,7 +136,7 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
       {!state.can_manage_program && <p className="text-sm text-[var(--fg-muted)]">{t('loyaltyProgramReadOnly')}</p>}
       {code !== state.restaurant_currency && <p role="alert" className="text-sm">{t('loyaltyProgramCurrencyChanged')}</p>}
       {view === 'overview' && state.program?.enabled && state.can_manage_program && <LoyaltyAdjustments rid={rid}/>}
-      {view === 'overview' ? <LoyaltyProgramOverview rid={rid} program={state.program} onEarning={()=>setView('earning')} survey={state.survey}
+      {view === 'overview' ? <LoyaltyProgramOverview pilot={state.pilot} rid={rid} program={state.program} onEarning={()=>setView('earning')} survey={state.survey}
         item={items?.find(item => item.id === state.program?.rules.reward_item_id)} onTerms={() => { setNotice(''); setView('terms'); }} /> : <>
         {pending && <p role="status" className="border-s-2 border-[var(--warning-500)] ps-4 text-sm">{t('loyaltyProgramPending')}</p>}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-r-lg bg-[var(--surface-2)] px-5 py-4">
@@ -139,7 +147,9 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
           <BooleanInput id="loyalty-program-enabled" aria-label={t('loyaltyProgramEnabled')} checked={draft.enabled}
             disabled={frozen} onChange={event => patch('enabled', event.target.checked)} />
         </div>
-        {state.identity_locked && <p className="text-sm text-[var(--fg-muted)]">{t('loyaltyProgramIdentityLocked')}</p>}
+        {state.can_manage_program && <LoyaltyAudience draft={draft} wasPilot={!!state.pilot}
+          locked={state.identity_locked} frozen={frozen} update={change => setDraft(old => old ? { ...old, ...change } : old)} />}
+        {identityLocked && <p className="text-sm text-[var(--fg-muted)]">{t('loyaltyProgramIdentityLocked')}</p>}
         <Tabs variant="underline" dir={direction} value={view} onValueChange={value => setView(value === 'terms' || value === 'earning' ? value : 'rules')}>
           <TabsList aria-label={t('loyaltyProgramTitle')}>
             <Tab value="rules">{t('loyaltyProgramRules')}</Tab><Tab value="earning">{t('earnActivities')}</Tab><Tab value="terms">{t('loyaltyProgramTermsTab')}</Tab>
@@ -148,7 +158,7 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
             <fieldset disabled={frozen} className="grid min-w-0 gap-8 pb-2 pt-3 lg:grid-cols-2 lg:gap-12">
               <section className="min-w-0 space-y-4">
                 <h2 className={sectionTitle}>{t('loyaltyProgramEarn')}</h2>
-                <fieldset disabled={state.identity_locked || draft.earning?.products_only} className="min-w-0 space-y-2">
+                <fieldset disabled={identityLocked || draft.earning?.products_only} className="min-w-0 space-y-2">
                   <legend className="sr-only">{t('loyaltyProgramMode')}</legend>
                   <ChoiceRow type="radio" name="loyalty-mode" label={t('loyaltyProgramVisits')} aria-label={t('loyaltyProgramVisits')} description={t('loyaltyProgramEarnVisit')} checked={draft.mode === 'visits'} onChange={() => changeMode('visits')} />
                   <ChoiceRow type="radio" name="loyalty-mode" label={t('loyaltyProgramPoints')} aria-label={t('loyaltyProgramPoints')} description={t('loyaltyProgramPointsHint')} checked={draft.mode === 'points'} onChange={() => changeMode('points')} />
@@ -196,7 +206,7 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
           <TabsContent value="terms" className="max-w-2xl space-y-5 pb-2 pt-3">
             <Field label={t('loyaltyProgramTermsVersion')} hint={<span id="loyalty-terms-hint">{t('loyaltyProgramTermsHint')}</span>}>
               <Input className="max-w-64" aria-label={t('loyaltyProgramTermsVersion')} aria-describedby="loyalty-terms-hint" value={draft.termsVersion}
-                disabled={frozen || state.identity_locked} onChange={e => patch('termsVersion', e.target.value)} />
+                disabled={frozen || identityLocked} onChange={e => patch('termsVersion', e.target.value)} />
             </Field>
             <Tabs dir={direction} value={language} onValueChange={lang => setChosenLanguage(lang as Locale)}>
               <TabsList aria-label={t('loyaltyProgramContent')} className="self-start">
@@ -207,7 +217,7 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
                   <Field label={`${t('loyaltyProgramName')} — ${languageName[lang]}`}><Input aria-label={`${t('loyaltyProgramName')} — ${languageName[lang]}`} lang={lang} dir={lang === 'he' ? 'rtl' : 'ltr'}
                     value={draft.content[lang].name} onChange={e => updateContent('name', e.target.value)} /></Field>
                   <Field label={`${t('loyaltyProgramTerms')} — ${languageName[lang]}`}><Textarea aria-label={`${t('loyaltyProgramTerms')} — ${languageName[lang]}`} rows={4} lang={lang} dir={lang === 'he' ? 'rtl' : 'ltr'}
-                    value={draft.content[lang].terms} disabled={state.identity_locked} onChange={e => updateContent('terms', e.target.value)} /></Field>
+                    value={draft.content[lang].terms} disabled={identityLocked} onChange={e => updateContent('terms', e.target.value)} /></Field>
                 </fieldset>
               </TabsContent>)}
             </Tabs>
@@ -229,7 +239,7 @@ function ProgramForm({ rid, actor }: { rid: number; actor: number }) {
     </>}
     <ConfirmDialog open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }}
       title={t(confirm === 'discard' ? 'loyaltyProgramDiscardTitle' : confirm === 'refresh' ? 'loyaltyProgramReloadTitle' : 'loyaltyProgramConfirmTitle')}
-      description={t(confirm === 'discard' ? 'loyaltyProgramDiscardBody' : confirm === 'refresh' ? 'loyaltyProgramReloadBody' : pending ? 'loyaltyProgramResumeBody' : draft?.enabled ? 'loyaltyProgramEnableBody' : 'loyaltyProgramPauseBody')}
+      description={t(confirm === 'discard' ? 'loyaltyProgramDiscardBody' : confirm === 'refresh' ? 'loyaltyProgramReloadBody' : pending ? 'loyaltyProgramResumeBody' : draft?.resetPilot ? (draft.pilot ? 'pilotRestartBody' : draft.enabled ? 'pilotPublishBody' : 'pilotArchiveBody') : draft?.enabled && draft.pilot ? 'pilotSaveBody' : draft?.enabled ? 'loyaltyProgramEnableBody' : 'loyaltyProgramPauseBody')}
       confirmLabel={t(confirm === 'discard' ? 'loyaltyProgramDiscard' : confirm === 'refresh' ? 'loyaltyProgramReview' : pending ? 'loyaltyProgramResume' : 'loyaltyProgramConfirm')}
       cancelLabel={t('cancel')} onConfirm={() => {
         if (confirm === 'discard') openOverview();

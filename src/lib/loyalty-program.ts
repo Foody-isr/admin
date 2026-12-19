@@ -69,7 +69,11 @@ export function checkedLoyaltyProgram(value: unknown): LoyaltyProgram {
 /** Missing server authority stays read-only and never falls back to a role name. */
 export function checkedLoyaltyProgramState(value: unknown): LoyaltyProgramState {
   if (!object(value) || !currency(value.restaurant_currency) || typeof value.identity_locked !== 'boolean' || (value.can_manage_program !== undefined && typeof value.can_manage_program !== 'boolean') || value.program === undefined) throw new Error('loyalty_program_invalid');
-  return { ...(object(value.survey) && whole(value.survey.count) && typeof value.survey.average==='number' && value.survey.average>=0 && value.survey.average<=5 ? {survey:{count:value.survey.count,average:value.survey.average}} : {}), program: value.program === null ? null : checkedLoyaltyProgram(value.program), restaurant_currency: value.restaurant_currency, identity_locked: value.identity_locked, can_manage_program: value.can_manage_program === true };
+  if (value.pilot !== undefined && typeof value.pilot !== 'boolean' ||
+      value.pilot && value.can_manage_program && !validTesters(value.pilot_emails) ||
+      value.pilot_emails !== undefined && !value.pilot) throw new Error('loyalty_program_invalid');
+  const audience = value.pilot ? { pilot: true, ...(value.can_manage_program ? { pilot_emails: value.pilot_emails } : {}) } : {};
+  return { ...audience, ...(object(value.survey) && whole(value.survey.count) && typeof value.survey.average==='number' && value.survey.average>=0 && value.survey.average<=5 ? {survey:{count:value.survey.count,average:value.survey.average}} : {}), program: value.program === null ? null : checkedLoyaltyProgram(value.program), restaurant_currency: value.restaurant_currency, identity_locked: value.identity_locked, can_manage_program: value.can_manage_program === true };
 }
 
 /** Money input uses decimal strings so an exact cent is never a float approximation. */
@@ -82,18 +86,27 @@ export function loyaltyMinor(value: string): number {
 }
 const major = (value: number) => (value / 100).toFixed(2);
 const integer = (value: string, min = 0) => { if (!/^\d+$/.test(value) || !whole(Number(value), min)) throw new Error('loyalty_program_invalid'); return Number(value); };
-export interface LoyaltyProgramDraft { earning?: LoyaltyRules['earning']; mode: 'points' | 'visits'; enabled: boolean; threshold: string; minimum: string; step: string; units: string; reward: 'fixed' | 'item'; amount: string; item: string; variant: string; validity: string; termsVersion: string; content: LoyaltyProgram['content'] }
+export function validTester(email: string) {
+  return email.length <= 254 && /^[^\s@"<>(),:;\\[\]]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*$/i.test(email) &&
+    !email.startsWith('.') && !email.includes('..') && !email.includes('.@');
+}
+function validTesters(emails: unknown): emails is string[] {
+  return Array.isArray(emails) && emails.length > 0 && emails.length <= 100 &&
+    emails.every(email => typeof email === 'string' && email.length > 0 && email.length <= 254) && new Set(emails).size === emails.length;
+}
+export interface LoyaltyProgramDraft { pilot: boolean; pilotEmails: string[]; tester: string; resetPilot: boolean; earning?: LoyaltyRules['earning']; mode: 'points' | 'visits'; enabled: boolean; threshold: string; minimum: string; step: string; units: string; reward: 'fixed' | 'item'; amount: string; item: string; variant: string; validity: string; termsVersion: string; content: LoyaltyProgram['content'] }
 
 /** A new program has no invented earning threshold, benefit value or legal terms. */
-export function loyaltyProgramDraft(p: Pick<LoyaltyProgram, 'rules' | 'enabled' | 'content'> | null): LoyaltyProgramDraft {
-  return { ...(p?.rules.earning ? {earning: structuredClone(p.rules.earning)} : {}), mode: p?.rules.mode ?? 'points', enabled: p?.enabled ?? false, threshold: p ? String(p.rules.reward_threshold) : '', minimum: p ? major(p.rules.minimum_purchase_minor) : '0', step: p ? major(p.rules.spend_step_minor) : '', units: p ? String(p.rules.units_per_step) : '1', reward: p?.rules.reward_type ?? 'fixed', amount: p ? major(p.rules.reward_amount_minor) : '', item: p?.rules.reward_item_id ? String(p.rules.reward_item_id) : '', variant: p?.rules.reward_variant_id ? String(p.rules.reward_variant_id) : '', validity: p ? String(p.rules.reward_validity_days) : '0', termsVersion: p?.rules.terms_version ?? '', content: p ? structuredClone(p.content) : { en: { name: '', terms: '' }, fr: { name: '', terms: '' }, he: { name: '', terms: '' } } };
+export function loyaltyProgramDraft(p: Pick<LoyaltyProgram, 'rules' | 'enabled' | 'content'> | null, emails?: string[]): LoyaltyProgramDraft {
+  return { pilot: !!emails, pilotEmails: emails ?? [], tester: '', resetPilot: false, ...(p?.rules.earning ? {earning: structuredClone(p.rules.earning)} : {}), mode: p?.rules.mode ?? 'points', enabled: p?.enabled ?? false, threshold: p ? String(p.rules.reward_threshold) : '', minimum: p ? major(p.rules.minimum_purchase_minor) : '0', step: p ? major(p.rules.spend_step_minor) : '', units: p ? String(p.rules.units_per_step) : '1', reward: p?.rules.reward_type ?? 'fixed', amount: p ? major(p.rules.reward_amount_minor) : '', item: p?.rules.reward_item_id ? String(p.rules.reward_item_id) : '', variant: p?.rules.reward_variant_id ? String(p.rules.reward_variant_id) : '', validity: p ? String(p.rules.reward_validity_days) : '0', termsVersion: p?.rules.terms_version ?? '', content: p ? structuredClone(p.content) : { en: { name: '', terms: '' }, fr: { name: '', terms: '' }, he: { name: '', terms: '' } } };
 }
 
 /** Convert the displayed draft into the complete, explicitly reviewed server contract. */
 export function loyaltyProgramPayload(d: LoyaltyProgramDraft, code: string, revision: number, request: string, programID: string | null = null): LoyaltyProgramInput {
   if (d.earning && [d.earning.welcome, d.earning.survey, d.earning.referral, d.earning.birthday].some(n => n === 0)) throw new Error('loyalty_program_invalid');
   const r: LoyaltyRules = { ...(d.earning ? {earning: Object.fromEntries(Object.entries(d.earning).filter(([, v]) => Array.isArray(v) ? v.length > 0 : Boolean(v)))} : {}), mode: d.mode, currency: code, spend_step_minor: d.mode === 'points' ? loyaltyMinor(d.earning?.products_only && !d.step ? '1' : d.step) : 0, units_per_step: d.mode === 'points' ? integer(d.units, 1) : 1, minimum_purchase_minor: loyaltyMinor(d.minimum), reward_threshold: integer(d.threshold, 1), reward_type: d.reward, reward_amount_minor: d.reward === 'fixed' ? loyaltyMinor(d.amount) : 0, reward_validity_days: integer(d.validity), terms_version: d.termsVersion, ...(d.reward === 'item' ? { reward_item_id: integer(d.item, 1), ...(d.variant ? { reward_variant_id: integer(d.variant, 1) } : {}) } : {}) };
-  const input = { program_id: programID, request_id: request, expected_revision: revision, enabled: d.enabled, rules: r, content: structuredClone(d.content) };
+  if (d.pilot && (d.tester.trim() || !validTesters(d.pilotEmails))) throw new Error('loyalty_program_invalid');
+  const input = { ...(d.pilot ? { pilot_emails: d.pilotEmails.slice().sort() } : {}), ...(d.resetPilot ? {reset_pilot: true} : {}), program_id: programID, request_id: request, expected_revision: revision, enabled: d.enabled, rules: r, content: structuredClone(d.content) };
   if (!validInput(input)) throw new Error('loyalty_program_invalid');
   return input;
 }
@@ -106,7 +119,10 @@ const canonical = (value: any): string => object(value) ? JSON.stringify(Object.
 export function checkedProgramAck(value: unknown, saved: PendingLoyaltyProgram): LoyaltyProgram {
   if (!object(value)) throw new Error('loyalty_program_invalid');
   const p = checkedLoyaltyProgram(value.program), input = saved.input;
-  if (p.revision !== input.expected_revision + 1 || saved.program_id !== null && p.id !== saved.program_id || p.enabled !== input.enabled || canonical(p.rules) !== canonical(input.rules) || canonical(p.content) !== canonical(input.content)) throw new Error('loyalty_program_invalid');
+  const expected = input.reset_pilot
+    ? p.revision === 1 && !!saved.program_id && p.id !== saved.program_id
+    : p.revision === input.expected_revision + 1 && (saved.program_id === null || p.id === saved.program_id);
+  if (!expected || p.enabled !== input.enabled || canonical(p.rules) !== canonical(input.rules) || canonical(p.content) !== canonical(input.content)) throw new Error('loyalty_program_invalid');
   return p;
 }
 

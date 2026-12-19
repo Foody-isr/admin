@@ -1,0 +1,57 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "7fe2db2a2aae92121981d9251b3e002ceda596bf8ab3909e0090910a3239dede",
+      "sha256": "868f955f376916105710b5e92e52a035ff922244339c7c71040dadc49f52ba7b",
+      "features": [
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "email-templates",
+        "guest-ai-settings",
+        "kitchen-lot-traceability",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Seuls les contrats de consultation et de configuration du programme de fidélité reçoivent des champs facultatifs. Les autres contrats, dont la liste des clients et les paiements, restent inchangés."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "62a863364ed18ba2dd3b4eecb4edf9f3057c9468dc430a9d4d5cf3f6d5a6cc9c",
+      "sha256": "a56ba4599fae261c195e09ef9b014a8b2a6b92fcdfeea4d9de468c011624f5c5",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "email-templates",
+        "google-account-setup",
+        "kitchen-lot-traceability",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "website-journey",
+        "website-order-design",
+        "website-sections",
+        "whatsapp"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Les nouvelles traductions concernent uniquement le choix de l’audience du programme de fidélité. Tous les textes et boutons des autres fonctions restent inchangés."
+    }
+  ]
+}
