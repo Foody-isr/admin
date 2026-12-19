@@ -1,5 +1,6 @@
 'use client';
 
+import { servicePlanCopy } from '@/lib/service-plan-i18n';
 import { ownerBoardCopy } from '@/lib/owner-boards-i18n';
 import { traceabilityCopy } from '@/lib/traceability-i18n';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -146,6 +147,7 @@ const translations: Record<Locale, Record<string, string>> = {
   en: {
     ...traceabilityCopy.en,
     ...ownerBoardCopy.en,
+    ...servicePlanCopy.en,
     engTitle: "Member engagement",
     engToday: "Paid visits today",
     engRewardsAvailable: "Available rewards",
@@ -10594,6 +10596,7 @@ const translations: Record<Locale, Record<string, string>> = {
   he: {
     ...traceabilityCopy.he,
     ...ownerBoardCopy.he,
+    ...servicePlanCopy.he,
     engTitle: "קשר עם חברי המועדון",
     engToday: "ביקורים בתשלום היום",
     engRewardsAvailable: "הטבות זמינות",
@@ -21033,6 +21036,7 @@ const translations: Record<Locale, Record<string, string>> = {
   fr: {
     ...traceabilityCopy.fr,
     ...ownerBoardCopy.fr,
+    ...servicePlanCopy.fr,
     engTitle: "Engagement des membres",
     engToday: "Visites payées aujourd’hui",
     engRewardsAvailable: "Récompenses disponibles",

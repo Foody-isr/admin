@@ -4,22 +4,36 @@ import { useRef, useEffect, FormEvent } from 'react';
 import { useAi } from '@/lib/ai-context';
 import { useI18n } from '@/lib/i18n';
 import AiMessage from './AiMessage';
+import ServiceResponse from './ServicePlan';
 import AiWelcome from './AiWelcome';
 import { SendIcon } from 'lucide-react';
 
-export default function AiChat({ input, onInputChange }: { input: string; onInputChange: (value: string) => void }) {
-  const { messages, isStreaming, sendMessage } = useAi();
+export default function AiChat({
+  input,
+  onInputChange,
+}: {
+  input: string;
+  onInputChange: (value: string) => void;
+}) {
+  const { restaurantId, changePlan, messages, isStreaming, sendMessage } = useAi();
   const { t, direction } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const isRtl = direction === 'rtl';
 
-  // Auto-scroll to bottom on new messages
+  const latest = messages.at(-1);
+  const hasPlan = !!latest?.plan;
+  // Start at the heading of a long plan. Follow the stream for normal text.
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      if (hasPlan) {
+        if (!isStreaming)
+          scrollRef.current.querySelector('[data-latest]')?.scrollIntoView({ block: 'start' });
+      } else {
+        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      }
     }
-  }, [messages, isStreaming]);
+  }, [latest?.id, latest?.content, hasPlan, isStreaming]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -37,16 +51,36 @@ export default function AiChat({ input, onInputChange }: { input: string; onInpu
         {messages.length === 0 ? (
           <AiWelcome />
         ) : (
-          messages.map((msg) => (
-            <AiMessage key={msg.id} message={msg} />
-          ))
+          messages.map((msg, i) =>
+            messages[i + 1]?.plan ? null : msg.plan ? (
+              <div key={msg.id} data-latest={i === messages.length - 1 ? 'yes' : undefined}>
+                <ServiceResponse
+                  restaurantId={restaurantId}
+                  question={msg.question || ''}
+                  plan={msg.plan}
+                  onChange={(plan) => changePlan(msg.id, plan)}
+                />
+              </div>
+            ) : (
+              <AiMessage key={msg.id} message={msg} />
+            ),
+          )
         )}
         {isStreaming && (
           <div className="flex items-center gap-2 text-fg-secondary text-sm">
             <div className="flex gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-bounce" style={{ animationDelay: '0ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-bounce" style={{ animationDelay: '150ms' }} />
-              <span className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-bounce" style={{ animationDelay: '300ms' }} />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-bounce"
+                style={{ animationDelay: '0ms' }}
+              />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-bounce"
+                style={{ animationDelay: '150ms' }}
+              />
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-brand-500 animate-bounce"
+                style={{ animationDelay: '300ms' }}
+              />
             </div>
             {t('aiThinking')}
           </div>
@@ -54,7 +88,11 @@ export default function AiChat({ input, onInputChange }: { input: string; onInpu
       </div>
 
       {/* Input */}
-      <form onSubmit={handleSubmit} className="shrink-0 p-3 border-t" style={{ borderColor: 'var(--divider)' }}>
+      <form
+        onSubmit={handleSubmit}
+        className="shrink-0 p-3 border-t"
+        style={{ borderColor: 'var(--divider)' }}
+      >
         <div className="flex items-center gap-2">
           <input
             ref={inputRef}

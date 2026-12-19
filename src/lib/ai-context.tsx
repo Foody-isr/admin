@@ -1,16 +1,22 @@
 'use client';
 
-import { createContext, useContext, useState, useCallback, ReactNode } from 'react';
-import { streamAiChat } from '@/lib/api';
+import { createContext, useContext, useState, useCallback, useRef, ReactNode } from 'react';
+import { previewService, streamAiChat, type ServicePlan } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
+import { useAuth } from '@/lib/auth-context';
 
 export interface AiMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
+  plan?: ServicePlan;
+  question?: string;
 }
 
 interface AiContextValue {
+  restaurantId: number;
+  changePlan: (id: string, plan: ServicePlan) => void;
   isOpen: boolean;
   messages: AiMessage[];
   isStreaming: boolean;
@@ -29,22 +35,24 @@ export function useAi() {
   return ctx;
 }
 
-const STORAGE_KEY = 'foody_ai_messages';
+// Never restore another restaurant's chat or cache private service snapshots.
 
-function loadMessages(): AiMessage[] {
+function loadMessages(key: string): AiMessage[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(key);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
   }
 }
 
-function saveMessages(msgs: AiMessage[]) {
+function saveMessages(key: string, msgs: AiMessage[]) {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(msgs));
-  } catch { /* ignore quota errors */ }
+    sessionStorage.setItem(key, JSON.stringify(msgs.filter((msg, i) => !msg.plan && !msgs[i + 1]?.plan)));
+  } catch {
+    /* ignore quota errors */
+  }
 }
 
 interface AiChatProviderProps {
@@ -54,7 +62,13 @@ interface AiChatProviderProps {
 
 export function AiChatProvider({ restaurantId, children }: AiChatProviderProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<AiMessage[]>(loadMessages);
+  const key = 'foody_ai_messages.' + useAuth().user?.id + '.' + restaurantId;
+  const { t } = useI18n();
+  const [messages, setMessages] = useState<AiMessage[]>(() => loadMessages(key));
+  const generation = useRef(0);
+  const changePlan = useCallback((id: string, plan: ServicePlan) => {
+    setMessages((rows) => rows.map((row) => (row.id === id ? { ...row, plan } : row)));
+  }, []);
   const [isStreaming, setIsStreaming] = useState(false);
 
   const toggleDrawer = useCallback(() => setIsOpen((p) => !p), []);
@@ -63,73 +77,109 @@ export function AiChatProvider({ restaurantId, children }: AiChatProviderProps) 
 
   const clearChat = useCallback(() => {
     setMessages([]);
-    sessionStorage.removeItem(STORAGE_KEY);
-  }, []);
+    generation.current++;
+    setIsStreaming(false);
+    sessionStorage.removeItem(key);
+  }, [key]);
 
-  const sendMessage = useCallback(async (text: string) => {
-    const userMsg: AiMessage = {
-      id: `u-${Date.now()}`,
-      role: 'user',
-      content: text,
-      timestamp: Date.now(),
-    };
+  const sendMessage = useCallback(
+    async (text: string) => {
+      const serial = ++generation.current;
+      const userMsg: AiMessage = {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        content: text,
+        timestamp: Date.now(),
+      };
 
-    setMessages((prev) => {
-      const next = [...prev, userMsg];
-      saveMessages(next);
-      return next;
-    });
+      setMessages((prev) => {
+        const next = [...prev, userMsg];
+        saveMessages(key, next);
+        return next;
+      });
 
-    setIsStreaming(true);
-    const assistantId = `a-${Date.now()}`;
-    // Add placeholder assistant message for streaming
-    const placeholder: AiMessage = {
-      id: assistantId,
-      role: 'assistant',
-      content: '',
-      timestamp: Date.now(),
-    };
-    setMessages((prev) => [...prev, placeholder]);
+      setIsStreaming(true);
+      const assistantId = `a-${Date.now()}`;
+      // Add placeholder assistant message for streaming
+      const placeholder: AiMessage = {
+        id: assistantId,
+        role: 'assistant',
+        content: '',
+        timestamp: Date.now(),
+      };
+      setMessages((prev) => [...prev, placeholder]);
 
-    try {
-      const history = messages.map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
+      try {
+        const previous = messages.at(-1)?.plan;
+        if (
+          previous ||
+          /service|mise en place|pr[eé]pa|achats?|commander|acheter|faire|shift|prep|order|shopping|buy|משמרת|הכנות|להכין|להזמין|לקנות/i.test(
+            text,
+          )
+        ) {
+          const preview = await previewService(restaurantId, text, previous);
+          if (serial !== generation.current) return;
+          if (preview.matched) {
+            setMessages((rows) => {
+              const result = rows.map((m) =>
+                m.id === assistantId
+                  ? preview.plan && preview.status === 'ok'
+                    ? { ...m, plan: preview.plan, question: text }
+                    : { ...m, content: t('plan_invalid') }
+                  : m,
+              );
+              saveMessages(key, result);
+              return result;
+            });
+            return;
+          }
+        }
+        const history = messages
+          .filter((m, i) => !m.plan && !messages[i + 1]?.plan)
+          .map((m) => ({
+            role: m.role,
+            content: m.content,
+          }));
 
-      await streamAiChat(
-        restaurantId,
-        text,
-        history,
-        (delta: string) => {
-          // Append streaming text delta to the assistant message
+        await streamAiChat(restaurantId, text, history, (delta: string) => {
+          if (serial !== generation.current) return;
           setMessages((prev) => {
             const updated = prev.map((m) =>
-              m.id === assistantId ? { ...m, content: m.content + delta } : m
+              m.id === assistantId ? { ...m, content: m.content + delta } : m,
             );
-            saveMessages(updated);
+            saveMessages(key, updated);
             return updated;
           });
-        },
-      );
-    } catch (err) {
-      // Replace empty placeholder with error message
-      setMessages((prev) => {
-        const updated = prev.map((m) =>
-          m.id === assistantId
-            ? { ...m, content: err instanceof Error ? err.message : 'Something went wrong. Please try again.' }
-            : m
-        );
-        saveMessages(updated);
-        return updated;
-      });
-    } finally {
-      setIsStreaming(false);
-    }
-  }, [restaurantId, messages]);
+        });
+      } catch (err) {
+        if (serial !== generation.current) return;
+        setMessages((prev) => {
+          const updated = prev.map((m) => (m.id === assistantId ? { ...m, content: t('plan_error') } : m));
+          saveMessages(key, updated);
+          return updated;
+        });
+      } finally {
+        if (serial === generation.current) setIsStreaming(false);
+      }
+    },
+    [restaurantId, messages, key, t],
+  );
 
   return (
-    <AiContext.Provider value={{ isOpen, messages, isStreaming, toggleDrawer, openDrawer, closeDrawer, sendMessage, clearChat }}>
+    <AiContext.Provider
+      value={{
+        restaurantId,
+        changePlan,
+        isOpen,
+        messages,
+        isStreaming,
+        toggleDrawer,
+        openDrawer,
+        closeDrawer,
+        sendMessage,
+        clearChat,
+      }}
+    >
       {children}
     </AiContext.Provider>
   );

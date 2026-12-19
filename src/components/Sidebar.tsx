@@ -6,6 +6,8 @@ import { allowsModulePath, hasFoodyBillingPortal } from '@/lib/module-navigation
 
 import Link from 'next/link';
 import { loyaltyCheckoutEnabled } from '@/lib/loyalty-checkout';
+import { useAi } from '@/lib/ai-context';
+import { Sparkles as AiSparkles } from 'lucide-react';
 import SupportLauncher from './help/SupportLauncher';
 import { isSettingsDestinationActive, visibleSettingsNavigation } from '@/lib/settings-navigation';
 import RestaurantAccountMenu from './RestaurantAccountMenu';
@@ -94,6 +96,7 @@ export default function Sidebar({ restaurantId, restaurantName, moduleAccess, is
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const userId = useAuth().user?.id;
+  const { openDrawer: openAssistant } = useAi();
   const { hasAnyPermission, isOwner, roleName, loading: permissionsLoading } = usePermissions();
   const { status: wsStatus } = useWs();
   const { t, direction } = useI18n();
@@ -472,6 +475,16 @@ export default function Sidebar({ restaurantId, restaurantName, moduleAccess, is
         {/* Display controls */}
         <div className="border-t border-[var(--line)]">
           <div className={collapsed ? 'grid grid-cols-1' : 'flex'}>
+            {(isOwner || hasAnyPermission('kitchen.view', 'kitchen.manage', 'analytics.view')) && (
+              <button
+                type="button"
+                className="flex-1 h-11 flex items-center justify-center gap-1.5 text-sm font-medium hover:bg-[var(--sidebar-hover)]"
+                aria-label={t('aiAssistant')}
+                onClick={() => { onClose(); openAssistant(); }}
+              >
+                <AiSparkles size={18} />{!collapsed && 'AI'}
+              </button>
+            )}
             <SupportLauncher />
             <button
               onClick={toggleTheme}

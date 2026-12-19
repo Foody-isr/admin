@@ -1,0 +1,86 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/layout.tsx",
+      "baseSha256": "1178b9a143273b447954d5378e870a8b7b0e866af6e07bb804f4c6c38ae7e4bb",
+      "sha256": "7fa55b51b5e130f683b21c08181801c6d7b533ea86333e9403edc84cfa03dbef",
+      "disposition": "no-user-impact",
+      "features": [
+        "account-security",
+        "delivery-dispatch",
+        "payments-transactions"
+      ],
+      "reason": "Only the key of the existing assistant provider changes when the signed-in user or restaurant changes. Account protection, dispatch and transaction procedures are unchanged."
+    },
+    {
+      "path": "src/components/Sidebar.tsx",
+      "baseSha256": "cca658669aabd41c499beeeee3aa88ce57054daeda721c253e68cf5dbad372df",
+      "sha256": "fadada201fda50105089ef8dd98d4862b12503da830b90970953e0e5b11ae438",
+      "disposition": "no-user-impact",
+      "features": [
+        "billing",
+        "pos-payments",
+        "global-search",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability"
+      ],
+      "reason": "The new Foody AI launcher is described in the business assistant guide. Existing sidebar destinations, permissions and actions for the listed features are unchanged."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "724efa36ce03aad6d6ce9bd013aa1535a525a126c27be363970108b1a0a1aa2b",
+      "sha256": "7fe2db2a2aae92121981d9251b3e002ceda596bf8ab3909e0090910a3239dede",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "reason": "The new client calls the service preview endpoint and declares its response fields. It leaves the existing APIs and workflows for all listed modules unchanged."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "a18fed1d88dec23247b975e2d7ff8fb62a1804832e115f9fc66e20fbda6f1167",
+      "sha256": "62a863364ed18ba2dd3b4eecb4edf9f3057c9468dc430a9d4d5cf3f6d5a6cc9c",
+      "disposition": "no-user-impact",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "reason": "Adds translations from the service plan dictionary in the three locales. Existing labels and instructions for the listed modules are unchanged."
+    }
+  ]
+}

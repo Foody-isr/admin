@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "27e2efff12e077bfdab6e74dbf488a2d72dc4b4f",
-  "documentationRevision": "d283365024420447d21fa40438a9484548a1e97da4f10a18a6c11da5866368da",
+  "documentationRef": "8483043ee9bb977f0510b1ce6efa3cca4eae922b",
+  "documentationRevision": "d4ac23d9f381d86f078b38e2cdc29a528df02e2c749cb82ef4e09925cff4087c",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -2064,15 +2064,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/analytics/business-assistant.mdx",
-          "sha256": "4f31bc4d5ee5ad59fd21d9a923386d2c8f54fa53ff0013b80317fe42d6d6f4a6"
+          "sha256": "3f53f237a8b6b0687c906686c78e7ef52cfbcb0133bee4f2e28585edee2b9e48"
         },
         "fr": {
           "path": "src/content/help/fr/analytics/business-assistant.mdx",
-          "sha256": "cdeb04aa45b3b874543a87e46eafd63c765cc853ec2447e8e4740e65018770a0"
+          "sha256": "4d0161ff6b0a84406247c958ad8f2dd1cce3482418f4aabc792268380f49085f"
         },
         "he": {
           "path": "src/content/help/he/analytics/business-assistant.mdx",
-          "sha256": "749013775160a33aced7ec92565defa6e53756ab6c99c4fdc06c78dfe10b1a17"
+          "sha256": "a87afee232e2e5fb460e90ebe62bf3e88d2168fc32a3d28b9590ae93b5c120af"
         }
       }
     },
@@ -2387,15 +2387,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/owner-assistant.md",
-          "sha256": "2d207313cfd45f43a8a6d0cef1ec03a58125b4fd498c69c70fcb480ee0068bea"
+          "sha256": "a9a94f9830ad56ffc66cca021e218495ea31a93896d772fcacf5df714a09e0c0"
         },
         "fr": {
           "path": "docs/help/internal/fr/owner-assistant.md",
-          "sha256": "f8dd624025c0067fd69cf396303b9c828a73536075b90ef237346da329a82fd7"
+          "sha256": "3baa29e5dbf269e4b47fce3b07dd0ac50d6ea1f1887efee751c77d3366ed94e4"
         },
         "he": {
           "path": "docs/help/internal/he/owner-assistant.md",
-          "sha256": "0ca63f2e10f1fa0e6fb8dd39dcb28492005eb5da934208b7c13f09507a6c3fb1"
+          "sha256": "1bfb47cd424c87528e6c9ecc95a2ca1f1ace28df84daf6dff79c55f25a71577e"
         }
       }
     },
@@ -3150,7 +3150,7 @@
       ]
     },
     "src/app/[restaurantId]/layout.tsx": {
-      "sha256": "1178b9a143273b447954d5378e870a8b7b0e866af6e07bb804f4c6c38ae7e4bb",
+      "sha256": "7fa55b51b5e130f683b21c08181801c6d7b533ea86333e9403edc84cfa03dbef",
       "features": [
         "account-security",
         "delivery-dispatch",
@@ -4285,7 +4285,7 @@
       ]
     },
     "src/components/Sidebar.tsx": {
-      "sha256": "cca658669aabd41c499beeeee3aa88ce57054daeda721c253e68cf5dbad372df",
+      "sha256": "fadada201fda50105089ef8dd98d4862b12503da830b90970953e0e5b11ae438",
       "features": [
         "billing",
         "pos-payments",
@@ -4332,25 +4332,43 @@
       ]
     },
     "src/components/ai/AiChat.tsx": {
-      "sha256": "b9e802f66c63f087c93383568c5a3f8cf23319af7f51e745051cddef211f2e5b",
+      "sha256": "29e008b7d0b3042affaedd8127e3a3de9ea38940a562a98214f9ff4af0e79407",
       "features": [
         "business-ai"
       ]
     },
     "src/components/ai/AiDrawer.tsx": {
-      "sha256": "294df6dc8b61c7e48d457ea6a5d3cd3b9c3ec4eea7cf792ac5bd3ba1964e64a1",
+      "sha256": "25cf473fb72876e1d86dcc2b353d4998dafe8e73a1fcf28c973af74f8516e269",
       "features": [
         "business-ai"
       ]
     },
     "src/components/ai/AiMessage.tsx": {
-      "sha256": "c3a002c9e73a90daa055acce312ddb381312f3191607036c4a1d42f766373020",
+      "sha256": "f064d1ed2e66e98387a9606f84ca11bc416140adc36554087412c2b7ba71ea87",
       "features": [
         "business-ai"
       ]
     },
     "src/components/ai/AiWelcome.tsx": {
-      "sha256": "a366b84ce4a776f9be6c1f86de41b11a2398415c229d87477b00b4d421c22ba3",
+      "sha256": "6c47c7a9d1da70307aeccd9f77f2fb1a30034ad082c2fb13978dcb236d3a8b83",
+      "features": [
+        "business-ai"
+      ]
+    },
+    "src/components/ai/ServicePlan.tsx": {
+      "sha256": "70142ab5ea0b098dc233ed0700e0f354b1c891d92d9c734bf4f0d0c14993b266",
+      "features": [
+        "business-ai"
+      ]
+    },
+    "src/components/ai/reply.css": {
+      "sha256": "a40753e9e78da8b9303fed1a8cb7c4242afccb1146672d7f09c9f8484a5adf15",
+      "features": [
+        "business-ai"
+      ]
+    },
+    "src/components/ai/service.css": {
+      "sha256": "47119fcae4d6b59a09215589be777accf484c7508b46babf3f19ee02b99f2163",
       "features": [
         "business-ai"
       ]
@@ -7316,7 +7334,7 @@
       ]
     },
     "src/lib/ai-context.tsx": {
-      "sha256": "9aae68da557588db2e1c17f006a6db187e51b1eb8425708865ea4c7ab036f3bc",
+      "sha256": "567ef28a355f668928335f90b5fdb4e784b22aafa25568fa180afa36cdd3bd5e",
       "features": [
         "shared-runtime",
         "business-ai"
@@ -7329,7 +7347,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "724efa36ce03aad6d6ce9bd013aa1535a525a126c27be363970108b1a0a1aa2b",
+      "sha256": "7fe2db2a2aae92121981d9251b3e002ceda596bf8ab3909e0090910a3239dede",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -7570,7 +7588,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "a18fed1d88dec23247b975e2d7ff8fb62a1804832e115f9fc66e20fbda6f1167",
+      "sha256": "62a863364ed18ba2dd3b4eecb4edf9f3057c9468dc430a9d4d5cf3f6d5a6cc9c",
       "features": [
         "account-access",
         "customers-profiles",
@@ -8291,6 +8309,20 @@
         "analytics-dashboard",
         "orders-managing-orders",
         "shared-runtime"
+      ]
+    },
+    "src/lib/service-plan-i18n.ts": {
+      "sha256": "888269555f442826bd8a2b950bf936f2b2f08f140c94327cf5a5cc0f44580720",
+      "features": [
+        "shared-runtime",
+        "business-ai"
+      ]
+    },
+    "src/lib/service-plan.ts": {
+      "sha256": "f73dd2ff321d01fd94874e45b10215b4ea15100ec8970901ab8b11fdd0e15a14",
+      "features": [
+        "shared-runtime",
+        "business-ai"
       ]
     },
     "src/lib/settings-navigation.ts": {
@@ -16553,6 +16585,7 @@
         "kitchen-lot-traceability"
       ],
       "labels": [
+        "aiAssistant",
         "close",
         "collapseSidebar",
         "darkMode",
@@ -16682,6 +16715,21 @@
         "aiWelcomeTitle"
       ],
       "actions": []
+    },
+    {
+      "id": "foodyadmin:src/components/ai/ServicePlan.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/ai/ServicePlan.tsx",
+      "line": 1,
+      "features": [
+        "business-ai"
+      ],
+      "labels": [
+        "plan_"
+      ],
+      "actions": [
+        "print"
+      ]
     },
     {
       "id": "foodyadmin:src/components/analytics/RevenueBars.tsx:ui-controls:1",
@@ -27930,7 +27978,10 @@
         "shared-runtime",
         "business-ai"
       ],
-      "labels": [],
+      "labels": [
+        "plan_error",
+        "plan_invalid"
+      ],
       "actions": [
         "closeDrawer",
         "loadMessages",

@@ -1,54 +1,47 @@
 'use client';
 
+import Markdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { type AiMessage as AiMessageType } from '@/lib/ai-context';
+import './reply.css';
 
-interface AiMessageProps {
-  message: AiMessageType;
-}
-
-export default function AiMessage({ message }: AiMessageProps) {
-  const isUser = message.role === 'user';
-
+/** Render model text as elements, never as executable HTML or remote images. */
+export function AiMarkdown({ text }: { text: string }) {
   return (
-    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
-      <div
-        className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm leading-relaxed ${
-          isUser
-            ? 'bg-brand-500 text-white rounded-br-sm'
-            : 'rounded-bl-sm'
-        }`}
-        style={isUser ? {} : { background: 'var(--surface-subtle)', color: 'var(--text-primary)' }}
+    <div className="foody-answer" dir="auto">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        skipHtml
+        components={{
+          table: ({ children }) => (
+            <div className="foody-answer-table">
+              <table>{children}</table>
+            </div>
+          ),
+          img: ({ alt }) => <>{alt}</>,
+          a: ({ children, href }) =>
+            href && /^https?:\/\//i.test(href) ? (
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {children}
+              </a>
+            ) : (
+              <>{children}</>
+            ),
+        }}
       >
-        {isUser ? (
-          <span className="whitespace-pre-wrap">{message.content}</span>
-        ) : (
-          <div
-            className="ai-markdown"
-            dangerouslySetInnerHTML={{ __html: renderMarkdown(message.content) }}
-          />
-        )}
-      </div>
+        {text}
+      </Markdown>
     </div>
   );
 }
 
-// Lightweight markdown: bold, italic, bullet lists, numbered lists, line breaks
-function renderMarkdown(text: string): string {
-  return text
-    // Escape HTML
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    // Bold: **text**
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    // Italic: *text*
-    .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    // Bullet lists: lines starting with - or *
-    .replace(/^[*-] (.+)$/gm, '<li>$1</li>')
-    // Numbered lists: lines starting with 1. 2. etc.
-    .replace(/^\d+\.\s+(.+)$/gm, '<li>$1</li>')
-    // Wrap consecutive <li> in <ul>
-    .replace(/((?:<li>.*<\/li>\n?)+)/g, '<ul class="list-disc pl-4 space-y-0.5 my-1">$1</ul>')
-    // Line breaks
-    .replace(/\n/g, '<br/>');
+/** One turn in the assistant drawer. */
+export default function AiMessage({ message }: { message: AiMessageType }) {
+  return message.role === 'user' ? (
+    <div className="foody-question" dir="auto">
+      {message.content}
+    </div>
+  ) : (
+    <AiMarkdown text={message.content} />
+  );
 }

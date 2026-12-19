@@ -204,6 +204,7 @@ function RestaurantExperience({
   pageName: string;
 }) {
   const { roleName, loading } = usePermissions();
+  const { user } = useAuth();
 
   if (loading) {
     return (
@@ -218,7 +219,7 @@ function RestaurantExperience({
   }
 
   return (
-    <AiChatProvider restaurantId={restaurantId}>
+    <AiChatProvider key={`${user?.id}-${restaurantId}`} restaurantId={restaurantId}>
       <SearchShortcutProvider>
         <SidebarProvider>
           <RestaurantShell

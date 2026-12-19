@@ -7,7 +7,7 @@ const SUGGESTIONS = [
   { key: 'aiSuggestSales', icon: '📊' },
   { key: 'aiSuggestTopItems', icon: '🏆' },
   { key: 'aiSuggestStock', icon: '📦' },
-  { key: 'aiSuggestCustomers', icon: '👥' },
+  { key: 'plan_prompt', icon: '🍽️' },
 ];
 
 export default function AiWelcome() {
