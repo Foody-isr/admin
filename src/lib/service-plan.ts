@@ -1,4 +1,4 @@
-import type { ServiceDish, ServiceNeed, ServicePlan } from './api';
+import type { ServiceDelivery, ServiceDish, ServiceNeed, ServicePlan } from './api';
 
 // A service date is a calendar day in the venue, independent of the viewer’s offset.
 export function serviceFormat(locale: string, label: (key: string) => string, day?: string) {
@@ -154,4 +154,73 @@ export function servicePrompt(text: string, dishes: ServiceDish[]): ServicePromp
 export function nextPortions(n: number) {
   const step = n < 50 ? 5 : 10;
   return (Math.floor(n / step) + 1) * step;
+}
+
+/** A plate may share a checked task with a second completed plate. Undo must
+ * leave that task intact, while an explicit step change applies to both. */
+export function plateKeys(dishes: ServiceDish[], index: number, done: Record<string, boolean>) {
+  const work = dishes[index].work ?? [];
+  const protectedKeys = new Set<string>();
+  if (work.every((w) => done[w.key])) {
+    dishes.forEach((dish, i) => {
+      if (i !== index && dish.work?.every((w) => done[w.key]))
+        dish.work.forEach((w) => protectedKeys.add(w.key));
+    });
+  }
+  return work.filter((w) => !protectedKeys.has(w.key)).map((w) => w.key);
+}
+
+/** Validate received amounts in the order unit before submitting a discrepancy. */
+export function validReceipt(raw: string, unit: string, expected: number, issue: string) {
+  if (!/^\d+(?:[.,]\d+)?$/.test(raw)) return false;
+  const n = Number(raw.replace(',', '.'));
+  if (n > 1e6 || (['unit', 'units', 'box', 'bag', 'pack', 'dose'].includes(unit) && !Number.isInteger(n)))
+    return false;
+  return issue === 'ok'
+    ? n === expected
+    : issue === 'quantity'
+      ? n !== expected
+      : issue === 'damage' || issue === 'wrong';
+}
+
+/** A missing quantity proposes a correction. An ambiguous reference only opens deliveries. */
+export function chefPrompt(text: string, dishes: ServiceDish[], lines: ServiceDelivery[]) {
+  const q = key(text);
+  if (
+    [
+      'receptions',
+      'voir les receptions',
+      'livraisons',
+      'deliveries',
+      'view deliveries',
+      'קבלת סחורה',
+    ].includes(q)
+  )
+    return { action: 'deliveries' } as const;
+  const finished = /^(?:j ai (?:fini|termine)(?: le| la| les)?|i finished|סיימתי) (.+)$/.exec(q);
+  if (finished) {
+    const dish = servicePrompt('et ' + finished[1], dishes);
+    return dish?.action === 'select' && dish.target !== undefined
+      ? ({ action: 'finish', index: dish.target } as const)
+      : null;
+  }
+  const missing =
+    /^il manque (un|une|deux|trois|quatre|cinq|[0-9]+) (kg|kilos?|g|grammes?|pieces?|litres?|l|ml) (?:de |d )?(.+)$/.exec(
+      q,
+    );
+  if (!missing || /[.,−-]\d/.test(text)) return null;
+  const n =
+    Number(missing[1]) ||
+    ({ un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5 } as Record<string, number>)[missing[1]];
+  const unit = missing[2]
+    .replace(/^kilos?$/, 'kg')
+    .replace(/^grammes?$/, 'g')
+    .replace(/^pieces?$/, 'unit')
+    .replace(/^litres?$/, 'l');
+  const matches = lines.filter(
+    (g) => !g.posted && key(g.name) === missing[3] && g.unit === unit && g.expected >= n,
+  );
+  if (matches.length !== 1 || !n) return { action: 'deliveries' } as const;
+  const line = matches[0];
+  return { action: 'shortage', line, quantity: line.expected - n } as const;
 }

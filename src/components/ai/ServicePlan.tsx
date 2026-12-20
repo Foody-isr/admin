@@ -33,6 +33,7 @@ import {
   purchaseQuantity as take,
 } from '../../lib/service-plan';
 import './service.css';
+import ChefService from './ChefService';
 
 type View = 'prep' | 'recipe' | 'buy';
 const photo = (src?: string) => !!src && /^https?:\/\//i.test(src);
@@ -307,7 +308,8 @@ export default function ServiceResponse({
     }
     setAsked(prompt);
   }
-  useImperativeHandle(followUp, () => ({
+  const chef = list.length > 0 && !unresolved && list.every((d) => d.work?.length);
+  useImperativeHandle(chef ? undefined : followUp, () => ({
     submit(text: string) {
       const cmd = servicePrompt(text, list);
       if (!cmd || !list.length || unresolved || (cmd.action === 'resume' && !resumable)) return false;
@@ -666,333 +668,398 @@ export default function ServiceResponse({
   const delta = dish && dish.quantity >= 50 ? 10 : 1;
   return (
     <div className="foody-service" dir={direction}>
-      <article dir={direction} className={'foody-message' + (large ? ' kitchen' : '')} aria-busy={busy}>
+      <article
+        dir={direction}
+        className={'foody-message' + (chef ? ' fc-shell' : '') + (large ? ' kitchen' : '')}
+        aria-busy={busy}
+      >
         <div className="question" dir="auto">
           {question}
         </div>
-        <h2>{heading}</h2>
-        <div className="context">{basis}</div>
-        {list.length > 0 && (
-          <div className="dish" ref={selector}>
-            {many ? (
-              <label className="choose-dish">
-                {identity}
-                <ChevronDown size={20} aria-hidden />
-                <select
-                  aria-label={label('plates')}
-                  value={index}
-                  disabled={busy || unresolved}
-                  onChange={(e) => void selectDish(Number(e.target.value))}
+        {chef ? (
+          <ChefService
+            key={[restaurantId, service.day, service.basis, list.map((d) => d.quantity)].join('/')}
+            plan={service}
+            restaurantId={restaurantId}
+            basis={basis}
+            followUp={followUp}
+            busy={busy}
+            notice={feedback && label(feedback)}
+            gaps={gaps.map((p) => p.name + ' · ' + label(gapLabels[p.code] || 'warn'))}
+            onScale={async (target, n) => {
+              lock(true);
+              notify('');
+              try {
+                const result = await recalculate(
+                  list.map((d, i) => (i === target ? { ...d, quantity: n } : d)),
+                );
+                setDrafts({});
+                setConfirm(0);
+                onChange(result);
+              } catch {
+                notify('retryQty');
+              } finally {
+                lock(false);
+              }
+            }}
+            draftButton={(id, rows) =>
+              id &&
+              rows.length &&
+              !gaps.length &&
+              rows.every((s) => (s.cost ?? 0) > 0) &&
+              hasPermission('kitchen.manage') ? (
+                <button
+                  type="button"
+                  className="fc-save"
+                  disabled={busy || saved.includes(id)}
+                  onClick={() => void draft(id, rows)}
                 >
-                  <option value={-1}>{allLabel}</option>
-                  {list.map((d, i) => (
-                    <option key={i} value={i}>
-                      {describe(d)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              dish && (
-                <button className="choose-dish" disabled={busy || unresolved} onClick={() => setEdit(true)}>
-                  {identity}
+                  {label(saved.includes(id) ? 'saved' : confirm === id ? 'confirm' : 'draft')}
                 </button>
-              )
-            )}
-            {dish &&
-              (edit ? (
-                <form
-                  className="name count-edit"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void scale(Number(new FormData(e.currentTarget).get('count')));
-                  }}
-                >
-                  <input
-                    type="number"
-                    aria-label={label('count')}
-                    name="count"
-                    autoFocus
-                    required
-                    min="1"
-                    max="1000000"
-                    defaultValue={dish.quantity}
-                    onBlur={(e) => void scale(e.currentTarget.valueAsNumber)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Escape') setEdit(false);
-                    }}
-                  />
-                </form>
-              ) : (
-                <div className={'adjust' + (many ? ' with-edit' : '')}>
-                  <button
-                    disabled={busy || unresolved || dish.quantity <= 1}
-                    aria-label={label('less')}
-                    onClick={() => void scale(Math.max(1, dish.quantity - delta))}
-                  >
-                    −
-                  </button>
-                  {many && (
-                    <button
+              ) : null
+            }
+          />
+        ) : (
+          <>
+            <h2>{heading}</h2>
+            <div className="context">{basis}</div>
+            {list.length > 0 && (
+              <div className="dish" ref={selector}>
+                {many ? (
+                  <label className="choose-dish">
+                    {identity}
+                    <ChevronDown size={20} aria-hidden />
+                    <select
+                      aria-label={label('plates')}
+                      value={index}
                       disabled={busy || unresolved}
-                      aria-label={label('count')}
+                      onChange={(e) => void selectDish(Number(e.target.value))}
+                    >
+                      <option value={-1}>{allLabel}</option>
+                      {list.map((d, i) => (
+                        <option key={i} value={i}>
+                          {describe(d)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  dish && (
+                    <button
+                      className="choose-dish"
+                      disabled={busy || unresolved}
                       onClick={() => setEdit(true)}
                     >
-                      <Pencil size={16} aria-hidden />
+                      {identity}
                     </button>
-                  )}
-                  <button
-                    disabled={busy || unresolved || dish.quantity >= 1000000}
-                    className="fs-plus"
-                    aria-label={label('more')}
-                    onClick={() => void scale(Math.min(1000000, dish.quantity + delta))}
-                  >
-                    +
-                  </button>
-                </div>
-              ))}
-          </div>
-        )}
-        {pending && (
-          <div role="status" className="fs-reason">
-            {label('pendingDish').replace('{n}', String(pending))}
-          </div>
-        )}
-        {many && all && !unresolved && (
-          <div className="fs-chips" role="group" aria-label={label('chooseDish')}>
-            {list.slice(0, 6).map((d, i) => (
-              <button key={i} disabled={busy} onClick={() => void selectDish(i)}>
-                {d.name}
-                {d.variant ? ' · ' + d.variant : ''} × {num(d.quantity)}
-              </button>
-            ))}
-          </div>
-        )}
-        <div ref={tabs} className="switcher" role="group" aria-label={label('plan')}>
-          {(['prep', 'recipe', 'buy'] as const).map((v) => (
-            <button key={v} aria-pressed={view === v} disabled={!list.length} onClick={() => changeView(v)}>
-              {label(v)}
-            </button>
-          ))}
-        </div>
-        <div className="fs-anchor" ref={work} />
-        {!!list.length && !unresolved && (
-          <div
-            key={active ? 'guide' : view}
-            className="fs-chips fs-questions"
-            role="group"
-            aria-label={label('quick')}
-          >
-            {suggestions.map(([action, text]) => (
-              <button
-                disabled={busy}
-                key={action}
-                onClick={() => ask({ action, quantity: quickCount }, action === 'portion' ? text : '')}
-              >
-                {text}
-              </button>
-            ))}
-          </div>
-        )}
-        <div role="status">
-          {busy ? label('loading') : feedback && label(feedback)}
-          {!busy && asked && <small dir="auto">{asked}</small>}
-          {!busy && answer && <div className="fs-reason">{answer}</div>}
-        </div>
-        {undo !== undefined && (
-          <div className="split fs-undo">
-            <small>
-              {label('marked')} · {tasks.find((p) => p.id === undo)?.name}
-            </small>
-            <button disabled={busy} className="fs-link" onClick={revert}>
-              {label('undoTask')}
-            </button>
-          </div>
-        )}
-        {!list.length && !gaps.length && <p className="notice">{label('nodata')}</p>}
-        {!!gaps.length && (
-          <details className="notice" open={!list.length || unresolved}>
-            <summary>
-              {label('review')} ({gaps.length})
-            </summary>
-            <ul>
-              {gaps.map((p, i) => (
-                <li key={i}>
-                  {p.name} · {label(gapLabels[p.code] || 'warn')} {p.choices?.join(', ')}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {active && guided(active)}
-        {view === 'prep' && !active && (
-          <>
-            <div className="subtitle">
-              <h3>{label('before')}</h3>
-              <span className="progress-label" aria-live="polite">
-                {done.length} {label('of')} {count}
-              </span>
-            </div>
-            {!count && !!list.length && !gaps.length && <small>{label('empty')}</small>}
-            {remaining && count > 0 && !visibleTasks.length && !visibleRaw.length && (
-              <small>{label('allDone')}</small>
-            )}
-            {stations
-              .filter((station) => visibleTasks.some((p) => p.category === station))
-              .map((station) => (
-                <div key={station || ''}>
-                  {station && stations.length > 1 && <div className="caption">{station}</div>}
-                  {visibleTasks.filter((p) => p.category === station).map((p) => task(p, true))}
-                </div>
-              ))}
-            {visibleRaw.map((p) => task(p, false))}
-            {buy.length
-              ? jump('buy', label('shopping') + ' (' + buy.length + ')')
-              : !!list.length && jump('recipe', label(all ? 'plates' : 'view'))}
-          </>
-        )}
-        {view === 'recipe' &&
-          all &&
-          list.map((d, i) => (
-            <button
-              className="plate-row"
-              key={i}
-              disabled={busy || unresolved}
-              onClick={() => void selectDish(i)}
-            >
-              {photo(d.image_url) && (
-                <Image
-                  alt=""
-                  width={42}
-                  height={42}
-                  unoptimized
-                  src={d.image_url!}
-                  referrerPolicy="no-referrer"
-                />
-              )}
-              {describe(d)}
-            </button>
-          ))}
-        {view === 'recipe' && dish && (
-          <>
-            <div className="subtitle">
-              <h3>
-                {dish.name}
-                {dish.variant ? ' · ' + dish.variant : ''}
-              </h3>
-            </div>
-            {dish.ingredients?.length ? (
-              table(
-                [label('ingredient'), label('recipe'), label('forCount') + ' ' + num(dish.quantity)],
-                dish.ingredients.map((a, i) => (
-                  <tr key={i}>
-                    <td>
-                      {a.prep_id && preps.some((p) => p.id === a.prep_id) ? (
-                        <button
-                          aria-expanded={detail === a.prep_id}
-                          onClick={() => open(detail === a.prep_id ? 0 : a.prep_id!)}
-                        >
-                          {a.name}
-                          <span className="next" />
-                        </button>
-                      ) : (
-                        a.name
-                      )}
-                    </td>
-                    <td>{qty(a.amount, a.unit, !!a.prep_id)}</td>
-                    <td>{qty(a.amount * dish.quantity, a.unit, !!a.prep_id)}</td>
-                  </tr>
-                )),
-              )
-            ) : (
-              <small>{label('recipeMissing')}</small>
-            )}
-            {breakdown(detail)}
-            {!!dish.steps?.length && (
-              <div className="subtitle">
-                <h3>{label('assembly')}</h3>
-              </div>
-            )}
-            {renderSteps(dish)}
-            {jump('prep', label('remaining'))}
-          </>
-        )}
-        {view === 'buy' && (
-          <>
-            <div className="subtitle">
-              <h3>{label('order')}</h3>
-            </div>
-            {!buy.length && !!list.length && !gaps.length && !answer && <small>{label('enough')}</small>}
-            {groups.map((group) => {
-              const rows = buy.filter((v) => (v.supplier_id || v.supplier) === group),
-                first = rows[0];
-              const priced = rows.every((s) => s.cost && s.cost > 0);
-              return (
-                <section key={group ?? 0}>
-                  <div className="caption">
-                    {first.supplier || label('supplier')}
-                    {first.slot
-                      ? ' · ' +
-                        (first.slot.order_by
-                          ? first.slot.order_by + ' → ' + first.slot.window
-                          : label('noTime'))
-                      : ''}
-                  </div>
-                  {table(
-                    [label('ingredient'), label('state'), label('short')],
-                    rows.map((s) => (
-                      <tr key={s.id}>
-                        <td>{s.name}</td>
-                        <td>
-                          {qty(s.available, s.unit)}
-                          {!!s.incoming && (
-                            <small>
-                              + {qty(s.incoming, s.unit)} {label('incoming')}
-                            </small>
-                          )}
-                        </td>
-                        <td>
-                          {qty(s.missing, s.unit)}
-                          {!!s.packs && (
-                            <small>
-                              {s.packs} × {qty(s.pack_size!, s.unit)}
-                            </small>
-                          )}
-                        </td>
-                      </tr>
-                    )),
-                  )}
-                  <small>
-                    {priced
-                      ? label('cost') + ' · ' + money(rows.reduce((sum, s) => sum + s.cost!, 0))
-                      : label('fees')}
-                  </small>
-                  {typeof group === 'number' && priced && hasPermission('kitchen.manage') && !gaps.length && (
-                    <div className="serv-actions">
+                  )
+                )}
+                {dish &&
+                  (edit ? (
+                    <form
+                      className="name count-edit"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void scale(Number(new FormData(e.currentTarget).get('count')));
+                      }}
+                    >
+                      <input
+                        type="number"
+                        aria-label={label('count')}
+                        name="count"
+                        autoFocus
+                        required
+                        min="1"
+                        max="1000000"
+                        defaultValue={dish.quantity}
+                        onBlur={(e) => void scale(e.currentTarget.valueAsNumber)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Escape') setEdit(false);
+                        }}
+                      />
+                    </form>
+                  ) : (
+                    <div className={'adjust' + (many ? ' with-edit' : '')}>
                       <button
-                        disabled={busy || saved.includes(group)}
-                        onClick={() => void draft(group, rows)}
+                        disabled={busy || unresolved || dish.quantity <= 1}
+                        aria-label={label('less')}
+                        onClick={() => void scale(Math.max(1, dish.quantity - delta))}
                       >
-                        {label(saved.includes(group) ? 'saved' : confirm === group ? 'confirm' : 'draft')}
+                        −
+                      </button>
+                      {many && (
+                        <button
+                          disabled={busy || unresolved}
+                          aria-label={label('count')}
+                          onClick={() => setEdit(true)}
+                        >
+                          <Pencil size={16} aria-hidden />
+                        </button>
+                      )}
+                      <button
+                        disabled={busy || unresolved || dish.quantity >= 1000000}
+                        className="fs-plus"
+                        aria-label={label('more')}
+                        onClick={() => void scale(Math.min(1000000, dish.quantity + delta))}
+                      >
+                        +
                       </button>
                     </div>
-                  )}
-                </section>
-              );
-            })}
-            {stock.some((s) => !s.missing) && (
-              <details className="notice">
-                <summary>{label('enough')}</summary>
-                {stock
-                  .filter((s) => !s.missing)
-                  .map((s) => (
-                    <div key={s.id}>
-                      {s.name} · {qty(s.available, s.unit)}
-                    </div>
                   ))}
+              </div>
+            )}
+            {pending && (
+              <div role="status" className="fs-reason">
+                {label('pendingDish').replace('{n}', String(pending))}
+              </div>
+            )}
+            {many && all && !unresolved && (
+              <div className="fs-chips" role="group" aria-label={label('chooseDish')}>
+                {list.slice(0, 6).map((d, i) => (
+                  <button key={i} disabled={busy} onClick={() => void selectDish(i)}>
+                    {d.name}
+                    {d.variant ? ' · ' + d.variant : ''} × {num(d.quantity)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div ref={tabs} className="switcher" role="group" aria-label={label('plan')}>
+              {(['prep', 'recipe', 'buy'] as const).map((v) => (
+                <button
+                  key={v}
+                  aria-pressed={view === v}
+                  disabled={!list.length}
+                  onClick={() => changeView(v)}
+                >
+                  {label(v)}
+                </button>
+              ))}
+            </div>
+            <div className="fs-anchor" ref={work} />
+            {!!list.length && !unresolved && (
+              <div
+                key={active ? 'guide' : view}
+                className="fs-chips fs-questions"
+                role="group"
+                aria-label={label('quick')}
+              >
+                {suggestions.map(([action, text]) => (
+                  <button
+                    disabled={busy}
+                    key={action}
+                    onClick={() => ask({ action, quantity: quickCount }, action === 'portion' ? text : '')}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div role="status">
+              {busy ? label('loading') : feedback && label(feedback)}
+              {!busy && asked && <small dir="auto">{asked}</small>}
+              {!busy && answer && <div className="fs-reason">{answer}</div>}
+            </div>
+            {undo !== undefined && (
+              <div className="split fs-undo">
+                <small>
+                  {label('marked')} · {tasks.find((p) => p.id === undo)?.name}
+                </small>
+                <button disabled={busy} className="fs-link" onClick={revert}>
+                  {label('undoTask')}
+                </button>
+              </div>
+            )}
+            {!list.length && !gaps.length && <p className="notice">{label('nodata')}</p>}
+            {!!gaps.length && (
+              <details className="notice" open={!list.length || unresolved}>
+                <summary>
+                  {label('review')} ({gaps.length})
+                </summary>
+                <ul>
+                  {gaps.map((p, i) => (
+                    <li key={i}>
+                      {p.name} · {label(gapLabels[p.code] || 'warn')} {p.choices?.join(', ')}
+                    </li>
+                  ))}
+                </ul>
               </details>
             )}
-            {jump('prep', label('back'))}
+            {active && guided(active)}
+            {view === 'prep' && !active && (
+              <>
+                <div className="subtitle">
+                  <h3>{label('before')}</h3>
+                  <span className="progress-label" aria-live="polite">
+                    {done.length} {label('of')} {count}
+                  </span>
+                </div>
+                {!count && !!list.length && !gaps.length && <small>{label('empty')}</small>}
+                {remaining && count > 0 && !visibleTasks.length && !visibleRaw.length && (
+                  <small>{label('allDone')}</small>
+                )}
+                {stations
+                  .filter((station) => visibleTasks.some((p) => p.category === station))
+                  .map((station) => (
+                    <div key={station || ''}>
+                      {station && stations.length > 1 && <div className="caption">{station}</div>}
+                      {visibleTasks.filter((p) => p.category === station).map((p) => task(p, true))}
+                    </div>
+                  ))}
+                {visibleRaw.map((p) => task(p, false))}
+                {buy.length
+                  ? jump('buy', label('shopping') + ' (' + buy.length + ')')
+                  : !!list.length && jump('recipe', label(all ? 'plates' : 'view'))}
+              </>
+            )}
+            {view === 'recipe' &&
+              all &&
+              list.map((d, i) => (
+                <button
+                  className="plate-row"
+                  key={i}
+                  disabled={busy || unresolved}
+                  onClick={() => void selectDish(i)}
+                >
+                  {photo(d.image_url) && (
+                    <Image
+                      alt=""
+                      width={42}
+                      height={42}
+                      unoptimized
+                      src={d.image_url!}
+                      referrerPolicy="no-referrer"
+                    />
+                  )}
+                  {describe(d)}
+                </button>
+              ))}
+            {view === 'recipe' && dish && (
+              <>
+                <div className="subtitle">
+                  <h3>
+                    {dish.name}
+                    {dish.variant ? ' · ' + dish.variant : ''}
+                  </h3>
+                </div>
+                {dish.ingredients?.length ? (
+                  table(
+                    [label('ingredient'), label('recipe'), label('forCount') + ' ' + num(dish.quantity)],
+                    dish.ingredients.map((a, i) => (
+                      <tr key={i}>
+                        <td>
+                          {a.prep_id && preps.some((p) => p.id === a.prep_id) ? (
+                            <button
+                              aria-expanded={detail === a.prep_id}
+                              onClick={() => open(detail === a.prep_id ? 0 : a.prep_id!)}
+                            >
+                              {a.name}
+                              <span className="next" />
+                            </button>
+                          ) : (
+                            a.name
+                          )}
+                        </td>
+                        <td>{qty(a.amount, a.unit, !!a.prep_id)}</td>
+                        <td>{qty(a.amount * dish.quantity, a.unit, !!a.prep_id)}</td>
+                      </tr>
+                    )),
+                  )
+                ) : (
+                  <small>{label('recipeMissing')}</small>
+                )}
+                {breakdown(detail)}
+                {!!dish.steps?.length && (
+                  <div className="subtitle">
+                    <h3>{label('assembly')}</h3>
+                  </div>
+                )}
+                {renderSteps(dish)}
+                {jump('prep', label('remaining'))}
+              </>
+            )}
+            {view === 'buy' && (
+              <>
+                <div className="subtitle">
+                  <h3>{label('order')}</h3>
+                </div>
+                {!buy.length && !!list.length && !gaps.length && !answer && <small>{label('enough')}</small>}
+                {groups.map((group) => {
+                  const rows = buy.filter((v) => (v.supplier_id || v.supplier) === group),
+                    first = rows[0];
+                  const priced = rows.every((s) => s.cost && s.cost > 0);
+                  return (
+                    <section key={group ?? 0}>
+                      <div className="caption">
+                        {first.supplier || label('supplier')}
+                        {first.slot
+                          ? ' · ' +
+                            (first.slot.order_by
+                              ? first.slot.order_by + ' → ' + first.slot.window
+                              : label('noTime'))
+                          : ''}
+                      </div>
+                      {table(
+                        [label('ingredient'), label('state'), label('short')],
+                        rows.map((s) => (
+                          <tr key={s.id}>
+                            <td>{s.name}</td>
+                            <td>
+                              {qty(s.available, s.unit)}
+                              {!!s.incoming && (
+                                <small>
+                                  + {qty(s.incoming, s.unit)} {label('incoming')}
+                                </small>
+                              )}
+                            </td>
+                            <td>
+                              {qty(s.missing, s.unit)}
+                              {!!s.packs && (
+                                <small>
+                                  {s.packs} × {qty(s.pack_size!, s.unit)}
+                                </small>
+                              )}
+                            </td>
+                          </tr>
+                        )),
+                      )}
+                      <small>
+                        {priced
+                          ? label('cost') + ' · ' + money(rows.reduce((sum, s) => sum + s.cost!, 0))
+                          : label('fees')}
+                      </small>
+                      {typeof group === 'number' &&
+                        priced &&
+                        hasPermission('kitchen.manage') &&
+                        !gaps.length && (
+                          <div className="serv-actions">
+                            <button
+                              disabled={busy || saved.includes(group)}
+                              onClick={() => void draft(group, rows)}
+                            >
+                              {label(
+                                saved.includes(group) ? 'saved' : confirm === group ? 'confirm' : 'draft',
+                              )}
+                            </button>
+                          </div>
+                        )}
+                    </section>
+                  );
+                })}
+                {stock.some((s) => !s.missing) && (
+                  <details className="notice">
+                    <summary>{label('enough')}</summary>
+                    {stock
+                      .filter((s) => !s.missing)
+                      .map((s) => (
+                        <div key={s.id}>
+                          {s.name} · {qty(s.available, s.unit)}
+                        </div>
+                      ))}
+                  </details>
+                )}
+                {jump('prep', label('back'))}
+              </>
+            )}
           </>
         )}
       </article>

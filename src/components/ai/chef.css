@@ -1,0 +1,452 @@
+.foody-service article.fc-shell {
+  --paper: light-dark(#fff, #000);
+  --ink: light-dark(#151515, #fafafa);
+  --dim: light-dark(#616164, #aeaeaf);
+  --rule: light-dark(#dfdfe2, #343436);
+  --soft: light-dark(#f3f3f5, #1b1b1d);
+  --tap: light-dark(#045dbc, #83bdff);
+  --ok: light-dark(#0c724c, #5dddab);
+  --err: light-dark(#aa4214, #ffac74);
+  --gap: 19px;
+  box-sizing: border-box;
+  container-type: inline-size;
+  width: min(100%, 422px);
+  min-width: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 25px;
+  overflow: hidden;
+  font:
+    450 16px/1.35 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.foody-service article.fc-shell * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.foody-service article.fc-shell :where(h2, h3, h4) {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+  line-height: 1.2;
+}
+.foody-service article.fc-shell .fc-pane {
+  padding: 20px var(--gap) 17px;
+}
+.foody-service article.fc-shell h2 {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+.foody-service article.fc-shell .fc-meta {
+  font-size: 14px;
+  color: var(--dim);
+  margin-top: 3px;
+}
+.foody-service article.fc-shell :where(button) {
+  appearance: none;
+  text-align: start;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  min-height: 44px;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+}
+.foody-service article.fc-shell button:active {
+  opacity: 0.65;
+}
+.foody-service article.fc-shell button:focus-visible {
+  outline: 2px solid var(--tap);
+  outline-offset: -2px;
+}
+.foody-service article.fc-shell .fc-tabs {
+  display: flex;
+  gap: 24px;
+  margin-top: 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.foody-service article.fc-shell .fc-tabs button {
+  font-size: 16px;
+  letter-spacing: -0.4px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--dim);
+  border-bottom: 3px solid transparent;
+  padding: 12px 0 10px;
+}
+.foody-service article.fc-shell .fc-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.foody-service article.fc-shell .fc-flag {
+  color: var(--err);
+}
+.foody-service article.fc-shell .fc-info,
+.foody-service article.fc-shell .fc-supplier {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.foody-service article.fc-shell .fc-info {
+  padding: 16px 0 7px;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 510;
+}
+.foody-service article.fc-shell .fc-bar {
+  width: 90px;
+  height: 5px;
+  background: var(--soft);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.foody-service article.fc-shell .fc-bar span {
+  display: block;
+  background: var(--ok);
+  height: 100%;
+}
+.foody-service article.fc-shell .fc-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-inline-start: -9px;
+}
+.foody-service article.fc-shell .fc-entry {
+  border-bottom: 1px solid var(--rule);
+}
+.foody-service article.fc-shell .fc-entry:last-child {
+  border: 0;
+}
+.foody-service article.fc-shell .fc-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  padding: 13px 0;
+  line-height: 1.25;
+}
+.foody-service article.fc-shell .fc-img {
+  display: block;
+  flex: none;
+  width: var(--photo, 52px);
+  height: var(--photo, 52px);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.foody-service article.fc-shell .fc-purchase .fc-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+}
+.foody-service article.fc-shell .fc-title {
+  flex: 1;
+  font-weight: 620;
+  font-size: 17px;
+  letter-spacing: -0.45px;
+  line-height: 1.23;
+}
+.foody-service article.fc-shell .fc-sub {
+  font-weight: 450;
+  color: var(--dim);
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 1.26;
+  display: block;
+  letter-spacing: -0.1px;
+}
+.foody-service article.fc-shell .fc-finished .fc-label {
+  color: var(--dim);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.6px;
+}
+.foody-service article.fc-shell .fc-finished .fc-sub,
+.foody-service article.fc-shell .fc-success {
+  color: var(--ok);
+}
+.foody-service article.fc-shell .fc-z {
+  color: var(--dim);
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.foody-service article.fc-shell .fc-item[aria-expanded='true'] .fc-z {
+  transform: rotate(180deg);
+}
+.foody-service article.fc-shell .fc-box {
+  flex: none;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+}
+.foody-service article.fc-shell .fc-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.75px solid var(--dim);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.foody-service article.fc-shell .fc-mark svg {
+  width: 17px;
+  height: 17px;
+}
+.foody-service article.fc-shell .fc-mark.fc-on {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: var(--paper);
+}
+.foody-service article.fc-shell .fc-mark.fc-part {
+  color: var(--tap);
+  border-color: var(--tap);
+}
+.foody-service article.fc-shell .fc-warn,
+.foody-service article.fc-shell .fc-sub.fc-warn {
+  color: var(--err);
+}
+.foody-service article.fc-shell .fc-mark.fc-warn {
+  border-color: var(--err);
+  font-weight: 680;
+}
+.foody-service article.fc-shell .fc-detail {
+  padding: 12px 14px 8px;
+  background: var(--soft);
+  border-radius: 14px;
+  margin-bottom: 15px;
+}
+.foody-service article.fc-shell .fc-detail h3 {
+  font-size: 16px;
+  font-weight: 660;
+  letter-spacing: -0.4px;
+  margin: 2px 0 9px;
+}
+.foody-service article.fc-shell .fc-ing {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+  padding: 3px 0;
+}
+.foody-service article.fc-shell .fc-ing strong {
+  flex: none;
+  font-weight: 560;
+}
+.foody-service article.fc-shell .fc-rule {
+  border-top: 1px solid var(--rule);
+  margin: 12px 0;
+}
+.foody-service article.fc-shell .fc-step {
+  width: 100%;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.28;
+  padding: 8px 0;
+}
+.foody-service article.fc-shell .fc-step + .fc-step {
+  border-top: 1px solid var(--rule);
+}
+.foody-service article.fc-shell .fc-step .fc-mark {
+  width: 21px;
+  height: 21px;
+}
+.foody-service article.fc-shell .fc-step .fc-sub {
+  font-size: 13px;
+}
+.foody-service article.fc-shell .fc-supplier {
+  padding: 18px 0 7px;
+  border-bottom: 1px solid var(--rule);
+}
+.foody-service article.fc-shell .fc-supplier h3 {
+  font-size: 17px;
+  font-weight: 680;
+  letter-spacing: -0.5px;
+}
+.foody-service article.fc-shell .fc-supplier span {
+  color: var(--dim);
+  font-size: 14px;
+}
+.foody-service article.fc-shell .fc-purchase .fc-title {
+  font-size: 15px;
+}
+.foody-service article.fc-shell .fc-purchase .fc-item {
+  gap: 9px;
+}
+.foody-service article.fc-shell .fc-cost {
+  font-size: 14px;
+  font-weight: 550;
+  flex: none;
+}
+.foody-service article.fc-shell .fc-editor {
+  padding: 14px;
+}
+.foody-service article.fc-shell .fc-editor label {
+  font-size: 14px;
+  font-weight: 540;
+}
+.foody-service article.fc-shell .fc-align {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.foody-service article.fc-shell .fc-editor input {
+  width: 78px;
+  min-height: 44px;
+  text-align: center;
+  padding: 6px;
+  font: inherit;
+  font-size: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+.foody-service article.fc-shell .fc-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.foody-service article.fc-shell .fc-choices button {
+  border: 1px solid var(--rule);
+  font-weight: 510;
+  background: var(--paper);
+  font-size: 14px;
+  border-radius: 12px;
+  padding: 7px 12px;
+}
+.foody-service article.fc-shell .fc-choices button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.foody-service article.fc-shell button.fc-save {
+  display: block;
+  border-radius: 24px;
+  text-align: center;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+  width: 100%;
+  padding: 9px 11px;
+}
+.foody-service article.fc-shell .fc-error {
+  font-size: 14px;
+  margin-bottom: 8px;
+  color: var(--err);
+}
+.foody-service article.fc-shell .fc-error:empty {
+  display: none;
+}
+.foody-service article.fc-shell .fc-foot {
+  border-top: 1px solid var(--rule);
+  padding-top: 7px;
+  margin-top: 7px;
+}
+.foody-service article.fc-shell .fc-foot button {
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--tap);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.foody-service article.fc-shell .fc-foot svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+@container (max-width:358px) {
+  .foody-service article.fc-shell .fc-pane,
+  .foody-service article.fc-shell header {
+    --gap: 13px;
+  }
+  .foody-service article.fc-shell h2 {
+    font-size: 22px;
+  }
+  .foody-service article.fc-shell .fc-item {
+    gap: 8px;
+  }
+  .foody-service article.fc-shell .fc-title {
+    font-size: 16px;
+  }
+  .foody-service article.fc-shell .fc-sub {
+    font-size: 13px;
+  }
+  .foody-service article.fc-shell .fc-img {
+    width: 43px;
+    height: 43px;
+  }
+  .foody-service article.fc-shell .fc-purchase .fc-img {
+    width: 33px;
+    height: 33px;
+  }
+  .foody-service article.fc-shell .fc-purchase .fc-item {
+    gap: 6px;
+  }
+  .foody-service article.fc-shell .fc-purchase .fc-title {
+    font-size: 14px;
+  }
+  .foody-service article.fc-shell .fc-purchase .fc-cost {
+    font-size: 13px;
+  }
+  .foody-service article.fc-shell .fc-detail {
+    padding-inline: 11px;
+  }
+}
+.foody-service article.fc-shell {
+  padding: 0;
+}
+.foody-service article.fc-shell .question {
+  margin: 18px var(--gap) 0 auto;
+}
+.foody-service article.fc-shell .fc-img {
+  object-fit: cover;
+  background: var(--soft);
+}
+.foody-service article.fc-shell svg.fc-img {
+  padding: 9px;
+  color: var(--dim);
+}
+.foody-service article.fc-shell button:disabled {
+  cursor: default;
+}
+.foody-service article.fc-shell .fc-title {
+  overflow-wrap: anywhere;
+}
+.foody-service article.fc-shell .fc-link {
+  color: var(--tap);
+  font-size: 14px;
+}
+.foody-service article.fc-shell .fc-notes {
+  margin-block: 10px;
+  font-size: 14px;
+  color: var(--dim);
+}
+.foody-service article.fc-shell.kitchen :is(.fc-title, .fc-step, .fc-ing, .fc-sub, .fc-cost) {
+  font-size: 1.12rem;
+}
+.foody-service article.fc-shell .fc-foot svg:dir(rtl) {
+  transform: scaleX(-1);
+}

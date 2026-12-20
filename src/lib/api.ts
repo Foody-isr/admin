@@ -6387,8 +6387,28 @@ export interface ServiceRecipe {
   name: string; image_url?: string; notes?: string; ingredients?: ServiceIngredient[];
   steps?: { text: string; minutes?: number; image_url?: string }[];
 }
-export type ServiceDish = ServiceRecipe & { item_id: number; option_id?: number; variant?: string; quantity: number };
+export type ServiceWork = { key: string; prep_id?: number; step?: number };
+export type ServiceIssue = 'ok' | 'quantity' | 'damage' | 'wrong';
+export type ServiceReceipt = { quantity: number; issue: ServiceIssue };
+export type ServiceDelivery = {
+  key: string; order_id: number; stock_id?: number; supplier_id: number; supplier: string; name: string;
+  image_url?: string; unit: string; expected: number; price: number; posted: boolean; received?: number;
+};
+export type ServiceProgress = {
+  day: string; revision: number; editable: boolean; done: Record<string, boolean>;
+  receipts: Record<string, ServiceReceipt>; deliveries: ServiceDelivery[] | null;
+};
+export type ServiceEdit = { keys: string[]; checked: boolean } | { line: string; issue: 'clear' } | (ServiceReceipt & { line: string });
+/** Read or update the shared restaurant checklist without posting stock movements. */
+export function serviceProgress(restaurantId: number, day: string, change?: ServiceEdit & { revision: number }) {
+  return apiFetch<ServiceProgress>(
+    `/api/v1/ai/conversations/service-plan/progress?restaurant_id=${restaurantId}`, restaurantId,
+    { method: 'POST', cache: 'no-store', body: JSON.stringify({ day, ...change }) },
+  );
+}
+export type ServiceDish = ServiceRecipe & { work?: ServiceWork[]; item_id: number; option_id?: number; variant?: string; quantity: number };
 export type ServiceNeed = ServiceRecipe & {
+  unit_cost?: number;
   id: number; required: number; available: number; missing: number; incoming?: number; direct?: number;
   unit: string; yield?: number; minutes?: number; category?: string; supplier?: string; supplier_id?: number;
   packs?: number; pack_size?: number; pack_unit?: string; cost?: number; slot?: { order_by?: string; window?: string };

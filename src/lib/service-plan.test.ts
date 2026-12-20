@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   matchesPortions,
+  plateKeys,
+  validReceipt,
+  chefPrompt,
   serviceFormat,
   purchaseQuantity,
   servicePrompt,
@@ -87,4 +90,41 @@ test('service follow-ups target one named dish, never an order, date, or ambiguo
     null,
   );
   assert.equal(nextPortions(16), 20);
+});
+
+test('a shared prep is retained when another plate still depends on it', () => {
+  const dishes = ['Signature', 'Fish'].map((name, i) => ({
+    item_id: i + 1,
+    name,
+    quantity: 10,
+    work: [{ key: 'shared' }, { key: name }],
+  }));
+  assert.deepEqual(plateKeys(dishes, 0, {}), ['shared', 'Signature']);
+  assert.deepEqual(plateKeys(dishes, 0, { shared: true, Signature: true, Fish: true }), ['Signature']);
+  assert.deepEqual(plateKeys(dishes, 0, { shared: true, Signature: true }), ['shared', 'Signature']);
+  assert.deepEqual(chefPrompt('J’ai terminé les Signature', dishes, []), { action: 'finish', index: 0 });
+  assert.equal(chefPrompt('J’ai terminé les Signature', [...dishes, dishes[0]], []), null);
+});
+test('delivery quantities are explicit, use the order unit and preserve ambiguity', () => {
+  assert.equal(validReceipt('1,5', 'kg', 2, 'quantity'), true);
+  assert.equal(validReceipt('1,5', 'unit', 2, 'quantity'), false);
+  assert.equal(validReceipt('1,5', 'kg', 2, 'ok'), false);
+  assert.equal(validReceipt('2', 'kg', 2, 'quantity'), false);
+  assert.equal(validReceipt('2', 'kg', 2, 'damage'), true);
+  assert.equal(validReceipt('-1', 'kg', 2, 'wrong'), false);
+  const line = {
+    key: '2',
+    name: 'Saumon',
+    expected: 5,
+    unit: 'kg',
+    order_id: 1,
+    supplier: 'Demo',
+    supplier_id: 1,
+    posted: false,
+    price: 18,
+  };
+  const q = 'Il manque deux kilos de saumon';
+  assert.deepEqual(chefPrompt(q, [], [line]), { action: 'shortage', line, quantity: 3 });
+  assert.deepEqual(chefPrompt(q, [], [line, { ...line, key: '3' }]), { action: 'deliveries' });
+  assert.deepEqual(chefPrompt(q, [], [{ ...line, posted: true }]), { action: 'deliveries' });
 });
