@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "cdf4dfd8246bf7faa406af4d6a19bb3d2298bf52",
-  "documentationRevision": "448def86149d87b30532b5f6bbf9da6d20b44b517bba3309be65b2b0a7e9b32f",
+  "documentationRef": "ea005d9fff2bed3786e5d135877e6783d2a3bca0",
+  "documentationRevision": "32ca58c78eefff73e5a872c9b8245002a64d4412d51538a4dd80109cb1c736cb",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -2064,15 +2064,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/analytics/business-assistant.mdx",
-          "sha256": "b88b0075d5faf860014e5fa3c716bfd611404b26214c9939cbccfa2e3087ecd6"
+          "sha256": "ea09e5d18e129004cb7a05ce1c36347c7c478232a501f16f8fcd0c4367498a85"
         },
         "fr": {
           "path": "src/content/help/fr/analytics/business-assistant.mdx",
-          "sha256": "da8d383e41f2bc10f52fb28bc3510feef8ea50ea7ee1a9632dee2d316e7de3c6"
+          "sha256": "e5f42d3f3ce0877e6644fc2dc3f969cf9d1e95a5466fbdc691d8c1d5cbc43b1d"
         },
         "he": {
           "path": "src/content/help/he/analytics/business-assistant.mdx",
-          "sha256": "34e79666e898c459a3764b9282a3b068b1b1932b08234c570b0f6b7140c93554"
+          "sha256": "84ff4ffb592a412ff1ac7e805c2be18e38499fcc1470a6d605e6448cb3a71c60"
         }
       }
     },
@@ -2387,15 +2387,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/owner-assistant.md",
-          "sha256": "31f64d2d88c0ed17bf12e3f180382eb5289f5915e860f5fa2b4321ea68e5e0dc"
+          "sha256": "b30c5b69387032b380be6ee6c640784b38b961de6d12f9b80f25da91ce5079c9"
         },
         "fr": {
           "path": "docs/help/internal/fr/owner-assistant.md",
-          "sha256": "c0a5322a5b43dbec6ec98767bcc2767a97520126fd8f3878a2091e29506c8adf"
+          "sha256": "a4388b27a92afe612047537cb9f06d42943515f2e374568dfeb33b185c34a882"
         },
         "he": {
           "path": "docs/help/internal/he/owner-assistant.md",
-          "sha256": "ef1ad6ccbc301c76c94e59ce743fa013f6366e2257ffa89f98254dc497460afe"
+          "sha256": "b7f53ebf87267610a98a8fe05e7c6db5b7d2d76eda3b8b944e8396784b8d7797"
         }
       }
     },
@@ -4356,7 +4356,7 @@
       ]
     },
     "src/components/ai/ServicePlan.tsx": {
-      "sha256": "c7b515253f1ca02e991dbd3c427659a7d2690fad761fcd83eb5135c211919a3f",
+      "sha256": "056559188336b7a92ad25362c9b915f2559d4e7b24aae2f0876a1d1a9c515732",
       "features": [
         "business-ai"
       ]
@@ -7353,7 +7353,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "868f955f376916105710b5e92e52a035ff922244339c7c71040dadc49f52ba7b",
+      "sha256": "10897a50b11c6ef52e44142884e85128ce12b0fb1b48419c45b81fead3d57410",
       "features": [
         "customers-profiles",
         "menu-subgroups",
@@ -8318,14 +8318,14 @@
       ]
     },
     "src/lib/service-plan-i18n.ts": {
-      "sha256": "528535e82efe1571d51d68a2b1fd0916cda6d18c98874a51e1ad6b566f7f4f05",
+      "sha256": "79a9833e4f2b9825966c6a9c228c3799f63329c37febb13be59b298861ffc5a2",
       "features": [
         "shared-runtime",
         "business-ai"
       ]
     },
     "src/lib/service-plan.ts": {
-      "sha256": "9314049ac196b3ef9821d43998541d014e02a1de0303851b9232a6d650d73bb5",
+      "sha256": "7003dfd89d9fb69079a32de0e5f762bd82655ead849cb8588b866da7afedc59e",
       "features": [
         "shared-runtime",
         "business-ai"
@@ -8863,6 +8863,18 @@
       "sha256": "e53675673dd468cea83dbc85967047163e6db706fd9f4250f8df4c87f59f7578",
       "features": [
         "shared-runtime"
+      ]
+    },
+    "src/components/ai/ChefService.tsx": {
+      "sha256": "905593042371a90b6fa5f69b5552d7840974801726ed1ac7290e89eb4f30bb62",
+      "features": [
+        "business-ai"
+      ]
+    },
+    "src/components/ai/chef.css": {
+      "sha256": "08f08f65dda1d27c46f376129f9bf2a0b92cd621381b528f8a0627af0b34917c",
+      "features": [
+        "business-ai"
       ]
     }
   },
@@ -29186,6 +29198,23 @@
       "labels": [],
       "actions": [
         "removeProcessingGuard"
+      ]
+    },
+    {
+      "id": "foodyadmin:src/components/ai/ChefService.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/ai/ChefService.tsx",
+      "line": 1,
+      "features": [
+        "business-ai"
+      ],
+      "labels": [
+        "plan_"
+      ],
+      "actions": [
+        "onScale",
+        "save",
+        "saved"
       ]
     }
   ]

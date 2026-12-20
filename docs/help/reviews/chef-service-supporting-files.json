@@ -1,0 +1,32 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "868f955f376916105710b5e92e52a035ff922244339c7c71040dadc49f52ba7b",
+      "sha256": "10897a50b11c6ef52e44142884e85128ce12b0fb1b48419c45b81fead3d57410",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "pos-payments",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "reason": "Adds assistant service progress types and a scoped service endpoint. All existing unrelated API methods, purchase commands, forms and customer settings keep their prior behavior."
+    }
+  ]
+}
