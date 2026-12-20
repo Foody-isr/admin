@@ -1,18 +1,37 @@
 'use client';
 
 import Image from 'next/image';
-import { useRef, useState, type ReactNode } from 'react';
-import { Check, Copy, Printer, Utensils, Share2 } from 'lucide-react';
+import { useRef, useState, useImperativeHandle, type Ref, type RefObject, type ReactNode } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Copy,
+  Pencil,
+  Printer,
+  Utensils,
+  Share2,
+} from 'lucide-react';
 import {
   createPurchaseOrder,
   previewService,
   type ServicePlan,
+  type ServiceDish,
   type ServiceRecipe,
   type ServiceNeed,
 } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { usePermissions } from '@/lib/permissions-context';
-import { serviceFormat, purchaseQuantity as take } from '../../lib/service-plan';
+import {
+  type ServiceAction,
+  type ServicePrompt,
+  servicePrompt,
+  nextPortions,
+  matchesPortions,
+  serviceFormat,
+  purchaseQuantity as take,
+} from '../../lib/service-plan';
 import './service.css';
 
 type View = 'prep' | 'recipe' | 'buy';
@@ -29,15 +48,19 @@ const gapLabels: Record<string, string> = {
   no_history: 'nodata',
 };
 
+export type PlanFollowUp = { submit: (text: string) => boolean | 'busy' };
+
 /** A single service snapshot. Quantity changes replace the entire snapshot atomically. */
 export default function ServiceResponse({
   restaurantId,
   question,
-  plan,
+  plan: service,
   onChange,
+  followUp,
 }: {
   restaurantId: number;
   question: string;
+  followUp?: Ref<PlanFollowUp>;
   plan: ServicePlan;
   onChange: (plan: ServicePlan) => void;
 }) {
@@ -45,22 +68,29 @@ export default function ServiceResponse({
   const { hasPermission } = usePermissions();
   const label = (key: string) => t('plan_' + key);
   const [view, setView] = useState<View>('prep');
-  const [index, setIndex] = useState(0);
+  const [selection, setSelection] = useState<{ index: number; plan: ServicePlan } | null>(null);
+  const index = selection?.index ?? -1;
+  const plan = selection?.plan ?? service;
+  const list = service.dishes ?? [];
+  const many = list.length > 1;
+  const all = many && !selection;
   const [detail, open] = useState(0);
-  const [done, check] = useState<string[]>([]);
+  const [checks, setChecks] = useState<Record<number, string[]>>({});
+  const done = checks[index] ?? [];
   const [large, enlarge] = useState(false);
   const [edit, setEdit] = useState(false);
   const [busy, lock] = useState(false);
   const [feedback, notify] = useState('');
-  const [saved, remember] = useState<number[]>([]);
+  const [drafts, setDrafts] = useState<Record<number, number[]>>({});
+  const saved = drafts[index] ?? [];
   const [confirm, setConfirm] = useState(0);
   const dishes = plan.dishes ?? [],
-    dish = dishes[index];
+    dish = all ? undefined : dishes[0];
   const preps = plan.preparations ?? [],
     stock = plan.stock ?? [],
     gaps = plan.problems ?? [];
   const tabs = useRef<HTMLDivElement>(null);
-  const unresolved = gaps.some((p) => p.code === 'unknown' || p.code === 'variant');
+  const unresolved = (service.problems ?? []).some((p) => p.code === 'unknown' || p.code === 'variant');
   const tasks = preps.filter((p) => p.missing > 0),
     raw = stock.filter((s) => s.direct);
   const count = tasks.length + raw.length;
@@ -70,49 +100,243 @@ export default function ServiceResponse({
   const { num, qty, heading } = serviceFormat(locale, label, plan.day);
   const money = (v: number) =>
     new Intl.NumberFormat(locale, { style: 'currency', currency: plan.currency || 'ILS' }).format(v);
+  const allLabel = label('allDishes') + ' (' + list.length + ')';
+  const describe = (d: ServiceDish) =>
+    num(d.quantity) + ' × ' + d.name + (d.variant ? ' · ' + d.variant : '');
   const basis =
-    plan.basis === 'forecast'
-      ? label('forecast').replace('{n}', String(plan.days ?? 0))
-      : plan.basis === 'service'
-        ? label('booked') + ' · ' + (plan.orders ?? 0)
-        : plan.basis === 'combined'
+    service.basis === 'forecast'
+      ? label('forecast').replace('{n}', String(service.days ?? 0))
+      : service.basis === 'service'
+        ? label('booked') + ' · ' + (service.orders ?? 0)
+        : service.basis === 'combined'
           ? label('combined')
           : label('simulation');
-  function changeView(v: View) {
-    setView(v);
+  const [step, setStep] = useState(0);
+  const stepAnchor = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState<{ id: number; step: number }>();
+  const [undo, setUndo] = useState<number>();
+  const [remaining, setRemaining] = useState(false);
+  const [pending, setPending] = useState<number>();
+  const [answer, setAnswer] = useState('');
+  const [asked, setAsked] = useState('');
+  const [explain, setExplain] = useState(false);
+  const work = useRef<HTMLDivElement>(null);
+  const selector = useRef<HTMLDivElement>(null);
+  const active = view === 'prep' ? tasks.find((p) => p.id === detail) : undefined;
+  const outstanding = tasks.filter((p) => !done.includes('p' + p.id));
+  const resumable = outstanding.find((p) => p.id === paused?.id);
+  const quickCount = dish ? nextPortions(dish.quantity) : 0;
+  const checked = (p: ServiceNeed) => done.includes('p' + p.id);
+  const visibleTasks = remaining ? outstanding : tasks;
+  const visibleRaw = remaining ? raw.filter((p) => !done.includes('s' + p.id)) : raw;
+  const scroll = (ref: RefObject<HTMLElement | null>) =>
+    requestAnimationFrame(() => ref.current?.scrollIntoView({ block: 'start' }));
+  function closeGuide() {
     open(0);
+    setStep(0);
+    setUndo(undefined);
+    setExplain(false);
+    setPending(undefined);
+    setAnswer('');
+    setAsked('');
+  }
+  function changeView(v: View, reset = false) {
+    if (reset) setPaused(undefined);
+    else if (active) setPaused({ id: active.id, step });
+    setView(v);
+    closeGuide();
     setConfirm(0);
     notify('');
   }
-  async function scale(n: number) {
+  function guide(p: ServiceNeed, fromPrompt = false) {
+    const resume = p.id === resumable?.id ? (paused?.step ?? 0) : 0;
+    changeView('prep', true);
+    open(p.id);
+    setStep(resume);
+    if (fromPrompt) setAnswer(label(duration(p) > 0 ? 'startLong' : 'startDefault'));
+    scroll(resume && !fromPrompt ? stepAnchor : work);
+  }
+  const duration = (p: ServiceNeed) => p.minutes || p.steps?.reduce((v, s) => v + (s.minutes || 0), 0) || 0;
+  function finish(p: ServiceNeed) {
+    if (busy) return;
+    const id = 'p' + p.id;
+    const completed = done.includes(id);
+    const left = outstanding.filter((x) => x.id !== p.id);
+    const next = left.find((x) => tasks.indexOf(x) > tasks.indexOf(p)) ?? left[0];
+    setChecks((prev) => ({ ...prev, [index]: completed ? done.filter((k) => k !== id) : [...done, id] }));
+    closeGuide();
+    if (!completed) {
+      setUndo(p.id);
+      if (next) open(next.id);
+    }
+    scroll(work);
+  }
+  function revert() {
+    const previous = tasks.find((p) => p.id === undo);
+    if (!previous) return;
+    setChecks((prev) => ({ ...prev, [index]: done.filter((k) => k !== 'p' + previous.id) }));
+    guide(previous);
+    setStep(Math.max(0, (previous.steps?.length ?? 0) - 1));
+  }
+  async function recalculate(rows: ServiceDish[]) {
+    const next = await previewService(restaurantId, undefined, { ...service, dishes: rows });
+    if (next.status !== 'ok' || !next.plan || !matchesPortions(next.plan, service.day, rows))
+      throw new Error('Unexpected service preview');
+    return next.plan;
+  }
+  async function selectDish(i: number, prompt = '', applyPending = true): Promise<void> {
+    if (busy || unresolved) return;
+    if (applyPending && pending && i >= 0) return scale(pending, i, asked);
     setEdit(false);
-    if (busy || !Number.isSafeInteger(n) || n < 1 || n > 1000000 || dish.quantity === n) return;
+    if (i === index) {
+      setPending(undefined);
+      setAsked('');
+      if (prompt) {
+        changeView('prep');
+        setRemaining(false);
+        setAsked(prompt);
+        scroll(selector);
+      }
+      return;
+    }
     lock(true);
     notify('');
     try {
-      const next = await previewService(restaurantId, undefined, {
-        ...plan,
-        dishes: dishes.map((d, i) => (i === index ? { ...d, quantity: n } : d)),
-      });
-      const edited = next.plan?.dishes?.[index];
-      if (
-        !edited ||
-        !next.plan ||
-        next.status !== 'ok' ||
-        next.plan.dishes?.length !== dishes.length ||
-        edited.item_id !== dish.item_id ||
-        edited.quantity !== n
-      )
-        throw Error();
-      onChange(next.plan);
-      check([]);
-      setConfirm(0);
+      const next = i === -1 ? null : await recalculate([list[i]]);
+      setSelection(next ? { index: i, plan: next } : null);
+      changeView(prompt ? 'prep' : view, true);
+      setRemaining(false);
+      setAsked(prompt);
+      if (prompt) scroll(selector);
+    } catch {
+      notify('error');
+    } finally {
+      lock(false);
+    }
+  }
+  async function scale(n: number, target = many ? index : 0, prompt = ''): Promise<void> {
+    setEdit(false);
+    if (busy || unresolved || !Number.isSafeInteger(n) || n < 1 || n > 1000000 || !list[target]) return;
+    const old = list[target];
+    if (old.quantity === n) {
+      setPending(undefined);
+      if (many && target !== index) return selectDish(target, prompt, false);
+      setAsked(prompt);
+      if (prompt) scroll(selector);
+      return;
+    }
+    lock(true);
+    notify('');
+    const rows = list.map((d, i) => (i === target ? { ...d, quantity: n } : d));
+    try {
+      // The selected dish and the shared stock must change together.
+      const [next, focused] = await Promise.all([
+        recalculate(rows),
+        many ? recalculate([rows[target]]) : null,
+      ]);
+      onChange(next);
+      setSelection(focused ? { index: target, plan: focused } : null);
+      setChecks((prev) => ({ ...prev, [-1]: [], [target]: [] }));
+      setDrafts((prev) => ({ ...prev, [-1]: [], [target]: [] }));
+      changeView(target !== index && many ? 'prep' : view, true);
+      setRemaining(false);
+      if (prompt) {
+        setAsked(prompt);
+        setAnswer(
+          label('lastChange')
+            .replace('{name}', old.name)
+            .replace('{old}', num(old.quantity))
+            .replace('{n}', num(n)),
+        );
+        scroll(selector);
+      }
     } catch {
       notify('retryQty');
     } finally {
       lock(false);
     }
   }
+  function ask(cmd: ServicePrompt, prompt = '') {
+    if (busy || unresolved) return;
+    const action = cmd.action;
+    if (action === 'portion' && cmd.quantity) {
+      const target = cmd.target ?? (many ? index : 0);
+      if (target < 0) {
+        changeView('prep');
+        setAsked(prompt);
+        setPending(cmd.quantity);
+        scroll(selector);
+      } else void scale(cmd.quantity, target, prompt);
+      return;
+    }
+    if (action === 'all' || action === 'select') {
+      void selectDish(many ? (cmd.target ?? -1) : -1, prompt);
+      return;
+    }
+    if (action === 'explain' && active) {
+      setExplain((v) => !v);
+      setAnswer('');
+      setAsked('');
+      scroll(work);
+      return;
+    }
+    if (action === 'resume' && resumable) {
+      guide(resumable);
+      return;
+    }
+    if (action === 'start' && outstanding.length) {
+      const first = outstanding.reduce((a, b) => (duration(b) > duration(a) ? b : a));
+      guide(first, true);
+    } else {
+      changeView(action === 'buy' || action === 'budget' ? 'buy' : action === 'recipe' ? 'recipe' : 'prep');
+      if (action === 'list') setRemaining(false);
+      if (action === 'remaining' || action === 'start') setRemaining(true);
+      if (action === 'budget') {
+        const complete =
+          !gaps.length && (!buy.length || (!!plan.currency && buy.every((s) => (s.cost ?? 0) > 0)));
+        setAnswer(
+          !complete
+            ? label('noEstimate')
+            : !buy.length
+              ? label('nothingToBuy')
+              : label('budget') + ' · ' + money(buy.reduce((sum, s) => sum + s.cost!, 0)),
+        );
+      }
+      if (action === 'explain') setAnswer(basis);
+      scroll(work);
+    }
+    setAsked(prompt);
+  }
+  useImperativeHandle(followUp, () => ({
+    submit(text: string) {
+      const cmd = servicePrompt(text, list);
+      if (!cmd || !list.length || unresolved || (cmd.action === 'resume' && !resumable)) return false;
+      if (busy) return 'busy';
+      ask(cmd, text);
+      return true;
+    },
+  }));
+  const suggestions: [ServiceAction, string][] = [];
+  if (active) suggestions.push(['explain', label('stepPrompt')]);
+  else if (resumable) suggestions.push(['resume', label('resumePrep')]);
+  else if (view === 'prep' && outstanding.length) suggestions.push(['start', label('startPrep')]);
+  if (quickCount > 0 && quickCount <= 1000000)
+    suggestions.push(['portion', label('anotherCount').replace('{n}', String(quickCount))]);
+  if (!active && view === 'prep' && done.length)
+    suggestions.push([
+      remaining ? 'list' : 'remaining',
+      label(remaining ? 'showEverything' : 'remainingOnly'),
+    ]);
+  if (view !== 'buy') suggestions.push(['buy', label('buyPrompt')]);
+  else suggestions.push(['budget', label('budgetPrompt')], ['list', label('back')]);
+  if (many && !all) suggestions.push(['all', label('otherDishes')]);
+
+  const ready = (p: ServiceNeed) =>
+    locale === 'fr' && (p.unit === 'unit' || p.unit === 'units')
+      ? p.available > 1
+        ? 'déjà prêtes'
+        : 'déjà prête'
+      : label('ready');
   const taskKey = (v: ServiceNeed, prep: boolean) => (prep ? 'p' : 's') + v.id;
   const renderSteps = (item: ServiceRecipe) => (
     <>
@@ -140,6 +364,100 @@ export default function ServiceResponse({
       {item.notes && <small>{item.notes}</small>}
     </>
   );
+  const ingredients = (p: ServiceNeed) =>
+    p.ingredients?.map((a, i) => (
+      <div className="split" key={i}>
+        <span>{a.name}</span>
+        <span className="qty">{qty(a.amount * p.missing, a.unit, !!a.prep_id)}</span>
+      </div>
+    ));
+  function guided(p: ServiceNeed) {
+    const steps = p.steps ?? [],
+      current = steps[step];
+    const position = (key: string, i: number, n: number) =>
+      label(key).replace('{i}', String(i)).replace('{n}', String(n));
+    const next =
+      outstanding.find((x) => tasks.indexOf(x) > tasks.indexOf(p)) ?? outstanding.find((x) => x.id !== p.id);
+    const more = step + 1 < steps.length;
+    const move = (n: number) => {
+      setStep(n);
+      scroll(stepAnchor);
+    };
+    return (
+      <section className="fs-guide">
+        <div className="split">
+          <small>{position('taskPosition', tasks.indexOf(p) + 1, tasks.length)}</small>
+          <button
+            className="fs-link"
+            onClick={() => {
+              changeView('prep');
+              scroll(work);
+            }}
+          >
+            {label('list')}
+          </button>
+        </div>
+        <h3>{p.name}</h3>
+        <div className="fs-total">{qty(p.missing, p.unit, true)}</div>
+        {!explain ? (
+          <small>
+            {qty(p.available, p.unit, true)} {ready(p)} · {label('estimated')} {qty(p.required, p.unit, true)}
+          </small>
+        ) : (
+          <div className="fs-reason">
+            {label('estimated')} · {qty(p.required, p.unit, true)}
+            <br />
+            {label('stock')} · {qty(p.available, p.unit, true)}
+            <br />
+            {label('net')} · {qty(p.missing, p.unit, true)}
+            {p.unit === 'unit' && p.missing > p.required - p.available + 0.000001 && (
+              <small>{label('roundUp')}</small>
+            )}
+          </div>
+        )}
+        {p.ingredients?.length ? (
+          <div className="detail">{ingredients(p)}</div>
+        ) : (
+          <small>{label('batch')}</small>
+        )}
+        {current ? (
+          <div ref={stepAnchor} className="fs-step">
+            <small>
+              {position('stepPosition', step + 1, steps.length)}
+              {current.minutes ? ' · ' + current.minutes + ' min' : ''}
+            </small>
+            <progress max={steps.length} value={step + 1} aria-label={label('instructions')} />
+            {photo(current.image_url) && (
+              <Image
+                alt=""
+                unoptimized
+                width={86}
+                height={86}
+                src={current.image_url!}
+                referrerPolicy="no-referrer"
+              />
+            )}
+            <div>{current.text}</div>
+          </div>
+        ) : (
+          <small>{label('missingSteps')}</small>
+        )}
+        {p.notes && <small>{p.notes}</small>}
+        <div className="fs-controls">
+          {step > 0 && (
+            <button aria-label={label('prevStep')} onClick={() => move(step - 1)}>
+              <ArrowLeft size={21} />
+            </button>
+          )}
+          <button className="fs-next" disabled={busy} onClick={() => (more ? move(step + 1) : finish(p))}>
+            {label(more ? 'nextStep' : checked(p) ? 'undoTask' : next ? 'completeNext' : 'completeTask')}
+            {more ? <ArrowRight size={18} /> : <Check size={18} />}
+          </button>
+        </div>
+        <small>{label('simOnly')}</small>
+      </section>
+    );
+  }
   function breakdown(id: number) {
     const p = preps.find((x) => x.id === id);
     if (!p || detail !== p.id) return null;
@@ -149,15 +467,14 @@ export default function ServiceResponse({
           {p.name} · {qty(p.missing, p.unit, true)} {label('todo')}
         </strong>
         <small>
-          {label('estimated')} · {qty(p.required, p.unit, true)} · {qty(p.available, p.unit, true)}{' '}
-          {label('ready')}
+          {label('estimated')} · {qty(p.required, p.unit, true)} · {qty(p.available, p.unit, true)} {ready(p)}
         </small>
-        {p.ingredients?.map((a, i) => (
-          <div className="split" key={i}>
-            <span>{a.name}</span>
-            <span className="qty">{qty(a.amount * p.missing, a.unit, !!a.prep_id)}</span>
-          </div>
-        ))}
+        {ingredients(p)}
+        {p.missing > 0 && (
+          <button disabled={busy} className="fs-link" onClick={() => guide(p)}>
+            {label(resumable?.id === p.id ? 'resumePrep' : 'guide')}
+          </button>
+        )}
         {renderSteps(p)}
       </div>
     );
@@ -166,14 +483,8 @@ export default function ServiceResponse({
     const key = taskKey(v, prep);
     const name = prep ? v.name : label('reserve') + ' ' + v.name;
     const rawQty = (v1: number) => (v.unit === 'unit' ? num(v1) : qty(v1, v.unit));
-    const ready =
-      locale === 'fr' && v.unit === 'unit'
-        ? v.available > 1
-          ? 'déjà prêtes'
-          : 'déjà prête'
-        : label('ready');
     const sub = prep
-      ? [qty(v.available, v.unit, true) + ' ' + ready, v.minutes ? v.minutes + ' min' : '']
+      ? [qty(v.available, v.unit, true) + ' ' + ready(v), v.minutes ? v.minutes + ' min' : '']
           .filter(Boolean)
           .join(' · ')
       : v.missing || v.incoming
@@ -206,23 +517,21 @@ export default function ServiceResponse({
               type="checkbox"
               checked={done.includes(key)}
               onChange={() =>
-                check((state) => (state.includes(key) ? state.filter((k) => k !== key) : [...state, key]))
+                setChecks((old) => ({
+                  ...old,
+                  [index]: done.includes(key) ? done.filter((k) => k !== key) : [...done, key],
+                }))
               }
             />
           </label>
           {prep ? (
-            <button
-              className="split"
-              aria-expanded={detail === v.id}
-              onClick={() => open(detail === v.id ? 0 : v.id)}
-            >
+            <button className="split" onClick={() => guide(v)}>
               {content}
             </button>
           ) : (
             <div className="split">{content}</div>
           )}
         </div>
-        {prep && breakdown(v.id)}
       </div>
     );
   }
@@ -239,6 +548,7 @@ export default function ServiceResponse({
     </button>
   );
   async function draft(id: number, rows: ServiceNeed[]) {
+    if (busy || saved.includes(id)) return;
     if (confirm !== id) {
       setConfirm(id);
       return;
@@ -256,7 +566,7 @@ export default function ServiceResponse({
           price_per_unit: s.cost! / take(s),
         })),
       });
-      remember((list) => [...list, id]);
+      setDrafts((old) => ({ ...old, [index]: [...saved, id] }));
       setConfirm(0);
     } catch {
       notify('status');
@@ -331,46 +641,68 @@ export default function ServiceResponse({
       <tbody>{body}</tbody>
     </table>
   );
-  const delta = dish?.quantity >= 50 ? 10 : 1;
+  const identity = (
+    <>
+      <span className="pic">
+        {dish && photo(dish.image_url) ? (
+          <Image
+            alt=""
+            width={60}
+            height={60}
+            unoptimized
+            src={dish.image_url!}
+            referrerPolicy="no-referrer"
+          />
+        ) : (
+          <Utensils size={24} />
+        )}
+      </span>
+      <span className="name">
+        <strong>{dish ? describe(dish) : allLabel}</strong>
+        <small>{label(!many ? 'count' : dish ? 'scopeOnly' : 'chooseDish')}</small>
+      </span>
+    </>
+  );
+  const delta = dish && dish.quantity >= 50 ? 10 : 1;
   return (
     <div className="foody-service" dir={direction}>
       <article dir={direction} className={'foody-message' + (large ? ' kitchen' : '')} aria-busy={busy}>
-        <header>
-          <svg viewBox="0 0 28 26" width="24" height="23" aria-hidden>
-            <path
-              fill="currentColor"
-              d="M1 15V8a7 7 0 017-7h20l-3.5 6H10a3 3 0 00-3 3v2Zm22-6v7a7 7 0 01-7 7H1l3.5-6H14a3 3 0 003-3v-2Z"
-            />
-          </svg>
-          <span className="wordmark">
-            foody <b>AI</b>
-          </span>
-          <span className="store">{plan.venue}</span>
-        </header>
         <div className="question" dir="auto">
           {question}
         </div>
         <h2>{heading}</h2>
         <div className="context">{basis}</div>
-        {dish && (
-          <div className="dish">
-            <div className="pic">
-              {photo(dish.image_url) ? (
-                <Image
-                  alt=""
-                  width={60}
-                  height={60}
-                  unoptimized
-                  src={dish.image_url!}
-                  referrerPolicy="no-referrer"
-                />
-              ) : (
-                <Utensils size={24} />
-              )}
-            </div>
-            <div className="name">
-              {edit ? (
+        {list.length > 0 && (
+          <div className="dish" ref={selector}>
+            {many ? (
+              <label className="choose-dish">
+                {identity}
+                <ChevronDown size={20} aria-hidden />
+                <select
+                  aria-label={label('plates')}
+                  value={index}
+                  disabled={busy || unresolved}
+                  onChange={(e) => void selectDish(Number(e.target.value))}
+                >
+                  <option value={-1}>{allLabel}</option>
+                  {list.map((d, i) => (
+                    <option key={i} value={i}>
+                      {describe(d)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              dish && (
+                <button className="choose-dish" disabled={busy || unresolved} onClick={() => setEdit(true)}>
+                  {identity}
+                </button>
+              )
+            )}
+            {dish &&
+              (edit ? (
                 <form
+                  className="name count-edit"
                   onSubmit={(e) => {
                     e.preventDefault();
                     void scale(Number(new FormData(e.currentTarget).get('count')));
@@ -392,64 +724,94 @@ export default function ServiceResponse({
                   />
                 </form>
               ) : (
-                <button disabled={busy || unresolved} onClick={() => setEdit(true)}>
-                  <span>{num(dish.quantity)}</span> × {dish.name}
-                  {dish.variant ? ' · ' + dish.variant : ''}
-                </button>
-              )}
-              {dishes.length > 1 ? (
-                <select
-                  aria-label={label('plates')}
-                  value={index}
-                  disabled={busy}
-                  onChange={(e) => {
-                    setIndex(Number(e.target.value));
-                    open(0);
-                    setConfirm(0);
-                  }}
-                >
-                  {dishes.map((d, i) => (
-                    <option key={i} value={i}>
-                      {i === index
-                        ? label('plates') + ' (' + dishes.length + ')'
-                        : d.quantity + ' × ' + d.name + (d.variant ? ' · ' + d.variant : '')}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <small>{label('count')}</small>
-              )}
-            </div>
-            <div className="adjust">
-              <button
-                disabled={busy || unresolved || dish.quantity <= 1}
-                aria-label={label('less')}
-                onClick={() => void scale(Math.max(1, dish.quantity - delta))}
-              >
-                −
+                <div className={'adjust' + (many ? ' with-edit' : '')}>
+                  <button
+                    disabled={busy || unresolved || dish.quantity <= 1}
+                    aria-label={label('less')}
+                    onClick={() => void scale(Math.max(1, dish.quantity - delta))}
+                  >
+                    −
+                  </button>
+                  {many && (
+                    <button
+                      disabled={busy || unresolved}
+                      aria-label={label('count')}
+                      onClick={() => setEdit(true)}
+                    >
+                      <Pencil size={16} aria-hidden />
+                    </button>
+                  )}
+                  <button
+                    disabled={busy || unresolved || dish.quantity >= 1000000}
+                    className="fs-plus"
+                    aria-label={label('more')}
+                    onClick={() => void scale(Math.min(1000000, dish.quantity + delta))}
+                  >
+                    +
+                  </button>
+                </div>
+              ))}
+          </div>
+        )}
+        {pending && (
+          <div role="status" className="fs-reason">
+            {label('pendingDish').replace('{n}', String(pending))}
+          </div>
+        )}
+        {many && all && !unresolved && (
+          <div className="fs-chips" role="group" aria-label={label('chooseDish')}>
+            {list.slice(0, 6).map((d, i) => (
+              <button key={i} disabled={busy} onClick={() => void selectDish(i)}>
+                {d.name}
+                {d.variant ? ' · ' + d.variant : ''} × {num(d.quantity)}
               </button>
-              <button
-                disabled={busy || unresolved || dish.quantity >= 1000000}
-                className="fs-plus"
-                aria-label={label('more')}
-                onClick={() => void scale(dish.quantity + delta)}
-              >
-                +
-              </button>
-            </div>
+            ))}
           </div>
         )}
         <div ref={tabs} className="switcher" role="group" aria-label={label('plan')}>
           {(['prep', 'recipe', 'buy'] as const).map((v) => (
-            <button key={v} aria-pressed={view === v} disabled={!dish} onClick={() => changeView(v)}>
+            <button key={v} aria-pressed={view === v} disabled={!list.length} onClick={() => changeView(v)}>
               {label(v)}
             </button>
           ))}
         </div>
-        <div role="status">{busy ? label('loading') : feedback && label(feedback)}</div>
-        {!dish && !gaps.length && <p className="notice">{label('nodata')}</p>}
+        <div className="fs-anchor" ref={work} />
+        {!!list.length && !unresolved && (
+          <div
+            key={active ? 'guide' : view}
+            className="fs-chips fs-questions"
+            role="group"
+            aria-label={label('quick')}
+          >
+            {suggestions.map(([action, text]) => (
+              <button
+                disabled={busy}
+                key={action}
+                onClick={() => ask({ action, quantity: quickCount }, action === 'portion' ? text : '')}
+              >
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
+        <div role="status">
+          {busy ? label('loading') : feedback && label(feedback)}
+          {!busy && asked && <small dir="auto">{asked}</small>}
+          {!busy && answer && <div className="fs-reason">{answer}</div>}
+        </div>
+        {undo !== undefined && (
+          <div className="split fs-undo">
+            <small>
+              {label('marked')} · {tasks.find((p) => p.id === undo)?.name}
+            </small>
+            <button disabled={busy} className="fs-link" onClick={revert}>
+              {label('undoTask')}
+            </button>
+          </div>
+        )}
+        {!list.length && !gaps.length && <p className="notice">{label('nodata')}</p>}
         {!!gaps.length && (
-          <details className="notice" open={!dish || unresolved}>
+          <details className="notice" open={!list.length || unresolved}>
             <summary>
               {label('review')} ({gaps.length})
             </summary>
@@ -462,7 +824,8 @@ export default function ServiceResponse({
             </ul>
           </details>
         )}
-        {view === 'prep' && (
+        {active && guided(active)}
+        {view === 'prep' && !active && (
           <>
             <div className="subtitle">
               <h3>{label('before')}</h3>
@@ -470,19 +833,46 @@ export default function ServiceResponse({
                 {done.length} {label('of')} {count}
               </span>
             </div>
-            {!count && !!dish && !gaps.length && <small>{label('empty')}</small>}
-            {stations.map((station) => (
-              <div key={station || ''}>
-                {station && stations.length > 1 && <div className="caption">{station}</div>}
-                {tasks.filter((p) => p.category === station).map((p) => task(p, true))}
-              </div>
-            ))}
-            {raw.map((p) => task(p, false))}
+            {!count && !!list.length && !gaps.length && <small>{label('empty')}</small>}
+            {remaining && count > 0 && !visibleTasks.length && !visibleRaw.length && (
+              <small>{label('allDone')}</small>
+            )}
+            {stations
+              .filter((station) => visibleTasks.some((p) => p.category === station))
+              .map((station) => (
+                <div key={station || ''}>
+                  {station && stations.length > 1 && <div className="caption">{station}</div>}
+                  {visibleTasks.filter((p) => p.category === station).map((p) => task(p, true))}
+                </div>
+              ))}
+            {visibleRaw.map((p) => task(p, false))}
             {buy.length
               ? jump('buy', label('shopping') + ' (' + buy.length + ')')
-              : dish && jump('recipe', label('view'))}
+              : !!list.length && jump('recipe', label(all ? 'plates' : 'view'))}
           </>
         )}
+        {view === 'recipe' &&
+          all &&
+          list.map((d, i) => (
+            <button
+              className="plate-row"
+              key={i}
+              disabled={busy || unresolved}
+              onClick={() => void selectDish(i)}
+            >
+              {photo(d.image_url) && (
+                <Image
+                  alt=""
+                  width={42}
+                  height={42}
+                  unoptimized
+                  src={d.image_url!}
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              {describe(d)}
+            </button>
+          ))}
         {view === 'recipe' && dish && (
           <>
             <div className="subtitle">
@@ -532,7 +922,7 @@ export default function ServiceResponse({
             <div className="subtitle">
               <h3>{label('order')}</h3>
             </div>
-            {!buy.length && !!dish && !gaps.length && <small>{label('enough')}</small>}
+            {!buy.length && !!list.length && !gaps.length && !answer && <small>{label('enough')}</small>}
             {groups.map((group) => {
               const rows = buy.filter((v) => (v.supplier_id || v.supplier) === group),
                 first = rows[0];

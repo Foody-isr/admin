@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "683aa55cb17beeeac7cabb34f567a4deb783f7da",
-  "documentationRevision": "1d8860e7d2cd766e97f7ca46bc8744b7f8cc11f3182f0a49da1265e63e9b16c0",
+  "documentationRef": "cdf4dfd8246bf7faa406af4d6a19bb3d2298bf52",
+  "documentationRevision": "448def86149d87b30532b5f6bbf9da6d20b44b517bba3309be65b2b0a7e9b32f",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -2064,15 +2064,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/analytics/business-assistant.mdx",
-          "sha256": "3f53f237a8b6b0687c906686c78e7ef52cfbcb0133bee4f2e28585edee2b9e48"
+          "sha256": "b88b0075d5faf860014e5fa3c716bfd611404b26214c9939cbccfa2e3087ecd6"
         },
         "fr": {
           "path": "src/content/help/fr/analytics/business-assistant.mdx",
-          "sha256": "4d0161ff6b0a84406247c958ad8f2dd1cce3482418f4aabc792268380f49085f"
+          "sha256": "da8d383e41f2bc10f52fb28bc3510feef8ea50ea7ee1a9632dee2d316e7de3c6"
         },
         "he": {
           "path": "src/content/help/he/analytics/business-assistant.mdx",
-          "sha256": "a87afee232e2e5fb460e90ebe62bf3e88d2168fc32a3d28b9590ae93b5c120af"
+          "sha256": "34e79666e898c459a3764b9282a3b068b1b1932b08234c570b0f6b7140c93554"
         }
       }
     },
@@ -2387,15 +2387,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/owner-assistant.md",
-          "sha256": "a9a94f9830ad56ffc66cca021e218495ea31a93896d772fcacf5df714a09e0c0"
+          "sha256": "31f64d2d88c0ed17bf12e3f180382eb5289f5915e860f5fa2b4321ea68e5e0dc"
         },
         "fr": {
           "path": "docs/help/internal/fr/owner-assistant.md",
-          "sha256": "3baa29e5dbf269e4b47fce3b07dd0ac50d6ea1f1887efee751c77d3366ed94e4"
+          "sha256": "c0a5322a5b43dbec6ec98767bcc2767a97520126fd8f3878a2091e29506c8adf"
         },
         "he": {
           "path": "docs/help/internal/he/owner-assistant.md",
-          "sha256": "1bfb47cd424c87528e6c9ecc95a2ca1f1ace28df84daf6dff79c55f25a71577e"
+          "sha256": "ef1ad6ccbc301c76c94e59ce743fa013f6366e2257ffa89f98254dc497460afe"
         }
       }
     },
@@ -4332,7 +4332,7 @@
       ]
     },
     "src/components/ai/AiChat.tsx": {
-      "sha256": "29e008b7d0b3042affaedd8127e3a3de9ea38940a562a98214f9ff4af0e79407",
+      "sha256": "0a846d2a9098c742cc6821d676de802d66a4f9ae8588247660ab0467f114102a",
       "features": [
         "business-ai"
       ]
@@ -4356,7 +4356,7 @@
       ]
     },
     "src/components/ai/ServicePlan.tsx": {
-      "sha256": "70142ab5ea0b098dc233ed0700e0f354b1c891d92d9c734bf4f0d0c14993b266",
+      "sha256": "c7b515253f1ca02e991dbd3c427659a7d2690fad761fcd83eb5135c211919a3f",
       "features": [
         "business-ai"
       ]
@@ -4368,7 +4368,7 @@
       ]
     },
     "src/components/ai/service.css": {
-      "sha256": "47119fcae4d6b59a09215589be777accf484c7508b46babf3f19ee02b99f2163",
+      "sha256": "bf663b631ce78a108a1d02923ff02d5e5a40969d5f69f947f73a07a5df16664f",
       "features": [
         "business-ai"
       ]
@@ -8318,14 +8318,14 @@
       ]
     },
     "src/lib/service-plan-i18n.ts": {
-      "sha256": "888269555f442826bd8a2b950bf936f2b2f08f140c94327cf5a5cc0f44580720",
+      "sha256": "528535e82efe1571d51d68a2b1fd0916cda6d18c98874a51e1ad6b566f7f4f05",
       "features": [
         "shared-runtime",
         "business-ai"
       ]
     },
     "src/lib/service-plan.ts": {
-      "sha256": "f73dd2ff321d01fd94874e45b10215b4ea15100ec8970901ab8b11fdd0e15a14",
+      "sha256": "9314049ac196b3ef9821d43998541d014e02a1de0303851b9232a6d650d73bb5",
       "features": [
         "shared-runtime",
         "business-ai"
@@ -16691,7 +16691,8 @@
         "send"
       ],
       "actions": [
-        "handleSubmit"
+        "handleSubmit",
+        "handled"
       ]
     },
     {
@@ -16734,7 +16735,9 @@
         "plan_"
       ],
       "actions": [
-        "print"
+        "closeGuide",
+        "print",
+        "saved"
       ]
     },
     {
