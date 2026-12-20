@@ -37,7 +37,6 @@
 .foody-service [hidden] {
   display: none !important;
 }
-.foody-service header,
 .foody-service .dish,
 .foody-service .adjust,
 .foody-service .subtitle,
@@ -45,29 +44,6 @@
 .foody-service .split {
   display: flex;
   align-items: center;
-}
-.foody-service header {
-  gap: 4px;
-  margin-bottom: 22px;
-}
-.foody-service .wordmark {
-  font-weight: 450;
-  letter-spacing: -1px;
-  font-size: 23px;
-  line-height: 1;
-}
-.foody-service .wordmark b {
-  font-size: 18px;
-  letter-spacing: -0.5px;
-}
-.foody-service .store {
-  color: var(--fs-muted);
-  font-size: 14px;
-  margin: 3px 0 0 7px;
-  padding-left: 11px;
-  border-left: 1px solid var(--fs-rule);
-  line-height: 1.2;
-  font-weight: 550;
 }
 .foody-service .question {
   margin: 0 0 23px auto;
@@ -392,31 +368,12 @@
   --fs-font: 18px;
   --fs-space: 19px;
 }
-.foody-service .name select {
-  display: block;
-  width: 100%;
-  text-overflow: ellipsis;
-  background: var(--fs-paper);
-  color: var(--fs-muted);
-  margin-top: 4px;
-  font-size: 0.86em;
-}
 .foody-service .name input {
   color: inherit;
   background: var(--fs-plate);
   width: 90px;
   padding: 4px;
   font: inherit;
-}
-.foody-service .name button {
-  display: block;
-  text-align: start;
-  font-size: 1.1em;
-  line-height: 1.14;
-  min-height: 0;
-  font-weight: 660;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
 }
 .foody-service .task-title,
 .foody-service td,
@@ -564,14 +521,6 @@
   padding-inline-end: 7px;
   color: var(--fs-muted);
 }
-.foody-service [dir='rtl'] .store {
-  border-left: 0;
-  padding-left: 0;
-  margin-left: 0;
-  padding-right: 11px;
-  border-right: 1px solid var(--fs-rule);
-  margin-right: 7px;
-}
 .foody-service [dir='rtl'] .question {
   margin-inline-start: auto;
   margin-inline-end: 0;
@@ -581,19 +530,175 @@
 }
 .foody-service .question,
 .foody-service .name,
-.foody-service .store,
 .foody-service th {
   overflow-wrap: anywhere;
 }
-.foody-service .foody-message .name button:focus-visible {
+.foody-service .choose-dish,
+.foody-service .plate-row {
+  display: flex;
+  align-items: center;
+  text-align: start;
+  gap: 10px;
+  min-width: 0;
+}
+.foody-service .choose-dish {
+  flex: 1;
+  position: relative;
+  border-radius: 13px;
+}
+.foody-service .choose-dish:focus-within {
   outline: 2px solid var(--fs-blue);
   outline-offset: 3px;
 }
-.foody-service .foody-message .prep-row label {
-  min-width: 36px;
+.foody-service .choose-dish select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
-@container (max-width:375px) {
-  .foody-service .foody-message .name button {
-    font-size: 1em;
+.foody-service .plate-row {
+  width: 100%;
+  padding-block: 12px;
+  border-bottom: 1px solid var(--fs-rule);
+  overflow-wrap: anywhere;
+}
+.foody-service .plate-row img {
+  border-radius: 9px;
+  object-fit: cover;
+  aspect-ratio: 1;
+}
+.foody-service .with-edit:before {
+  display: none;
+}
+.foody-service .adjust svg {
+  margin: auto;
+}
+.foody-service .count-edit {
+  flex: none;
+}
+@container (max-width: 405px) {
+  .foody-service .dish:has(.with-edit),
+  .foody-service .dish:has(.count-edit) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
+  .foody-service .dish:has(.with-edit) .choose-dish,
+  .foody-service .dish:has(.count-edit) .choose-dish {
+    flex-basis: 100%;
+  }
+}
+
+.foody-service .fs-chips {
+  scroll-snap-type: x proximity;
+  overscroll-behavior-inline: contain;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 1px;
+  scrollbar-width: thin;
+}
+.foody-service .fs-chips button {
+  scroll-snap-align: start;
+  min-height: 44px;
+  flex: none;
+  font-size: 0.875em;
+  font-weight: 560;
+  border-radius: 30px;
+  padding: 8px 14px;
+  background: var(--fs-plate);
+  text-align: center;
+}
+.foody-service .fs-questions {
+  margin: 10px 0;
+}
+.foody-service .fs-questions button {
+  background: var(--fs-paper);
+  border: 1px solid var(--fs-rule);
+}
+.foody-service .fs-anchor,
+.foody-service .dish {
+  scroll-margin-block-start: 10px;
+}
+.foody-service .fs-guide > .split,
+.foody-service .fs-undo {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  align-items: center;
+}
+.foody-service .fs-link {
+  min-height: 44px;
+  max-width: 100%;
+  font-size: 0.89em;
+  font-weight: 600;
+  color: var(--fs-blue);
+  flex-shrink: 0;
+}
+.foody-service .fs-guide {
+  padding-block: 4px 10px;
+}
+.foody-service .fs-guide h3 {
+  font-size: 1.42em;
+  margin-top: 10px;
+}
+.foody-service .fs-total {
+  font-size: 1.9em;
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 1.3;
+}
+.foody-service .fs-step {
+  scroll-margin-block-start: 16px;
+  margin-block: 15px;
+  overflow-wrap: anywhere;
+}
+.foody-service .fs-step img {
+  float: inline-end;
+  border-radius: 10px;
+  object-fit: cover;
+  margin-inline-start: 10px;
+}
+.foody-service .fs-step progress {
+  accent-color: var(--fs-ink);
+  width: 100%;
+  height: 6px;
+  margin: 5px 0 10px;
+  display: block;
+}
+.foody-service .fs-reason {
+  padding-block: 9px;
+  font-weight: 550;
+  font-size: 0.94em;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+}
+.foody-service .fs-controls {
+  display: flex;
+  gap: 8px;
+  clear: both;
+  margin-block: 18px 8px;
+}
+.foody-service .fs-controls button {
+  border-radius: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 48px;
+  min-height: 50px;
+  background: var(--fs-plate);
+}
+.foody-service .fs-controls .fs-next {
+  background: var(--fs-ink);
+  color: var(--fs-paper);
+  font-weight: 620;
+  padding: 10px 14px;
+  flex: 1;
+  text-align: center;
+}
+.foody-service [dir='rtl'] .fs-controls svg:not(.lucide-check) {
+  transform: scaleX(-1);
 }

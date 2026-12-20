@@ -4,7 +4,7 @@ import { useRef, useEffect, FormEvent } from 'react';
 import { useAi } from '@/lib/ai-context';
 import { useI18n } from '@/lib/i18n';
 import AiMessage from './AiMessage';
-import ServiceResponse from './ServicePlan';
+import ServiceResponse, { type PlanFollowUp } from './ServicePlan';
 import AiWelcome from './AiWelcome';
 import { SendIcon } from 'lucide-react';
 
@@ -21,6 +21,7 @@ export default function AiChat({
   const inputRef = useRef<HTMLInputElement>(null);
   const isRtl = direction === 'rtl';
 
+  const followUp = useRef<PlanFollowUp>(null);
   const latest = messages.at(-1);
   const hasPlan = !!latest?.plan;
   // Start at the heading of a long plan. Follow the stream for normal text.
@@ -39,8 +40,10 @@ export default function AiChat({
     e.preventDefault();
     const text = input.trim();
     if (!text || isStreaming) return;
+    const handled = hasPlan && followUp.current?.submit(text);
+    if (handled === 'busy') return;
     onInputChange('');
-    await sendMessage(text);
+    if (!handled) await sendMessage(text);
     inputRef.current?.focus();
   };
 
@@ -55,6 +58,7 @@ export default function AiChat({
             messages[i + 1]?.plan ? null : msg.plan ? (
               <div key={msg.id} data-latest={i === messages.length - 1 ? 'yes' : undefined}>
                 <ServiceResponse
+                  followUp={i === messages.length - 1 ? followUp : undefined}
                   restaurantId={restaurantId}
                   question={msg.question || ''}
                   plan={msg.plan}

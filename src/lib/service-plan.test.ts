@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { serviceFormat, purchaseQuantity } from './service-plan';
+import {
+  matchesPortions,
+  serviceFormat,
+  purchaseQuantity,
+  servicePrompt,
+  nextPortions,
+} from './service-plan';
 import { servicePlanCopy } from './service-plan-i18n';
 
 const label = (k: string) => servicePlanCopy.fr[('plan_' + k) as keyof typeof servicePlanCopy.fr];
@@ -10,6 +16,8 @@ test('local calendar day and unambiguous portion units', () => {
   assert.equal(qty(0.025, 'kg'), '25 g');
   assert.equal(qty(1250, 'ml'), '1,25 l');
   assert.equal(qty(2, 'unit', true), '2 portions');
+  assert.equal(qty(0.583333333, 'kg'), '583,33 g');
+  assert.equal(qty(0.0003, 'g'), '0,0003 g');
   assert.equal(qty(1, 'unit'), '1 pièce');
   assert.equal(qty(0.025 * 100 - 0.5, 'kg'), '2 kg');
   assert.equal(serviceFormat('fr', label).heading, 'Plan de service');
@@ -24,4 +32,59 @@ test('the same actions and warnings are available in all three languages', () =>
     assert.deepEqual(Object.keys(copy).sort(), Object.keys(servicePlanCopy.fr).sort());
     assert.ok(Object.values(copy).every((s) => s.trim().length));
   }
+});
+
+test('a selected dish cannot display a different service, variant or quantity', () => {
+  const day = '2026-12-20';
+  const signature = { item_id: 4, name: 'Signature', quantity: 16, variant: 'Mini', option_id: 3 };
+  const salmon = { item_id: 9, name: 'Salmon Melt', quantity: 8 };
+  const plan = {
+    day,
+    venue: 'Sea You',
+    basis: 'simulation',
+    currency: 'ILS',
+    version: 1,
+    dishes: [signature],
+  };
+  assert.ok(matchesPortions(plan, day, [signature]));
+  assert.ok(!matchesPortions(plan, '2026-12-19', [signature]));
+  assert.ok(!matchesPortions({ ...plan, dishes: [signature, salmon] }, day, [signature]));
+  for (const change of [{ item_id: 9 }, { option_id: 1 }, { variant: 'Regular' }, { quantity: 17 }]) {
+    assert.ok(!matchesPortions(plan, day, [{ ...signature, ...change }]));
+  }
+});
+
+test('service follow-ups target one named dish, never an order, date, or ambiguous variant', () => {
+  const dishes = [
+    { name: 'Signature', item_id: 3, quantity: 16 },
+    { name: 'Salmon Melt', item_id: 4, quantity: 8 },
+  ];
+  assert.deepEqual(servicePrompt('Et pour 20 ?', dishes), { action: 'portion', quantity: 20 });
+  assert.equal(servicePrompt('Et pour 100 Signature ?', dishes)?.target, 0);
+  const mini = { name: 'Signature Mini', item_id: 5, quantity: 4 };
+  assert.equal(servicePrompt('Et pour 100 mini signatures ?', [...dishes, mini])?.target, 2);
+  assert.equal(servicePrompt('Reprendre la préparation', dishes)?.action, 'resume');
+  assert.equal(servicePrompt('Et pour le Salmon Melt ?', dishes)?.target, 1);
+  assert.equal(servicePrompt('Et le Salmon Melt ?', dishes)?.target, 1);
+  assert.equal(servicePrompt('Combien ça va me coûter ?', dishes)?.action, 'budget');
+  assert.equal(servicePrompt('Que dois-je commander ?', dishes)?.action, 'buy');
+  assert.equal(servicePrompt('Quelle préparation commencer en premier ?', dishes)?.action, 'start');
+  for (const msg of [
+    'Pour 20 décembre',
+    'Et pour 100 inconnus ?',
+    'Envoie une commande',
+    'Et pour 0 ?',
+    'Et pour -20 ?',
+    'Et pour 3,5 ?',
+    'Que dois-je commander demain ?',
+  ])
+    assert.equal(servicePrompt(msg, dishes), null);
+  assert.equal(
+    servicePrompt(
+      'Et pour 4 Signature ?',
+      dishes.map((d) => ({ ...d, name: 'Signature' })),
+    ),
+    null,
+  );
+  assert.equal(nextPortions(16), 20);
 });
