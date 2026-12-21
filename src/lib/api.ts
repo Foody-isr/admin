@@ -12514,17 +12514,27 @@ export interface AIUsageRow {
   characters: number
   pages: number
   cost_nano_usd: number
+  foody_tokens?: number
 }
 
-/** Simulation only. A Foody token is one agora of pre-tax value. */
+/** Only excess Foody tokens have a price, expressed in agorot before VAT. */
 export interface AISimulation {
   restaurant_id: number
   revision: number
   included: number
   used: number
   remaining: number
+  overage_tokens: number
+  extra_token_minor: number
   overage_minor: number
-  lines: Record<string, { unit: string, price_minor: number, quantity: number, divisor: number, credits: number }>
+  unpriced_calls: number
+  lines: Record<string, {
+    calls: number
+    unpriced_calls: number
+    cost_nano_usd: number
+    credits: number
+    free: boolean
+  }>
 }
 
 /** Measured provider usage with an optional estimate for the current UTC month. */
@@ -12543,6 +12553,9 @@ export async function getAIUsage(id: number, month: string, signal: AbortSignal)
       (report.simulation && report.simulation.restaurant_id !== id) ||
       report.rows.some(row => row.restaurant_id !== id || row.month !== month)) {
     throw new Error('Unexpected AI usage scope')
+  }
+  if (report.simulation && !Number.isFinite(report.simulation.unpriced_calls)) {
+    return { ...report, simulation: undefined, simulation_unavailable: true }
   }
   return report
 }

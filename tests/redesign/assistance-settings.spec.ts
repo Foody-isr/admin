@@ -399,10 +399,11 @@ for (const [locale, title, feature] of [
       const month = new URL(request.url()).searchParams.get('month');
       requests.push(request.method() + '/' + request.headers()['x-restaurant-id']);
       const row = { month, restaurant_id: mode === 'wrong' ? 2 : 1, feature: 'stock_delivery', provider: 'openai',
-        model: 'gpt-4.1-mini', payer: 'restaurant', calls: 12, input_tokens: 120, output_tokens: 240,
+        model: 'gpt-4.1-mini', payer: 'foody', calls: 12, input_tokens: 120, output_tokens: 240, foody_tokens: 0.0256,
         unpriced_calls: 1, cost_nano_usd: 123456000, rate_version: '2026-12-21' };
-      const simulation = { restaurant_id: 1, revision: 3, included: 850, used: 100, remaining: 750, overage_minor: 0,
-        lines: { assistant: { credits: 100, unit: 'call', quantity: 4, divisor: 1, price_minor: 25 } } };
+      const simulation = { restaurant_id: 1, revision: 3, included: 750, used: 850.0256, remaining: 0, overage_tokens: 100.0256, extra_token_minor: 6, overage_minor: 600,
+        unpriced_calls: 1, lines: { assistant: { credits: 850, calls: 425, unpriced_calls: 0, cost_nano_usd: 2125425000, free: false },
+          stock_delivery: { credits: 0.0256, calls: 12, unpriced_calls: 1, cost_nano_usd: 64000, free: false } } };
       return route.fulfill({ json: { month, currency: 'USD', simulation: month === '2025-01' ? undefined : simulation, rows: month === '2025-01' ? [] : [row] } });
     });
     await page.goto('/1/settings/ai-account');
@@ -410,8 +411,11 @@ for (const [locale, title, feature] of [
     await expect(usage.getByText(feature, { exact: true })).toBeVisible();
     await expect(usage.getByText('360', { exact: true })).toBeVisible();
     await expect(usage.getByText('750', { exact: true })).toBeVisible();
-    await expect(usage.getByRole('progressbar')).toHaveAttribute('value', '100');
+    await expect(usage.getByRole('progressbar')).toHaveAttribute('value', '750');
+    await expect(usage.getByText(/100[,.]0256 × .*0[,.]06.* = .*6[,.]00/)).toBeVisible();
+    await expect(usage.getByText(/^0[,.]0256$/).first()).toBeVisible();
     await usage.locator('summary').click();
+    await expect(usage.locator('details').getByText(/^0[,.]0256$/)).toBeVisible();
     await expect(usage.getByText('120', { exact: true })).toBeVisible();
     await expect(usage.getByText('240', { exact: true })).toBeVisible();
     expect(await usage.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();

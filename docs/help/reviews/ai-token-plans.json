@@ -1,0 +1,29 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "1cf28844cfd83cd34ac1f2c4a0f6de5b460027d2ff7fcaf7fe5090b8844dfd46",
+      "sha256": "479c3193c122024affdf7ca5bfe69f252e70ec7382d49476413ec378bf0165bd",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "email-templates",
+        "kitchen-lot-traceability",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "reason": "The owner AI usage report adds fractional consumption by feature and model, with a guard against older simulations. The shared request logic and all catalogue, customer, order, kitchen, POS, payment and email APIs are unchanged."
+    }
+  ]
+}
