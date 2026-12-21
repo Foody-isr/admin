@@ -1,0 +1,29 @@
+{
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "10897a50b11c6ef52e44142884e85128ce12b0fb1b48419c45b81fead3d57410",
+      "sha256": "1cf28844cfd83cd34ac1f2c4a0f6de5b460027d2ff7fcaf7fe5090b8844dfd46",
+      "disposition": "no-user-impact",
+      "features": [
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-dispatch",
+        "delivery-zones",
+        "device-kds",
+        "email-templates",
+        "kitchen-lot-traceability",
+        "menu-product-photos",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "orders-events",
+        "orders-internal-sumit-checkout",
+        "payments-how-payments-work",
+        "payments-transactions",
+        "pos-payments",
+        "stancer-cash-guarantee"
+      ],
+      "reason": "The additional optional simulation is read only by the restaurant owner usage report. It leaves the listed API requests, cart, customer records, payments and templates unchanged."
+    }
+  ]
+}

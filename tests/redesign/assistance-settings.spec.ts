@@ -382,3 +382,50 @@ test('owner switches from a Foody demo to restaurant text and media keys', async
   await page.getByRole('button', { name: 'Enregistrer le compte IA' }).click();
   await expect(page.getByText('Démo prise en charge par Foody · OpenAI')).toBeVisible();
 });
+
+for (const [locale, title, feature] of [
+  ['fr', 'Consommation IA', 'Lecture de bons de livraison'],
+  ['en', 'AI usage', 'Delivery note import'],
+  ['he', 'שימוש ב־AI', 'קריאת תעודות משלוח'],
+]) {
+  test('owner reviews monthly AI usage without billing · ' + locale, async ({ page }) => {
+    await install(page, { locale });
+    if (locale !== 'fr') await page.setViewportSize({ width: 390, height: 844 });
+    const requests: string[] = [];
+    let mode = 'active';
+    await page.route('**/api/v1/restaurants/1/ai-provider', route => route.fulfill({ json: { provider: '', source: 'none' } }));
+    await page.route('**/api/v1/restaurants/1/ai-usage?*', route => {
+      const request = route.request();
+      const month = new URL(request.url()).searchParams.get('month');
+      requests.push(request.method() + '/' + request.headers()['x-restaurant-id']);
+      const row = { month, restaurant_id: mode === 'wrong' ? 2 : 1, feature: 'stock_delivery', provider: 'openai',
+        model: 'gpt-4.1-mini', payer: 'restaurant', calls: 12, input_tokens: 120, output_tokens: 240,
+        unpriced_calls: 1, cost_nano_usd: 123456000, rate_version: '2026-12-21' };
+      const simulation = { restaurant_id: 1, revision: 3, included: 850, used: 100, remaining: 750, overage_minor: 0,
+        lines: { assistant: { credits: 100, unit: 'call', quantity: 4, divisor: 1, price_minor: 25 } } };
+      return route.fulfill({ json: { month, currency: 'USD', simulation: month === '2025-01' ? undefined : simulation, rows: month === '2025-01' ? [] : [row] } });
+    });
+    await page.goto('/1/settings/ai-account');
+    const usage = page.getByRole('region', { name: title });
+    await expect(usage.getByText(feature, { exact: true })).toBeVisible();
+    await expect(usage.getByText('360', { exact: true })).toBeVisible();
+    await expect(usage.getByText('750', { exact: true })).toBeVisible();
+    await expect(usage.getByRole('progressbar')).toHaveAttribute('value', '100');
+    await usage.locator('summary').click();
+    await expect(usage.getByText('120', { exact: true })).toBeVisible();
+    await expect(usage.getByText('240', { exact: true })).toBeVisible();
+    expect(await usage.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+    mode = 'wrong';
+    await usage.getByRole('button').click();
+    await expect(usage.getByRole('alert')).toBeVisible();
+    await expect(usage.locator('summary')).toHaveCount(0);
+    mode = 'active';
+    await usage.getByRole('button').click();
+    await expect(usage.locator('summary')).toHaveCount(1);
+    await usage.locator('input[type=month]').fill('2025-01');
+    await expect(usage.locator('summary')).toHaveCount(0);
+    await expect(usage.getByRole('status')).toBeVisible();
+    await expect(usage.getByRole('progressbar')).toHaveCount(0);
+    expect(new Set(requests)).toEqual(new Set(['GET/1']));
+  });
+}
