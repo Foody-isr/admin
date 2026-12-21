@@ -12489,3 +12489,45 @@ export function restaurantEmailAPI(restaurantId: number) {
     });
   };
 }
+
+/** One monthly provider aggregate. Input tokens include cached reads and writes. */
+export interface AIUsageRow {
+  restaurant_id: number
+  restaurant_name?: string
+  month: string
+  feature: string
+  provider: string
+  payer: 'foody' | 'restaurant'
+  model: string
+  rate_version: string
+  calls: number
+  failed_calls: number
+  unpriced_calls: number
+  input_tokens: number
+  cached_tokens: number
+  cache_write_tokens: number
+  output_tokens: number
+  image_input_tokens: number
+  images: number
+  audio_millis: number
+  searches: number
+  characters: number
+  pages: number
+  cost_nano_usd: number
+}
+
+interface AIUsageReport {
+  month: string
+  currency: 'USD'
+  rows: AIUsageRow[]
+}
+
+/** Read the signed-in owner's usage for this restaurant and UTC month. */
+export async function getAIUsage(id: number, month: string, signal: AbortSignal) {
+  const report = await apiFetch<AIUsageReport>(`/api/v1/restaurants/${id}/ai-usage?month=${encodeURIComponent(month)}`, id, { signal, cache: 'no-store' })
+  if (report.month !== month || report.currency !== 'USD' || !Array.isArray(report.rows) ||
+      report.rows.some(row => row.restaurant_id !== id || row.month !== month)) {
+    throw new Error('Unexpected AI usage scope')
+  }
+  return report.rows
+}

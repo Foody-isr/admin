@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { usePermissions } from '@/lib/permissions-context';
 import { Button, Field, Input, PageHead, Select } from '@/components/ds';
 import { getAIProvider, saveAIProvider, type AIProviderStatus } from '@/lib/api';
+import AIUsage from '@/components/ai/AIUsage';
 import { useI18n } from '@/lib/i18n';
 
 const labels = {
@@ -75,5 +76,6 @@ function AccountForm({ rid, owner }: { rid: number; owner: boolean }) {
           <Button type="submit" disabled={busy || missingKey || !changed}>{busy ? t('saving') : copy.save}</Button>
         </form> : <p className="text-sm">{copy.owner}</p>}
       </div>}
+    {owner && <AIUsage restaurantId={rid} />}
   </section>;
 }
