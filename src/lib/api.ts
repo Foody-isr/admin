@@ -12516,7 +12516,21 @@ export interface AIUsageRow {
   cost_nano_usd: number
 }
 
-interface AIUsageReport {
+/** Simulation only. A Foody token is one agora of pre-tax value. */
+export interface AISimulation {
+  restaurant_id: number
+  revision: number
+  included: number
+  used: number
+  remaining: number
+  overage_minor: number
+  lines: Record<string, { unit: string, price_minor: number, quantity: number, divisor: number, credits: number }>
+}
+
+/** Measured provider usage with an optional estimate for the current UTC month. */
+export interface AIUsageReport {
+  simulation?: AISimulation
+  simulation_unavailable?: boolean
   month: string
   currency: 'USD'
   rows: AIUsageRow[]
@@ -12526,8 +12540,9 @@ interface AIUsageReport {
 export async function getAIUsage(id: number, month: string, signal: AbortSignal) {
   const report = await apiFetch<AIUsageReport>(`/api/v1/restaurants/${id}/ai-usage?month=${encodeURIComponent(month)}`, id, { signal, cache: 'no-store' })
   if (report.month !== month || report.currency !== 'USD' || !Array.isArray(report.rows) ||
+      (report.simulation && report.simulation.restaurant_id !== id) ||
       report.rows.some(row => row.restaurant_id !== id || row.month !== month)) {
     throw new Error('Unexpected AI usage scope')
   }
-  return report.rows
+  return report
 }

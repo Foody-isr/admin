@@ -401,12 +401,16 @@ for (const [locale, title, feature] of [
       const row = { month, restaurant_id: mode === 'wrong' ? 2 : 1, feature: 'stock_delivery', provider: 'openai',
         model: 'gpt-4.1-mini', payer: 'restaurant', calls: 12, input_tokens: 120, output_tokens: 240,
         unpriced_calls: 1, cost_nano_usd: 123456000, rate_version: '2026-12-21' };
-      return route.fulfill({ json: { month, currency: 'USD', rows: month === '2025-01' ? [] : [row] } });
+      const simulation = { restaurant_id: 1, revision: 3, included: 850, used: 100, remaining: 750, overage_minor: 0,
+        lines: { assistant: { credits: 100, unit: 'call', quantity: 4, divisor: 1, price_minor: 25 } } };
+      return route.fulfill({ json: { month, currency: 'USD', simulation: month === '2025-01' ? undefined : simulation, rows: month === '2025-01' ? [] : [row] } });
     });
     await page.goto('/1/settings/ai-account');
     const usage = page.getByRole('region', { name: title });
     await expect(usage.getByText(feature, { exact: true })).toBeVisible();
     await expect(usage.getByText('360', { exact: true })).toBeVisible();
+    await expect(usage.getByText('750', { exact: true })).toBeVisible();
+    await expect(usage.getByRole('progressbar')).toHaveAttribute('value', '100');
     await usage.locator('summary').click();
     await expect(usage.getByText('120', { exact: true })).toBeVisible();
     await expect(usage.getByText('240', { exact: true })).toBeVisible();
@@ -421,6 +425,7 @@ for (const [locale, title, feature] of [
     await usage.locator('input[type=month]').fill('2025-01');
     await expect(usage.locator('summary')).toHaveCount(0);
     await expect(usage.getByRole('status')).toBeVisible();
+    await expect(usage.getByRole('progressbar')).toHaveCount(0);
     expect(new Set(requests)).toEqual(new Set(['GET/1']));
   });
 }

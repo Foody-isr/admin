@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "55ff61d55b42626296457e65223bd8034e095c12",
-  "documentationRevision": "c993cdfeb788cc8e068da552dff6a889ae37847da5257471929c4853e5c10e25",
+  "documentationRef": "f104a724a4fd790ffdaa0605183ee5b16379cf7f",
+  "documentationRevision": "8552113d56d2b52768867787ece124e741b760c9187e9d18f61088ce5ad6f341",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -1342,15 +1342,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/guest-order-assistant.mdx",
-          "sha256": "f44575c9c475274c4a3d8d22656aa2bfc5d62c5aedbe147b35252179f001087e"
+          "sha256": "218220acd536f826d4b7631965046ebb13593b57484a25af71a122b3a2a7d4dd"
         },
         "fr": {
           "path": "src/content/help/fr/settings/guest-order-assistant.mdx",
-          "sha256": "345f7592e974a79fb2e440b870644c4b567abd123c3c32dd2589878b03cd55a2"
+          "sha256": "e618852af15c991bd5ca30b227cf30ee10bed27cdd0d5b33d37d9d45f96a13b4"
         },
         "he": {
           "path": "src/content/help/he/settings/guest-order-assistant.mdx",
-          "sha256": "d2a588cf46e2b45800142cb97d382fabcc006503cab22cab1d4d483bb80dbdb5"
+          "sha256": "76950ba002a56237fd92f8b13da2079dc837ab92ee20d8e3bd44494e204da266"
         }
       }
     },
@@ -1969,15 +1969,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/operations-and-cloning.md",
-          "sha256": "f399be31d36bf8a16bed4627d982fb604bb010f65b92095f4f5773cc73632b69"
+          "sha256": "a37044fabd339e737aa410b6355e20a0221eeb066302d9f4b50b04077133db65"
         },
         "fr": {
           "path": "docs/help/internal/fr/operations-and-cloning.md",
-          "sha256": "a72c3d0ea8c54a6a034ad35a4c7a46bac26155f5247f92dcec5f531adad8478c"
+          "sha256": "a54cdab6802d780cb4f3875c1be33241a4a958892be5cb2e37a37b5e978231b2"
         },
         "he": {
           "path": "docs/help/internal/he/operations-and-cloning.md",
-          "sha256": "a79e5e47d03597786c0aee274402a0265da2e44cc1850e210c198122e3c4c9bb"
+          "sha256": "8e93cbf83456b3fefcccfa6149a99e8361dad9ab8b93d42da0f86668ac5e7165"
         }
       }
     },
@@ -2026,15 +2026,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/shared-runtime.md",
-          "sha256": "b599634861e69bcb988e115158a63642dde9163c178556741c477a7f8f2a3934"
+          "sha256": "e5a2c987dd29b8fa3054599c44d163a070d7bf6ebe2940c419a746f39b40b890"
         },
         "fr": {
           "path": "docs/help/internal/fr/shared-runtime.md",
-          "sha256": "51e8729412e3affec1d6adcb168390dc1bf492f23dc73ada66fd4b5fbb1cbe72"
+          "sha256": "4553d1d7dc4d5027adf8916339bace04fc22f4cd13a9215a9dba55dae10a252e"
         },
         "he": {
           "path": "docs/help/internal/he/shared-runtime.md",
-          "sha256": "6cdf706d28e5c76ff03846cb7cfb9c91ef67e76c3800523524add0012a51b57f"
+          "sha256": "2316d3ce985c1828d1a39b132c06e3d2597ff58c1676b32d2ab59b4e2bbba1ee"
         }
       }
     },
@@ -4332,7 +4332,7 @@
       ]
     },
     "src/components/ai/AIUsage.tsx": {
-      "sha256": "f57c14684b56a0516afe5c4205aac0c371d59bcecd73fa92f7f7e80104100651",
+      "sha256": "b33fc4e85238123fad0da51760ed8e21e4d810655ab848ab912b6aa83fd96fab",
       "features": [
         "guest-ai-settings",
         "business-ai"
@@ -7372,7 +7372,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "42727c8c06dc654db1f43bcc905f84e6905366121674f0be3e8eed30a491f60e",
+      "sha256": "1cf28844cfd83cd34ac1f2c4a0f6de5b460027d2ff7fcaf7fe5090b8844dfd46",
       "features": [
         "customers-profiles",
         "menu-subgroups",

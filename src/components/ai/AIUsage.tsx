@@ -1,13 +1,17 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { getAIUsage, type AIUsageRow } from '@/lib/api'
+import { getAIUsage, type AIUsageRow, type AIUsageReport } from '@/lib/api'
 import { useI18n } from '@/lib/i18n'
 import { Button, Input } from '@/components/ds'
 
 const labels = {
   fr: {
     title: 'Consommation IA',
+    estimate: 'Jetons Foody · simulation',
+    basis: '100 jetons Foody = 1 ₪ HT. Seuls les usages pris en charge par Foody comptent. La simulation applique le tarif et la formule actuels à tout le mois UTC en cours. Aucun supplément ni blocage.',
+    included: 'Inclus', used: 'Utilisés', remaining: 'Restants', overage: 'Dépassement simulé HT',
+    unavailable: 'Simulation indisponible. Actualisez la page pour réessayer.',
     note: 'Coûts estimés en USD à partir des quantités mesurées et des tarifs publics, hors remises et quotas gratuits. Foody ne facture aucun supplément. Le relevé du fournisseur fait foi.',
     month: 'Mois (UTC)',
     empty: 'Aucun appel enregistré ce mois-ci.',
@@ -34,6 +38,10 @@ const labels = {
   },
   en: {
     title: 'AI usage',
+    estimate: 'Foody tokens · simulation',
+    basis: '100 Foody tokens = ₪1 before VAT. Only usage covered by Foody counts. Current prices and plan apply to the entire current UTC month. No extra charge or usage limit.',
+    included: 'Included', used: 'Used', remaining: 'Remaining', overage: 'Estimated overage before VAT',
+    unavailable: 'Token estimate unavailable. Refresh to retry.',
     note: 'Estimated USD costs use measured quantities and list prices before discounts and free allowances. Foody adds no charge. Check your provider statement for final costs.',
     month: 'Month (UTC)',
     empty: 'No calls recorded this month.',
@@ -60,6 +68,10 @@ const labels = {
   },
   he: {
     title: 'שימוש ב־AI',
+    estimate: 'אסימוני Foody · הדמיה',
+    basis: '100 אסימוני Foody שווים ל־1 ₪ לפני מע״מ. נספר רק שימוש במימון Foody. התעריף והמסלול הנוכחיים חלים בהדמיה על כל החודש הנוכחי לפי UTC. אין חיוב נוסף או חסימה.',
+    included: 'כלולים', used: 'נוצלו', remaining: 'נותרו', overage: 'חריגה משוערת לפני מע״מ',
+    unavailable: 'ההדמיה אינה זמינה. יש לרענן ולנסות שוב.',
     note: 'העלויות בדולר מבוססות על השימוש שנמדד ועל מחירי המחירון, לפני הנחות ומכסות חינם. אין חיוב נוסף מצד Foody. העלות הסופית מופיעה בדוח הספק.',
     month: 'חודש (UTC)',
     empty: 'לא נרשמו פניות לספק בחודש זה.',
@@ -160,15 +172,17 @@ export default function AIUsage({ restaurantId }: { restaurantId: number }) {
   const current = new Date().toISOString().slice(0, 7)
   const [month, setMonth] = useState(current)
   const [attempt, setAttempt] = useState(0)
-  const [data, setData] = useState<{ request: string, rows: AIUsageRow[] | null }>()
+  const [data, setData] = useState<{ request: string, report: AIUsageReport | null }>()
   const request = [restaurantId, month, attempt].join('/')
-  const rows = data?.request === request ? data.rows : undefined
+  const report = data?.request === request ? data.report : undefined
+  const rows = report && report.rows
+  const simulation = report?.simulation
   useEffect(() => {
     const controller = new AbortController()
     getAIUsage(restaurantId, month, controller.signal).then(result => {
-      if (!controller.signal.aborted) setData({ request, rows: result })
+      if (!controller.signal.aborted) setData({ request, report: result })
     }).catch(() => {
-      if (!controller.signal.aborted) setData({ request, rows: null })
+      if (!controller.signal.aborted) setData({ request, report: null })
     })
     return () => controller.abort()
   }, [restaurantId, month, request])
@@ -200,6 +214,25 @@ export default function AIUsage({ restaurantId }: { restaurantId: number }) {
       </div>
     </div>
     <p className="mt-3 text-[var(--fg-muted)]">{copy.note}</p>
+    {report?.simulation_unavailable && <p className="mt-4" role="alert">{copy.unavailable}</p>}
+    {simulation && <div className="mt-4 rounded-xl bg-[var(--surface-2)] p-4">
+      <h3 className="font-semibold">{copy.estimate}</h3>
+      <dl className="my-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          [copy.included, fmt.format(simulation.included)], [copy.used, fmt.format(simulation.used)],
+          [copy.remaining, fmt.format(simulation.remaining)],
+          [copy.overage, new Intl.NumberFormat(language, { style: 'currency', currency: 'ILS' }).format(simulation.overage_minor / 100)],
+        ].map(([label, amount]) => <div key={label}><dt className="text-xs text-[var(--fg-muted)]">{label}</dt>
+          <dd className="break-words text-base font-semibold"><bdi>{amount}</bdi></dd></div>)}
+      </dl>
+      {simulation.included > 0 && <progress aria-label={copy.used} className="mb-2 h-2 w-full"
+        max={simulation.included} value={Math.min(simulation.used, simulation.included)} />}
+      <p className="text-xs text-[var(--fg-muted)]">{copy.basis}</p>
+      {Object.entries(simulation.lines).filter(([, line]) => line.credits > 0).map(([name, line]) =>
+        <div className="mt-2 flex justify-between gap-2 border-t border-[var(--line)] pt-2 text-xs" key={name}>
+          <span>{features[language][name] ?? name}</span><bdi>{fmt.format(line.credits)}</bdi>
+        </div>)}
+    </div>}
     {rows === undefined ? <p className="mt-4" role="status">{t('loading')}</p>
       : rows === null ? <p className="mt-4" role="alert">{t('loadFailed')}</p>
       : !rows.length ? <p className="mt-4" role="status">{copy.empty}</p>
