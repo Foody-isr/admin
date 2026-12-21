@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "f104a724a4fd790ffdaa0605183ee5b16379cf7f",
-  "documentationRevision": "8552113d56d2b52768867787ece124e741b760c9187e9d18f61088ce5ad6f341",
+  "documentationRef": "8da90c53e954764199bb1311e6bd695ba9bac8e8",
+  "documentationRevision": "10a42bb98d52bea2bf336d8249431a203d5c04ae9d9ae8c63d8fdafc34ccb806",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -1342,15 +1342,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/settings/guest-order-assistant.mdx",
-          "sha256": "218220acd536f826d4b7631965046ebb13593b57484a25af71a122b3a2a7d4dd"
+          "sha256": "10dedf465f969f560d4aa3cd58cc997e75744680819ed0b86957f0635b273919"
         },
         "fr": {
           "path": "src/content/help/fr/settings/guest-order-assistant.mdx",
-          "sha256": "e618852af15c991bd5ca30b227cf30ee10bed27cdd0d5b33d37d9d45f96a13b4"
+          "sha256": "b85a5f5c0a3e5e15a50a1e2e2ed012ffd0211c96fab0704761c23ba661ea79a8"
         },
         "he": {
           "path": "src/content/help/he/settings/guest-order-assistant.mdx",
-          "sha256": "76950ba002a56237fd92f8b13da2079dc837ab92ee20d8e3bd44494e204da266"
+          "sha256": "02667f6b4eb13e8db3618b37557832893d7366e9394ff6fd424b8507b2729768"
         }
       }
     },
@@ -1874,15 +1874,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/access-and-dashboard.md",
-          "sha256": "45213f39b2a7a22949cbe9a6b9a375a0db85aa25bf469040dc9e35d5f3dbd9be"
+          "sha256": "d90361c88bde4a245f83fcfc9b7d95833dd6dcea0594328cef39d2509095d8cd"
         },
         "fr": {
           "path": "docs/help/internal/fr/access-and-dashboard.md",
-          "sha256": "d1a1f2e9d97f7cf2cdc6760055967a2e7ef0f85c64f4f798072e1178e0d81b0f"
+          "sha256": "750533078e12e8f26d98916f658c97bd7553235c419612497c06ba1da2485e56"
         },
         "he": {
           "path": "docs/help/internal/he/access-and-dashboard.md",
-          "sha256": "513a08f61ad15276b4f9e0b675c6eab22ef73e39bb46ddbadc9748f8077d5461"
+          "sha256": "dc16bce1859123d1150c457b9b7c58654b0f6fc156131f2a46763d8fb0cdf226"
         }
       }
     },
@@ -1969,15 +1969,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/operations-and-cloning.md",
-          "sha256": "a37044fabd339e737aa410b6355e20a0221eeb066302d9f4b50b04077133db65"
+          "sha256": "a2fc388b81f9afe6d5fe9fbc57d79b9841fff80fccc64dfb1f2458f74aee86b3"
         },
         "fr": {
           "path": "docs/help/internal/fr/operations-and-cloning.md",
-          "sha256": "a54cdab6802d780cb4f3875c1be33241a4a958892be5cb2e37a37b5e978231b2"
+          "sha256": "9e0f4cdbb903d5cf49c7d8f2d2693bacc2a0862b0a4bb7d9c12f43113b4aecd0"
         },
         "he": {
           "path": "docs/help/internal/he/operations-and-cloning.md",
-          "sha256": "8e93cbf83456b3fefcccfa6149a99e8361dad9ab8b93d42da0f86668ac5e7165"
+          "sha256": "3387a3b6d24e980833b06ed1b8332c6f701896e0c9678ac2c33dab6b8dcf56bd"
         }
       }
     },
@@ -2026,15 +2026,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/shared-runtime.md",
-          "sha256": "e5a2c987dd29b8fa3054599c44d163a070d7bf6ebe2940c419a746f39b40b890"
+          "sha256": "05adb1621bb8a14bbf9c710c395b265ca3e5402c3932ea894007417733a2913e"
         },
         "fr": {
           "path": "docs/help/internal/fr/shared-runtime.md",
-          "sha256": "4553d1d7dc4d5027adf8916339bace04fc22f4cd13a9215a9dba55dae10a252e"
+          "sha256": "b80a1e75b64d135e01713486f05ca3ccd29ddcf2a586e9cb31b9242a548d9b24"
         },
         "he": {
           "path": "docs/help/internal/he/shared-runtime.md",
-          "sha256": "2316d3ce985c1828d1a39b132c06e3d2597ff58c1676b32d2ab59b4e2bbba1ee"
+          "sha256": "2c46fa1be10c36fe4766dd899be90b9199c503401bb1f5ebd6a8751c0931de02"
         }
       }
     },
@@ -2064,15 +2064,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/analytics/business-assistant.mdx",
-          "sha256": "a32c3b55df034b13d1dbc18a30fcb451adf4814099f215b3936e77c0a023281e"
+          "sha256": "44471119d3facc69924330fa6a37450320fff1099275c8c3fade015b48d8b183"
         },
         "fr": {
           "path": "src/content/help/fr/analytics/business-assistant.mdx",
-          "sha256": "c24f5e5dea74b65c3f80af5743f913730f243412991e02d808ce5bd578d01653"
+          "sha256": "555751557c78312c0dbf30915712bba43dbbae1c1e985693a9b2785a59adff14"
         },
         "he": {
           "path": "src/content/help/he/analytics/business-assistant.mdx",
-          "sha256": "4d743425258e4a423bceafcbee762023f5084c638158618fc3bd4ea04e07c7ff"
+          "sha256": "e12ef54e8947d6dee4cb337d4c8129e502ba900f9a95707ee865826153b3faa1"
         }
       }
     },
@@ -4332,7 +4332,7 @@
       ]
     },
     "src/components/ai/AIUsage.tsx": {
-      "sha256": "b33fc4e85238123fad0da51760ed8e21e4d810655ab848ab912b6aa83fd96fab",
+      "sha256": "9f87b218d1a36d5574aac06eb74ed4600146ea7d6ffc2af450081be8da41d92c",
       "features": [
         "guest-ai-settings",
         "business-ai"
@@ -7372,7 +7372,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "1cf28844cfd83cd34ac1f2c4a0f6de5b460027d2ff7fcaf7fe5090b8844dfd46",
+      "sha256": "479c3193c122024affdf7ca5bfe69f252e70ec7382d49476413ec378bf0165bd",
       "features": [
         "customers-profiles",
         "menu-subgroups",

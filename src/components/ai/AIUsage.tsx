@@ -9,7 +9,8 @@ const labels = {
   fr: {
     title: 'Consommation IA',
     estimate: 'Jetons Foody · simulation',
-    basis: '100 jetons Foody = 1 ₪ HT. Seuls les usages pris en charge par Foody comptent. La simulation applique le tarif et la formule actuels à tout le mois UTC en cours. Aucun supplément ni blocage.',
+    basis: 'Les jetons Foody suivent le coût des appels pris en charge par Foody. Le modèle, le volume d’entrée, le cache et les réponses influencent ce coût. Les fractions se cumulent. La simulation applique le tarif actuel au mois UTC en cours, sans débit ni blocage.',
+    extra: 'Jetons supplémentaires', credits: 'Jetons Foody', free: 'Sans décompte', partial: 'Estimation partielle. Les appels sans coût connu sont exclus.',
     included: 'Inclus', used: 'Utilisés', remaining: 'Restants', overage: 'Dépassement simulé HT',
     unavailable: 'Simulation indisponible. Actualisez la page pour réessayer.',
     note: 'Coûts estimés en USD à partir des quantités mesurées et des tarifs publics, hors remises et quotas gratuits. Foody ne facture aucun supplément. Le relevé du fournisseur fait foi.',
@@ -19,7 +20,7 @@ const labels = {
     restaurant: 'Compte du restaurant',
     foody: 'Pris en charge par Foody',
     calls: 'Appels aux fournisseurs',
-    tokens: 'Jetons',
+    tokens: 'Jetons fournisseurs',
     input: 'Entrée',
     output: 'Sortie',
     cached: 'Lecture du cache',
@@ -39,7 +40,8 @@ const labels = {
   en: {
     title: 'AI usage',
     estimate: 'Foody tokens · simulation',
-    basis: '100 Foody tokens = ₪1 before VAT. Only usage covered by Foody counts. Current prices and plan apply to the entire current UTC month. No extra charge or usage limit.',
+    basis: 'Foody tokens reflect the cost of calls covered by Foody. Model, input, cache use and output affect cost. Fractions add up. Current rates apply to the entire UTC month with no charge or usage block.',
+    extra: 'Additional tokens', credits: 'Foody tokens', free: 'Exempt', partial: 'Partial estimate. Calls with unknown costs are excluded.',
     included: 'Included', used: 'Used', remaining: 'Remaining', overage: 'Estimated overage before VAT',
     unavailable: 'Token estimate unavailable. Refresh to retry.',
     note: 'Estimated USD costs use measured quantities and list prices before discounts and free allowances. Foody adds no charge. Check your provider statement for final costs.',
@@ -49,7 +51,7 @@ const labels = {
     restaurant: 'Restaurant account',
     foody: 'Covered by Foody',
     calls: 'Provider calls',
-    tokens: 'Tokens',
+    tokens: 'Provider tokens',
     input: 'Input',
     output: 'Output',
     cached: 'Cache reads',
@@ -69,7 +71,8 @@ const labels = {
   he: {
     title: 'שימוש ב־AI',
     estimate: 'אסימוני Foody · הדמיה',
-    basis: '100 אסימוני Foody שווים ל־1 ₪ לפני מע״מ. נספר רק שימוש במימון Foody. התעריף והמסלול הנוכחיים חלים בהדמיה על כל החודש הנוכחי לפי UTC. אין חיוב נוסף או חסימה.',
+    basis: 'אסימוני Foody מחושבים לפי עלות הפניות במימון Foody. העלות תלויה במודל, בקלט, בשימוש במטמון ובפלט. גם חלקי אסימונים מצטברים. התעריפים הנוכחיים חלים על החודש כולו לפי UTC ללא חיוב או חסימה.',
+    extra: 'אסימונים נוספים', credits: 'אסימוני Foody', free: 'ללא ניכוי', partial: 'הערכה חלקית. פניות שעלותן אינה ידועה אינן נכללות.',
     included: 'כלולים', used: 'נוצלו', remaining: 'נותרו', overage: 'חריגה משוערת לפני מע״מ',
     unavailable: 'ההדמיה אינה זמינה. יש לרענן ולנסות שוב.',
     note: 'העלויות בדולר מבוססות על השימוש שנמדד ועל מחירי המחירון, לפני הנחות ומכסות חינם. אין חיוב נוסף מצד Foody. העלות הסופית מופיעה בדוח הספק.',
@@ -79,7 +82,7 @@ const labels = {
     restaurant: 'חשבון המסעדה',
     foody: 'במימון Foody',
     calls: 'פניות לספקים',
-    tokens: 'אסימונים',
+    tokens: 'אסימוני ספקים',
     input: 'קלט',
     output: 'פלט',
     cached: 'קריאה מהמטמון',
@@ -187,7 +190,8 @@ export default function AIUsage({ restaurantId }: { restaurantId: number }) {
     return () => controller.abort()
   }, [restaurantId, month, request])
 
-  const fmt = new Intl.NumberFormat(language)
+  const fmt = new Intl.NumberFormat(language, { maximumFractionDigits: 8 })
+  const ils = new Intl.NumberFormat(language, { style: 'currency', currency: 'ILS' })
   const usd = new Intl.NumberFormat(language, { style: 'currency', currency: 'USD', maximumFractionDigits: 7 })
   const total = (field: 'calls' | 'input_tokens' | 'output_tokens' | 'unpriced_calls') =>
     rows?.reduce((sum, row) => sum + row[field], 0) ?? 0
@@ -221,16 +225,21 @@ export default function AIUsage({ restaurantId }: { restaurantId: number }) {
         {[
           [copy.included, fmt.format(simulation.included)], [copy.used, fmt.format(simulation.used)],
           [copy.remaining, fmt.format(simulation.remaining)],
-          [copy.overage, new Intl.NumberFormat(language, { style: 'currency', currency: 'ILS' }).format(simulation.overage_minor / 100)],
+          [copy.overage, ils.format(simulation.overage_minor / 100)],
         ].map(([label, amount]) => <div key={label}><dt className="text-xs text-[var(--fg-muted)]">{label}</dt>
           <dd className="break-words text-base font-semibold"><bdi>{amount}</bdi></dd></div>)}
       </dl>
       {simulation.included > 0 && <progress aria-label={copy.used} className="mb-2 h-2 w-full"
         max={simulation.included} value={Math.min(simulation.used, simulation.included)} />}
+      <p className="mb-2 text-sm font-medium">{copy.extra} · <bdi dir="ltr">{fmt.format(simulation.overage_tokens)} × {ils.format(simulation.extra_token_minor / 100)} = {ils.format(simulation.overage_minor / 100)}</bdi></p>
       <p className="text-xs text-[var(--fg-muted)]">{copy.basis}</p>
-      {Object.entries(simulation.lines).filter(([, line]) => line.credits > 0).map(([name, line]) =>
+      {simulation.unpriced_calls > 0 && <p className="mt-2 text-xs text-[var(--warning-500)]">{copy.partial} · {fmt.format(simulation.unpriced_calls)}</p>}
+      {Object.entries(simulation.lines).map(([name, line]) =>
         <div className="mt-2 flex justify-between gap-2 border-t border-[var(--line)] pt-2 text-xs" key={name}>
-          <span>{features[language][name] ?? name}</span><bdi>{fmt.format(line.credits)}</bdi>
+          <span className="min-w-0 break-words">{features[language][name] ?? name}
+            <span className="mt-1 block text-[var(--fg-muted)]">{copy.calls} · {fmt.format(line.calls)} · <bdi>{line.calls === line.unpriced_calls ? '—' : usd.format(line.cost_nano_usd / 1e9)}</bdi></span>
+          </span>
+          <bdi className="break-words font-semibold">{line.free ? copy.free : line.calls === line.unpriced_calls ? '—' : fmt.format(line.credits)}</bdi>
         </div>)}
     </div>}
     {rows === undefined ? <p className="mt-4" role="status">{t('loading')}</p>
@@ -262,6 +271,9 @@ export default function AIUsage({ restaurantId }: { restaurantId: number }) {
             {metrics(row).filter(([,count]) => count > 0).map(([name,count]) => <div key={name} className="flex justify-between gap-2">
               <dt>{name}</dt><dd>{fmt.format(count)}</dd>
             </div>)}
+            {row.foody_tokens != null && <div className="flex justify-between gap-2">
+              <dt>{copy.credits}</dt><dd><bdi>{fmt.format(row.foody_tokens)}</bdi></dd>
+            </div>}
             <div className="flex justify-between gap-2"><dt>{copy.price}</dt><dd><bdi>{row.rate_version}</bdi></dd></div>
           </dl>
         </details>)}
