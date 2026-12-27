@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "ac5143904bbac888df7e94e255672969bffe31c3",
-  "documentationRevision": "4b30bbd1e345fd59d7a135af1e999bd016a7034797ed8b563ae51d03219d8511",
+  "documentationRef": "d516d0c9c0022a478287bd84b853a0b8ad6c8582",
+  "documentationRevision": "3495d4f0702dd9bd1a95b40a1f3304245f11c4f8121a5b9bd2ed7aa48bad653b",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -354,15 +354,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/menu/categories-and-items.mdx",
-          "sha256": "1cee4225b7beaacd9322f359769ccc0ad32b4c283705a3fc4d58ca4ab441de0d"
+          "sha256": "4aeaf041e44f1e6062fa5816fb5c9706599309c4959a8b948689b70afc992903"
         },
         "fr": {
           "path": "src/content/help/fr/menu/categories-and-items.mdx",
-          "sha256": "0f918faeab01c4bd3cfdf5503c8a963300110fc9b7139fa2070a23606000e7dc"
+          "sha256": "7cafe464f3ef0daa68dba751720a65a75adf655a5971cf9e7c81e87c7f141a72"
         },
         "he": {
           "path": "src/content/help/he/menu/categories-and-items.mdx",
-          "sha256": "146589d65258ccae6a7c74e2073ae9e869e01436f98a547df69fdae32088a372"
+          "sha256": "9134968b348ff87c332b36943fde8ef5c3356cf93ea2f4d5361dfd1228740468"
         }
       }
     },
@@ -373,15 +373,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/menu/creating-a-menu-item.mdx",
-          "sha256": "c3db8339389738346fa82de0c38172e840d2ef86fbd47d5aeaefebfd39919554"
+          "sha256": "c109568c932a5c482c952b795d369fda8d9fef16293e621cd9ba5f3a702f1c01"
         },
         "fr": {
           "path": "src/content/help/fr/menu/creating-a-menu-item.mdx",
-          "sha256": "8f3dbbc2528f35fefe159991d04bb5c41a14f9d0f35dd3530dbe5eab78cd2297"
+          "sha256": "9f9a71fdb5dbcb3fc1361ad897ee3e1ead023767afae5eb0ccd6fd85ad8c0f20"
         },
         "he": {
           "path": "src/content/help/he/menu/creating-a-menu-item.mdx",
-          "sha256": "25df1e54ba14bec2eef6844215feb6f7b6d2b27b2c7cda41a73ea995bddb901f"
+          "sha256": "7c9eb12bb60edbcf0c466285501772580220749da1ced5cf54d47c552626c48c"
         }
       }
     },
@@ -449,15 +449,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/menu/variants-and-sizes.mdx",
-          "sha256": "2c3d67353cb0b45946de78c76aac42ef0ac547787bfdc4466980a56e4f7143f9"
+          "sha256": "237573b77e2d52fbd3e682089a5c632c66513b48a6943e17059cf9f2cb51ac17"
         },
         "fr": {
           "path": "src/content/help/fr/menu/variants-and-sizes.mdx",
-          "sha256": "8b9adb46888c8fcb5566ff8d177f5a421cfb660d038e50add1cb284040acf7a1"
+          "sha256": "0b53d8a750c92280edd5b37bf587447276026c359be8ed3ed253a0e50adeef9d"
         },
         "he": {
           "path": "src/content/help/he/menu/variants-and-sizes.mdx",
-          "sha256": "e4fcfac30c7ff6893f47b7bc52096bebb19d08e619c3cae8b7d0b73d1de99830"
+          "sha256": "ca25c0b354a4bcf7d008b51203378e787ab6b6a2f4eb9ed81e61da8ea7e8b047"
         }
       }
     },
@@ -582,15 +582,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/customize-your-site.mdx",
-          "sha256": "866305005c058a7f8aac4d9dcca8c9b227370e18132d886cee32a1a4fe61cb8a"
+          "sha256": "c11771390e46882397ee4f53dddc84faf701a8ddd8f8facd487761658247875a"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/customize-your-site.mdx",
-          "sha256": "a253fcd906a6359b06fce975ffc36688268973adf29917d4cfdaa496d8f25a4b"
+          "sha256": "307e7dac1572ce871d7a64e346b2e9e0e77a9d76f55164fa0e3bcc9d9361694e"
         },
         "he": {
           "path": "src/content/help/he/website-qr/customize-your-site.mdx",
-          "sha256": "0817c12ede61cf525131215ded8f4cd939eb08ae010f93ef6dc9f16f306a73b0"
+          "sha256": "5e4b2e78c8b6819d74f15beb9d66608eb59f5103ece169be6462ae3a477d0f8e"
         }
       }
     },
@@ -1057,15 +1057,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/design-and-branding.mdx",
-          "sha256": "1c09e9648febd3d26f740c4b11718cc975c3e05e69c2afcb302337ddaddb6e79"
+          "sha256": "beced491f1395f94b44554fc10407eae466c75c2de7100acd300cd71d207bb2e"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/design-and-branding.mdx",
-          "sha256": "1e2e2f327d3f09f97592a32c65253ca16e7e6a24cdb8ec00938f9fb60e0f219c"
+          "sha256": "38a2691bc5f771ecc6bd5a60ba8f7f387616c9bed7b76f412c4743b222973e62"
         },
         "he": {
           "path": "src/content/help/he/website-qr/design-and-branding.mdx",
-          "sha256": "19b7a9ae24c6ea5881ef85eebfe7cf53a203752f332cd7bb90b98a230db02ac0"
+          "sha256": "33e13cbf138ea4853aa4d3fc7652984d3252a58d2dedcd6fcae43df59f3ea994"
         }
       }
     },
@@ -1114,15 +1114,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/order-page.mdx",
-          "sha256": "921d00194c7594c1489024c414d1213b9b958dfd2bd7db4d1e8c32870842c1f2"
+          "sha256": "01326d72035b7207213d34ebec8b7f33eb7e243fb61af971464b937d5663f1f2"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/order-page.mdx",
-          "sha256": "be7ed5279cac499fe455d3c5b5ab653ebb96ecb467494471d9474524f1e4fa7c"
+          "sha256": "a9a5a6d60e50aac068e1b83c0983e035501eb39e0aef9c08228f1c4ed6f0c2e0"
         },
         "he": {
           "path": "src/content/help/he/website-qr/order-page.mdx",
-          "sha256": "44f02305e05af9314ff7f828cc307c110eb7f299d75ad0cf2465e3f554855434"
+          "sha256": "25ece13bcd2c9eff7b6127d70a07c91fd2364f4b7ad3b5ff670a100cb4490d0c"
         }
       }
     },
@@ -2273,15 +2273,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "5732b191380a7e4173d0ae9bcad43cd42427b56875cb47c3d8b1e225e60ff313"
+          "sha256": "5a839e7277c9fa864c0c22e461432bff4cec4ca385fb14d3162acf3b34c44117"
         },
         "fr": {
           "path": "src/content/help/fr/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "20e50191c2f485079a8e2c296b698b29656acb860fa06e457598ea135c70e9ce"
+          "sha256": "925542f329753899a10124669384ffba9273f50ca42ed0fe4114bfada6b00d8b"
         },
         "he": {
           "path": "src/content/help/he/payments/ashrait-terminal-inspection.mdx",
-          "sha256": "deaf1699b8c9d40fea207f318a1898cc00d7b0da44a392555ebae402917dc184"
+          "sha256": "8b197273a2a63b4323ebcd37e755b719125134b02ea0b8199950931c3719e1c8"
         }
       }
     },
@@ -3242,7 +3242,7 @@
       ]
     },
     "src/app/[restaurantId]/menu/items/[itemId]/page.tsx": {
-      "sha256": "aac9c148d62e95043e6dae0876939d496433cfb03295768b38a9d8b0c77623e3",
+      "sha256": "aac1eb68958a2e585761a25ccd20ea7511bd56bd629fb31d2dcd760c20e4dc54",
       "features": [
         "menu-categories-and-items",
         "menu-creating-a-menu-item",
@@ -3254,7 +3254,7 @@
       ]
     },
     "src/app/[restaurantId]/menu/items/new/page.tsx": {
-      "sha256": "a748e5a1c59509c5ad585db8a47edfee835ed896b99a86740817e12e0c4fce22",
+      "sha256": "1b1afe49ac26d491ee1782cb6b413b50fc5e7982cd040163a2ea9a99b35d58b9",
       "features": [
         "menu-categories-and-items",
         "menu-creating-a-menu-item",
@@ -5336,7 +5336,7 @@
       ]
     },
     "src/components/menu-item/MenuItemEditorForm.tsx": {
-      "sha256": "9697dbd95a99c633e2dce39c59d9a182a866b86a71df9aa61786abc1dcefb8a2",
+      "sha256": "2aae9ab3ffa781530df2f0f29b35a1a1eae70a5afb166041932ea4926e181331",
       "features": [
         "menu-categories-and-items",
         "menu-creating-a-menu-item",
@@ -6952,6 +6952,14 @@
         "website-design"
       ]
     },
+    "src/components/website-v3/ColorStylePreview.tsx": {
+      "sha256": "0cf4c97c418b974dd4e36608fce0625cc78c0f53c98440eb222b4e15e95b30f3",
+      "features": [
+        "website-qr-customize-your-site",
+        "website-design",
+        "website-order-design"
+      ]
+    },
     "src/components/website-v3/CommerceSelector.tsx": {
       "sha256": "2d932bca3f6446f6c2483a8aab4d08cf4b842cfd36740501d23831f50d9f241b",
       "features": [
@@ -7140,7 +7148,7 @@
       ]
     },
     "src/components/website-v3/OrderPageEditor.tsx": {
-      "sha256": "9375a62898d0460448e99149a768a571168c956f649943bb4938027da908ee99",
+      "sha256": "b14128940f155c930b5bd8daea85a2bd98b5c5ae500f63d9a7fcece783ff5934",
       "features": [
         "website-qr-customize-your-site",
         "website-order-design"
@@ -7209,7 +7217,7 @@
       ]
     },
     "src/components/website-v3/SiteColorsEditor.tsx": {
-      "sha256": "a16b36e344b0c7b928ea4ff682152fd4ec1d524b2201f229bfa63e296291e67c",
+      "sha256": "dc4df20dccbc4367a3b43996f47f4420996892b19c474b8cb7d61eafc57a0174",
       "features": [
         "website-qr-customize-your-site",
         "website-design",
@@ -7217,10 +7225,11 @@
       ]
     },
     "src/components/website-v3/SiteDesign.tsx": {
-      "sha256": "20bc4a0556a94d56cf91d44f3be1ae7774cc5ce8ba324592bb41a66e4835f557",
+      "sha256": "7966dbbcc925a39dab588bb13b7243a1131d67c3e1b28410e9b3a17f9943e6bb",
       "features": [
         "website-qr-customize-your-site",
-        "website-design"
+        "website-design",
+        "website-order-design"
       ]
     },
     "src/components/website-v3/SiteFontsEditor.tsx": {
@@ -7301,9 +7310,10 @@
       ]
     },
     "src/components/website-v3/editor.css": {
-      "sha256": "070a358bc4644a9511b4659d5b9608b9519e94dec8478d7058b3f397dc8b5b12",
+      "sha256": "e01611f79777c7911c253128680c0e58e0e1eae8f90ba318a6005ed9691050da",
       "features": [
         "website-qr-customize-your-site",
+        "website-order-design",
         "website-journey"
       ]
     },
@@ -7372,9 +7382,10 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "479c3193c122024affdf7ca5bfe69f252e70ec7382d49476413ec378bf0165bd",
+      "sha256": "0522deef03a4ad1b9bfa43adfbde6252b4132f583beb6897c4d4bb63bd57d442",
       "features": [
         "customers-profiles",
+        "menu-creating-a-menu-item",
         "menu-subgroups",
         "menu-variants-and-sizes",
         "payments-how-payments-work",
@@ -7613,10 +7624,11 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "a56ba4599fae261c195e09ef9b014a8b2a6b92fcdfeea4d9de468c011624f5c5",
+      "sha256": "85f39b0348c269d194a1e1cc9ecb21b71adfa7b47270dafc9df8738cfac4bdf6",
       "features": [
         "account-access",
         "customers-profiles",
+        "menu-creating-a-menu-item",
         "menu-menus-and-groups",
         "menu-variants-and-sizes",
         "delivery-zones",
@@ -7680,7 +7692,7 @@
       ]
     },
     "src/lib/itemDraft.ts": {
-      "sha256": "75c797b4beeeb9469490358521d80cc4943e8cc1e934707c5ce1a70af5b686e1",
+      "sha256": "9c60d54933e97c5a4432bfd30383db449f90d51bdfe097c8a01ea475d53c95b1",
       "features": [
         "menu-categories-and-items",
         "menu-creating-a-menu-item",
@@ -19881,6 +19893,8 @@
         "itemSectionRecipe",
         "itemTranslationMissing",
         "itemType",
+        "itemWebStartingPriceHint",
+        "itemWebStartingPriceOnly",
         "languageEnglish",
         "languageFrench",
         "languageMismatchCta",
@@ -25102,6 +25116,7 @@
         "editorJourneyPickup",
         "editorLayout",
         "editorLayoutColor",
+        "editorMenuColorShortcut",
         "editorOfferSignIn",
         "editorOfferSignInHint",
         "editorOrderApplyWolt",
@@ -25330,8 +25345,12 @@
       ],
       "labels": [
         "editorAddColor",
+        "editorBorder",
         "editorColorAutomatic",
+        "editorColorBorderHidden",
+        "editorColorElement",
         "editorColorFormatError",
+        "editorColorPickHint",
         "editorColorResetAutomatic",
         "editorColorStyle",
         "editorColorStyleUnusedHere",
@@ -25355,9 +25374,13 @@
         "editorMenuColor_rounded_active_background",
         "editorMenuColor_rounded_background",
         "editorMenuColorsAutomaticHint",
+        "editorNone",
+        "editorOrderBorderLine",
+        "editorOrderBorderSeparator",
         "editorOrderColor_default",
-        "editorOrderCustomColor",
         "editorOrderFulfillment",
+        "editorOrderWoltColorsHint",
+        "editorPickColor",
         "editorResetColorStyles",
         "editorRestaurantInformationBar",
         "editorSecondaryColors",
@@ -25378,7 +25401,8 @@
       "line": 1,
       "features": [
         "website-qr-customize-your-site",
-        "website-design"
+        "website-design",
+        "website-order-design"
       ],
       "labels": [
         "campaignRuntimeUnavailable",
@@ -28083,6 +28107,7 @@
       "line": 1,
       "features": [
         "customers-profiles",
+        "menu-creating-a-menu-item",
         "menu-subgroups",
         "menu-variants-and-sizes",
         "payments-how-payments-work",
@@ -29239,6 +29264,34 @@
       "actions": [
         "removeProcessingGuard"
       ]
+    },
+    {
+      "id": "foodyadmin:src/components/website-v3/ColorStylePreview.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/website-v3/ColorStylePreview.tsx",
+      "line": 1,
+      "features": [
+        "website-qr-customize-your-site",
+        "website-design",
+        "website-order-design"
+      ],
+      "labels": [
+        "editorBackground",
+        "editorBorder",
+        "editorColorParagraph",
+        "editorColorTitle",
+        "editorMenuColor_card_background",
+        "editorOutlineButton",
+        "editorSampleAdd",
+        "editorSampleDescription",
+        "editorSampleDrinks",
+        "editorSampleItem",
+        "editorSampleLarge",
+        "editorSampleSalads",
+        "editorSampleSmall",
+        "editorSolidButton"
+      ],
+      "actions": []
     }
   ]
 }

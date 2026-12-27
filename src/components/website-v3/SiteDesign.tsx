@@ -259,7 +259,14 @@ export function SiteDesign({
           </section>
         </div>
       )}
-      {screen === "colors" && <SiteColorsEditor config={state.config} previewPageKey={previewPageKey ?? (colorPreviewPage ? pageKey(colorPreviewPage) : undefined)} target={colorTarget} pages={state.pages} sections={state.sections} palette={{mode: currentTheme?.mode || "light", bg, ink, accent, surface, ...palette}} onChange={next => patch({theme_id: "custom", brand_color: null, custom_palette: next})} />}
+      {screen === "colors" && <SiteColorsEditor config={state.config} previewPageKey={previewPageKey ?? (colorPreviewPage ? pageKey(colorPreviewPage) : undefined)} target={colorTarget}
+        onBorderChange={(key, card_border) => onChange({ ...state, pages: state.pages.map(page =>
+          page.type === "order" && pageKey(page) === key ? {
+            ...page, appearance_overrides: { ...page.appearance_overrides,
+              website_order: { ...page.appearance_overrides.website_order, card_border },
+            },
+          } : page) })}
+        pages={state.pages} sections={state.sections} palette={{mode: currentTheme?.mode || "light", bg, ink, accent, surface, ...palette}} onChange={next => patch({theme_id: "custom", brand_color: null, custom_palette: next})} />}
       {screen === "fonts" && (
         <div className="sqe-panel-body">
           <h3>{t("editorFonts")}</h3>

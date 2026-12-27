@@ -833,6 +833,8 @@ export interface MenuItem {
   pos_auto_select_first_variant?: boolean;
   /** POS checkout: add new items once their required selections are satisfied. Defaults to false. */
   pos_skip_customization?: boolean;
+  /** Show the lowest option price on website order cards, without changing the variants. */
+  web_starting_price_only?: boolean;
   /** Combo-level toggle: allow guests to order several of this combo at once.
    *  null/undefined = default (allowed = true); false = single combo only. */
   combo_allow_quantity?: boolean | null;
