@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { CateringService } from "@/lib/api";
+import type { CateringCatalog } from "@/lib/website-v3/catering-catalog";
 import { useI18n } from "@/lib/i18n";
 import type { DraftPagePayload, StatePath } from "@/lib/website-v3/types";
 import { record } from "@/lib/website-v3/restaurant-themes";
@@ -17,13 +17,15 @@ export function CateringPageEditor({
 }: {
   page: Extract<DraftPagePayload, { type: "catering" }>;
   restaurantId: number;
-  services: CateringService[];
+  services: CateringCatalog;
   onChange: (path: StatePath, value: unknown) => void;
 }) {
   const { t } = useI18n();
   const content = record(page.appearance_overrides.catering_page);
   const subtitles = record(content.service_subtitles);
-  const activeServices = services.filter((service) => service.is_active);
+  const activeServices = services?.filter((service) => service.is_active);
+  // A page-wide reset would also erase subtitles hidden from this editor.
+  const canResetAll = services !== null || Object.keys(subtitles).length === 0;
   const update = (patch: Record<string, unknown>) =>
     onChange(["appearance_overrides", "catering_page"], {
       ...content,
@@ -52,8 +54,12 @@ export function CateringPageEditor({
         mediaField="page.appearance_overrides.catering_page.cover_url"
         actionLabels={{ upload: t("websiteV3CateringCoverUpload"), replace: t("websiteV3CateringCoverReplace"), remove: t("websiteV3CateringCoverRemove"), uploading: t("websiteV3CateringCoverUploading") }}
       />
-      <p>{t("websiteV3CateringVisibilityDescription").replace("{n}", String(activeServices.length))}</p>
-      <Link href={`/${restaurantId}/catering/services`} className="sqe-button">{t("websiteV3CateringVisibilityAction")}</Link>
+      {activeServices && (
+        <>
+          <p>{t("websiteV3CateringVisibilityDescription").replace("{n}", String(activeServices.length))}</p>
+          <Link href={`/${restaurantId}/catering/services`} className="sqe-button">{t("websiteV3CateringVisibilityAction")}</Link>
+        </>
+      )}
       <CateringCopyField
         fieldId="page.appearance_overrides.catering_page.hero_title"
         label={t("websiteV3CateringHeroTitle")}
@@ -119,7 +125,7 @@ export function CateringPageEditor({
         checked={content.show_steps !== false}
         onChange={(value) => update({ show_steps: value })}
       />
-      {activeServices.length > 0 ? (
+      {activeServices && activeServices.length > 0 ? (
         <div className="space-y-3 border-t border-slate-100 pt-4">
           <p className="text-xs font-semibold text-slate-700">
             {t("websiteV3CateringServiceSubtitles")}
@@ -154,7 +160,7 @@ export function CateringPageEditor({
           })}
         </div>
       ) : null}
-      {Object.keys(content).length > 0 ? (
+      {canResetAll && Object.keys(content).length > 0 ? (
         <button
           type="button"
           onClick={() =>
