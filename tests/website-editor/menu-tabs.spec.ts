@@ -236,7 +236,7 @@ test("visual color picker edits the menu style and enables a real outline on thi
   await setColor("card_background", "34131f");
   await setColor("card_border", "#df5828");
   await expect(guide.getByText("Choisissez Contour pour afficher la bordure autour de la carte.")).toBeVisible();
-  await guide.getByRole("combobox", { name: "Bordure", exact: true }).selectOption("line");
+  await guide.getByRole("combobox", { name: /^Bordure/ }).selectOption("line");
   await setColor("heading", "#f6eedc");
   await setColor("card_title", "#f6eedc");
   await setColor("card_price", "#f6eedc");
