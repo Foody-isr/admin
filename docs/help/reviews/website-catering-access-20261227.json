@@ -1,0 +1,14 @@
+{
+  "files": [
+    {
+      "path": "src/components/website-v3/WebsiteV3Builder.tsx",
+      "sha256": "bca86a6f63b8464803fbaca73d941085cd0fc55bd3841c978dc6154579d82f23",
+      "baseSha256": "ed53a1fe4bde075e28c1b07d032fa40acac6e2f4e326aa7df5b786ce6c5ec91e",
+      "features": [
+        "website-sections"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the optional catering catalog and its visibility in the website editor changed. Section selection, editing, validation and publication use the existing controls and data."
+    }
+  ]
+}

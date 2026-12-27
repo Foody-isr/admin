@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { X } from "lucide-react";
-import type { CateringService, Menu } from "@/lib/api";
+import type { Menu } from "@/lib/api";
+import type { CateringCatalog } from "@/lib/website-v3/catering-catalog";
 import { useI18n } from "@/lib/i18n";
 import {
   nextSlugForPageTitle,
@@ -103,7 +104,7 @@ export function PageDialog({
   open: boolean;
   pages: DraftPagePayload[];
   menus: Menu[];
-  services: CateringService[];
+  services: CateringCatalog;
   onClose: () => void;
   onCreate: (input: CreatePageInput) => void;
 }) {
@@ -297,7 +298,7 @@ export function PageDialog({
               onChange={setMenuIds}
             />
           ) : null}
-          {type === "catering" ? (
+          {type === "catering" && services !== null ? (
             <div className="rounded-xl border border-brand-500/25 bg-brand-500/5 p-4">
               <p className="text-sm font-semibold text-fg-primary">{t("websiteV3CateringVisibilityTitle")}</p>
               <p className="mt-1 text-sm leading-5 text-fg-secondary">

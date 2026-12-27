@@ -22,13 +22,28 @@ test("optional catering preserves a restaurant's available services", async () =
   assert.equal(services, expected);
 });
 
-test("optional catering does not hide authorization or API failures", async () => {
-  const forbidden = new ApiError("forbidden", 403, "restaurant_access_denied");
+test("denied catering access is distinct from a readable empty catalog", async () => {
+  for (const message of ["insufficient permissions", "foody_module_required"]) {
+    const services = await loadOptionalCateringServices(5, async () => {
+      throw new ApiError(message, 403);
+    });
+    assert.equal(services, null);
+  }
+  assert.deepEqual(await loadOptionalCateringServices(5, async () => []), []);
+});
 
-  await assert.rejects(
-    loadOptionalCateringServices(5, async () => {
-      throw forbidden;
-    }),
-    (error: unknown) => error === forbidden,
-  );
+test("restaurant access, session and unexpected failures still block loading", async () => {
+  for (const failure of [
+    new ApiError("forbidden", 403, "restaurant_access_denied"),
+    new ApiError("insufficient permissions", 403, "restaurant_access_denied"),
+    new ApiError("no access to restaurant", 403),
+    new ApiError("insufficient permissions", 401),
+    new ApiError("permission check failed", 500),
+    new Error("network unavailable"),
+  ]) {
+    await assert.rejects(
+      loadOptionalCateringServices(5, async () => { throw failure; }),
+      (error: unknown) => error === failure,
+    );
+  }
 });

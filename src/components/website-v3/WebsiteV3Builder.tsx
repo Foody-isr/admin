@@ -3,6 +3,7 @@ import { featuredPickerItems } from "@/lib/website-v3/featured-items";
 import { editorElementContentPath } from "@/lib/website-v3/editor-elements";
 
 import { RUNTIME_WEB_URL } from '@/lib/runtime-origins';
+import { usePermissions } from "@/lib/permissions-context";
 import { OrderJourneyEditor, type OrderJourneyScreen } from "./OrderJourneyEditor";
 import type { CheckoutConfig } from "@/lib/api";
 
@@ -31,7 +32,6 @@ import {
   publishWebsiteDraft,
   saveWebsiteDraft,
   uploadRestaurantLogo,
-  type CateringService,
   type Menu,
   type Restaurant,
   type ThemeCatalog,
@@ -57,7 +57,7 @@ import {
 import { withWebsiteV3PreviewNavigationState } from "@/lib/website-v3/preview-protocol";
 import { mobilePublicationIssue, readMobileExperience, type MobilePreview } from "@/lib/website-v3/mobile-experience";
 import { MobileExperienceEditor } from "./MobileExperienceEditor";
-import { loadOptionalCateringServices } from "@/lib/website-v3/catering-catalog";
+import { loadOptionalCateringServices, type CateringCatalog } from "@/lib/website-v3/catering-catalog";
 import {
   canDeletePage,
   duplicatePage,
@@ -143,7 +143,7 @@ type LoadedBuilder = {
   draft: DraftResponse;
   restaurant: Restaurant;
   menus: Menu[];
-  services: CateringService[];
+  services: CateringCatalog;
   catalog: ThemeCatalog;
   catalogWarning: string | null;
 };
@@ -232,6 +232,8 @@ function DesktopWebsiteV3Builder({
   chainOverview: ChainOverview;
 }) {
   const { t, locale } = useI18n();
+  const { hasAnyPermission } = usePermissions();
+  const canReadCatering = hasAnyPermission("catering.view", "catering.manage");
   const [addressAutocompleteAvailable, setAddressAutocompleteAvailable] = useState(false);
   useEffect(() => {
     let active = true;
@@ -358,7 +360,7 @@ function DesktopWebsiteV3Builder({
       getWebsitePages(restaurantId),
       getRestaurant(restaurantId),
       listMenus(restaurantId),
-      loadOptionalCateringServices(restaurantId),
+      canReadCatering ? loadOptionalCateringServices(restaurantId) : null,
       getPublicRestaurantNavigationState(restaurantId),
       getThemeCatalog()
         .then((catalog) => ({ catalog, warning: null as string | null }))
@@ -388,7 +390,7 @@ function DesktopWebsiteV3Builder({
               menuIds: menus
                 .filter((menu) => menu.web_enabled)
                 .map((menu) => menu.id),
-              serviceIds: services
+              serviceIds: (services ?? [])
                 .filter((service) => service.is_active)
                 .map((service) => service.id),
             },
@@ -452,7 +454,7 @@ function DesktopWebsiteV3Builder({
     return () => {
       active = false;
     };
-  }, [autosave, restaurantId, retryToken, webOrigin]);
+  }, [autosave, canReadCatering, restaurantId, retryToken, webOrigin]);
 
   const state = loaded?.draft.state ?? null;
   useLayoutEffect(() => {

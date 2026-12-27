@@ -5,11 +5,8 @@ import { websiteOrderChoicesAvailable } from "@/lib/website-v3/fulfillment";
 import { record } from "@/lib/website-v3/restaurant-themes";
 import type { OrderHeaderPresentation, WebsiteHeader } from "@/lib/website-v3/header";
 import { useMemo } from "react";
-import type {
-  CateringService,
-  Menu,
-  Restaurant,
-} from "@/lib/api";
+import type { Menu, Restaurant } from "@/lib/api";
+import type { CateringCatalog } from "@/lib/website-v3/catering-catalog";
 import type {
   DraftPagePayload,
   DraftSectionPayload,
@@ -54,7 +51,7 @@ export function Inspector({
   selection: RailSelection;
   sectionPanel: SectionPanel;
   menus: Menu[];
-  services: CateringService[];
+  services: CateringCatalog;
   onOpenOrderJourney?: () => void;
   onConfigChange: (path: StatePath, value: unknown) => void;
   onOrderHeaderChange: (key: string, header: OrderHeaderPresentation | null, shared: WebsiteHeader) => void;
