@@ -33,8 +33,8 @@ test("menu tabs stay separate from group styling in preview and published deskto
   await expect(categoryText.getByRole("button", { name: "Texte des catégories", exact: true })).toBeVisible();
   const setColor = async (role: typeof menuText, label: string, color: string) => {
     await role.getByRole("button", { name: label, exact: true }).click();
-    await role.locator("input").fill(color);
-    await role.locator("input").press("Enter");
+    await role.locator('input[type="text"]').fill(color);
+    await role.locator('input[type="text"]').press("Enter");
   };
   // The absent menu role has its own automatic color, independently of category overrides.
   await expect(preview.getByRole("tab", { name: "HALAVI" })).toHaveCSS("color", "rgb(255, 255, 255)");
@@ -48,8 +48,8 @@ test("menu tabs stay separate from group styling in preview and published deskto
   await menuText.getByRole("button", { name: "Rétablir automatique", exact: true }).click();
   await expect(preview.getByRole("tab", { name: "HALAVI" })).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(preview.locator(".order-menu-categories a").nth(1)).toHaveCSS("color", "rgb(153, 170, 187)");
-  await menuText.locator("input").fill("#eecc55");
-  await menuText.locator("input").press("Enter");
+  await menuText.locator('input[type="text"]').fill("#eecc55");
+  await menuText.locator('input[type="text"]').press("Enter");
   await expect.poll(async () => (await (await request.get("http://127.0.0.1:18081/api/v1/restaurants/1/website-draft")).json()).state.config.custom_palette.color_styles.styles[0].menu)
     .toMatchObject({ menu_text: "#eecc55", category_text: "#99aabb" });
   await page.reload();
@@ -146,8 +146,8 @@ test("category color controls follow the chosen shape and keep stored background
   await expect(underline).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(categoryColors.getByRole("button", { name: "Texte des cartes", exact: true })).toBeVisible();
   await underline.click();
-  await activeText.locator("input").fill("#f5cc88");
-  await activeText.locator("input").press("Enter");
+  await activeText.locator('input[type="text"]').fill("#f5cc88");
+  await activeText.locator('input[type="text"]').press("Enter");
   await expect(activeCategory).toHaveCSS("color", "rgb(245, 204, 136)");
   await expect.poll(() => activeCategory.evaluate(link => getComputedStyle(link, "::after").backgroundColor)).toBe("rgb(245, 204, 136)");
 
@@ -160,7 +160,7 @@ test("category color controls follow the chosen shape and keep stored background
   await expect(activeCategory).toHaveCSS("color", "rgb(245, 204, 136)");
 });
 
-async function openTwoMenuEditor(page: Page, request: APIRequestContext, menuColors: SiteColorStyle["menu"]) {
+async function openTwoMenuEditor(page: Page, request: APIRequestContext, menuColors: SiteColorStyle["menu"], differentStyles = false) {
   await page.addInitScript(() => {
     localStorage.setItem("foody_restaurant_portal_session", "fp1p.e30.fixture.00");
     localStorage.setItem("foody_restaurant_user", JSON.stringify({ id: 1, full_name: "Demo", role: "manager", email: "demo@foody.test" }));
@@ -172,12 +172,14 @@ async function openTwoMenuEditor(page: Page, request: APIRequestContext, menuCol
   seed.sections = [];
   const colors = normalizeSiteColors({});
   colors.styles[0].menu = menuColors;
+  if (differentStyles) colors.default = "style-4";
   seed.config.custom_palette = { mode: "light", bg: "#ffffff", surface: "#eeeeee", ink: "#111111", accent: "#222222", color_styles: colors };
   for (const item of seed.pages) item.is_homepage = item.type === "order";
   seed.config.nav_layout = { header: normalizeWebsiteHeader({ layout: "left", scroll: "sticky", fulfillment: { enabled: false } }) };
   const order = seed.pages.find(item => item.type === "order")!;
   order.settings.menu_ids = [1, 2];
   order.appearance_overrides = { foody_renderer_version: 1, website_order: {
+    ...(differentStyles ? { color_style: "style-1", item_color_style: "style-3" } : {}),
     card_style: "filled", layout: "grid", columns: 2, category_shape: "pill",
     show_banner: false, show_fulfillment: false, prompt_on_entry: false,
     show_availability_filter: true,
@@ -211,3 +213,50 @@ async function assertMenuLevels(view: FrameLocator | Page, hebrew = false) {
   await expect(view.getByRole("button", { name: "Pizza démo", exact: true })).toBeVisible();
   await bassari.click();
 }
+
+test("visual color picker edits the menu style and enables a real outline on this order page", async ({ page, request }) => {
+  test.skip(process.env.FOODY_MENU_TABS !== "1", "Requires the isolated two-menu fixture");
+  test.setTimeout(240_000);
+  await openTwoMenuEditor(page, request, { card_background: "#531827", card_title: "#ffffff", card_price: "#fdeaa7", card_description: "#fffced" }, true);
+  await page.getByRole("button", { name: "Modifier les couleurs du menu", exact: true }).click();
+  const guide = page.locator(".sqe-color-guide");
+  await expect(guide.getByText("Style de couleurs 1", { exact: true })).toBeVisible();
+  const sample = guide.locator(".sqe-color-sample");
+  const preview = page.frameLocator("iframe");
+  const card = preview.locator(".website-order-item").first();
+  const select = guide.getByRole("combobox", { name: "Élément à modifier" });
+  const setColor = async (key: string, color: string) => {
+    await sample.locator(`[data-sample="${key}"]`).click();
+    await expect(select).toHaveValue(key);
+    const input = guide.locator('input[type="text"]');
+    await input.fill(color);
+    await input.press("Enter");
+  };
+  await setColor("background", "#34131f");
+  await setColor("card_background", "34131f");
+  await setColor("card_border", "#df5828");
+  await expect(guide.getByText("Choisissez Contour pour afficher la bordure autour de la carte.")).toBeVisible();
+  await guide.getByRole("combobox", { name: "Bordure", exact: true }).selectOption("line");
+  await setColor("heading", "#f6eedc");
+  await setColor("card_title", "#f6eedc");
+  await setColor("card_price", "#f6eedc");
+  await expect(card).toHaveCSS("background-color", "rgb(52, 19, 31)");
+  await expect(card).toHaveCSS("border-top-color", "rgb(223, 88, 40)");
+  await expect(card).toHaveCSS("border-top-width", "1px");
+  await expect(card.locator("strong").first()).toHaveCSS("color", "rgb(246, 238, 220)");
+  await expect(card.locator(".website-order-item-price").first()).toHaveCSS("color", "rgb(246, 238, 220)");
+  await guide.getByRole("button", { name: "Fiche article", exact: true }).click();
+  await expect(select).toHaveValue("background");
+  await expect(guide.getByText("Style de couleurs 3", { exact: true })).toBeVisible();
+  await setColor("title", "#2468ac");
+  await guide.getByRole("button", { name: "Site", exact: true }).click();
+  await expect(guide.getByText("Style de couleurs 4", { exact: true })).toBeVisible();
+  await guide.getByRole("button", { name: "Menu", exact: true }).click();
+  await expect(guide.getByText("Style de couleurs 1", { exact: true })).toBeVisible();
+  await expect.poll(async () => {
+    const state = (await (await request.get("http://127.0.0.1:18081/api/v1/restaurants/1/website-draft")).json()).state;
+    const colors = state.config.custom_palette.color_styles;
+    return [colors.default, colors.styles[0].menu?.card_price, colors.styles[2].item_detail?.title,
+      state.pages.find((p: {type: string}) => p.type === "order").appearance_overrides.website_order.card_border];
+  }).toEqual(["style-4", "#f6eedc", "#2468ac", "line"]);
+});

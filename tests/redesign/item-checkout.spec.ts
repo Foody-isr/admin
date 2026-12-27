@@ -4,6 +4,7 @@ import { createFixture } from './fixtures.mjs';
 
 const firstLabel = 'Automatically select the first variant';
 const skipLabel = 'Skip customization when possible';
+const webPriceLabel = 'Show only the starting price on the website';
 const notesLabel = 'Allow a customer note';
 
 async function install(page: Page, options: { locale?: string; theme?: string; permissions?: string[] } = {}) {
@@ -69,6 +70,20 @@ test('legacy item defaults are preserved, and checkout changes wait for Save', a
   await expect(skip).toBeChecked();
 });
 
+test('the website price preference is saved per item and can be disabled again', async ({ page }) => {
+  const { fixture } = await install(page);
+  const price = fixture.items[0].price;
+  const toggle = page.getByRole('switch', { name: webPriceLabel, exact: true });
+  for (const enabled of [true, false]) {
+    await page.goto('/1/menu/items/1');
+    await expect(toggle).toBeChecked({ checked: !enabled });
+    await toggle.click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page).toHaveURL('/1/menu/items');
+    expect(fixture.items[0]).toMatchObject({ price, web_starting_price_only: enabled });
+  }
+});
+
 test('the general customer note is optional on an existing item', async ({ page }) => {
   const { fixture } = await install(page);
   await page.goto('/1/menu/items/1');
@@ -96,6 +111,7 @@ test('new checkout preferences survive draft recovery and are saved on creation'
   const { fixture } = await install(page);
   await page.goto('/1/menu/items/new');
   await expect(page.getByRole('switch', { name: notesLabel, exact: true })).not.toBeChecked();
+  await page.getByRole('switch', { name: webPriceLabel, exact: true }).click();
   await page.locator('#menu-item-name').fill('New checkout item');
   await page.getByRole('textbox', { name: 'Selling price', exact: true }).fill('25');
   await page.getByRole('switch', { name: firstLabel, exact: true }).focus(); await page.keyboard.press('Space');
@@ -104,12 +120,13 @@ test('new checkout preferences survive draft recovery and are saved on creation'
   page.once('dialog', dialog => dialog.accept());
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(page.getByRole('switch', { name: webPriceLabel, exact: true })).toBeChecked();
   await expect(page.getByRole('switch', { name: firstLabel, exact: true })).not.toBeChecked();
   await expect(page.getByRole('switch', { name: skipLabel, exact: true })).toBeChecked();
   await expect(page.getByRole('switch', { name: notesLabel, exact: true })).not.toBeChecked();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL('/1/menu/items');
-  expect(fixture.items.at(-1)).toMatchObject({ name: 'New checkout item', allow_notes: false, pos_auto_select_first_variant: false, pos_skip_customization: true });
+  expect(fixture.items.at(-1)).toMatchObject({ name: 'New checkout item', web_starting_price_only: true, allow_notes: false, pos_auto_select_first_variant: false, pos_skip_customization: true });
 });
 
 test('automatic progression saves independently with the restaurant service policy', async ({ page }) => {

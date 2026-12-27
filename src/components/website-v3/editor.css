@@ -1210,3 +1210,30 @@
 .sqh-info-preview--classic i { width:44%; height:4px; border-radius:2px; }
 .sqh-info-preview--classic b { width:23%; height:4px; border-radius:2px; }
 .sqh-info-preview--classic em { width:5px; height:5px; border-radius:50%; }
+
+/* A live key for the shared palette in the design inspector. */
+.sqe-color-guide { margin-block: 12px 28px; scroll-margin-block: 88px 12px; }
+.sqe-color-views, .sqe-sample-row { display: flex; align-items: center; gap: 4px; }
+.sqe-color-views { padding: 4px; border-radius: 10px; background: #eff0f1; margin-block-end: 16px; }
+.sqe-color-views button { flex: 1; border-radius: 7px; font-size: 13px; min-height: 36px; padding: 4px; }
+.sqe-color-views button[aria-pressed=true] { background: white; box-shadow: 0 1px 4px #10182820; font-weight: 600; }
+.sqe-color-views button:disabled { opacity: .5; }
+.sqe-color-guide > strong { font-size: 14px; }
+.sqe-color-guide > p { margin-block: 5px 12px; }
+.sqe-color-guide > label { display: grid; gap: 5px; margin-block-start: 12px; font-size: 13px; }
+.sqe-color-guide select { width: 100%; min-width: 0; padding: 9px; background: white; border: 1px solid #d9dcde; border-radius: 7px; font-size: 14px; }
+.sqe-color-sample { border-radius: 12px; padding: 10px; font-size: 13px; border: 1px solid #1112; }
+.sqe-color-sample button { display: block; text-align: start; color: inherit; font-size: inherit; line-height: 1.25; padding: 6px; border-radius: 6px; min-height: 32px; }
+.sqe-color-sample button:hover, .sqe-color-sample button[aria-pressed=true], .sqe-color-sample button:focus-visible { outline: 1.5px dashed currentColor; outline-offset: -2px; }
+.sqe-color-sample [data-sample=heading], .sqe-color-sample > [data-sample=title] { font-size: 20px; font-weight: 650; margin-block: 4px; }
+.sqe-color-sample [data-sample=background] { margin-block-end: 6px; font-size: 12px; }
+.sqe-sample-row { padding: 4px; flex-wrap: wrap; justify-content: space-around; }
+.sqe-sample-card { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 6px; border-radius: 9px; font-weight: 600; }
+.sqe-sample-card button:last-child { grid-column: 1/-1; font-weight: 400; }
+.sqe-color-guide .sqe-color-choice { padding: 0; border: 0; margin: 0; min-width: 0; }
+.sqe-color-code { display: flex; align-items: center; gap: 8px; margin-block-end: 12px; }
+.sqe-color-code input[type=color] { border: 0; background: none; width: 42px; height: 42px; cursor: pointer; }
+.sqe-color-code input[type=text] { flex: 1; min-width: 0; border-radius: 7px; border: 1px solid #d9dcde; padding: 9px; font-size: 15px; }
+.sqe-color-choice > span, .sqe-color-code small { color: #595f65; font-size: 12px; }
+.sqe-color-choice .sqe-palette-swatches { margin-block: 6px 10px; gap: 6px; }
+.sqe-color-choice .sqe-palette-swatches button { height: 29px; width: 29px; }

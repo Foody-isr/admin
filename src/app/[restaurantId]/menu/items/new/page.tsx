@@ -92,6 +92,7 @@ function NewItemEditor() {
   const [isActive, setIsActive] = useState(true);
   const [allowNotes, setAllowNotes] = useState(false);
   const [posAutoSelectFirstVariant, setPosAutoSelectFirstVariant] = useState(true);
+  const [webStartingPriceOnly, setWebStartingPriceOnly] = useState(false);
   const [posSkipCustomization, setPosSkipCustomization] = useState(false);
   const [comboAllowQuantity, setComboAllowQuantity] = useState(true);
   const [itemType, setItemType] = useState<ItemType>('food_and_beverage');
@@ -149,8 +150,8 @@ function NewItemEditor() {
     menuAssignments,
     selectedModifierSetIds: Array.from(selectedModifierSetIds),
     variantGroups,
-    activeTab: initialSection, pricingMode, pricePerKg, estimatedWeightGrams, aiContext, customerFacts, allowNotes, comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization,
-  }), [name, price, description, portion, categoryId, isActive, itemType, comboSteps, menuAssignments, selectedModifierSetIds, variantGroups, initialSection, pricingMode, pricePerKg, estimatedWeightGrams, aiContext, customerFacts, allowNotes, comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization]);
+    activeTab: initialSection, pricingMode, pricePerKg, estimatedWeightGrams, aiContext, customerFacts, allowNotes, comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization, webStartingPriceOnly,
+  }), [name, price, description, portion, categoryId, isActive, itemType, comboSteps, menuAssignments, selectedModifierSetIds, variantGroups, initialSection, pricingMode, pricePerKg, estimatedWeightGrams, aiContext, customerFacts, allowNotes, comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization, webStartingPriceOnly]);
 
   // First meaningful edit while the banner is up = "starting fresh."
   // Auto-dismiss the banner and turn autosave on so the new typing is captured.
@@ -182,6 +183,7 @@ function NewItemEditor() {
     setAllowNotes(bannerDraft.allowNotes ?? false);
     setPosAutoSelectFirstVariant(bannerDraft.posAutoSelectFirstVariant ?? true);
     setPosSkipCustomization(bannerDraft.posSkipCustomization ?? false);
+    setWebStartingPriceOnly(bannerDraft.webStartingPriceOnly ?? false);
     setComboAllowQuantity(bannerDraft.comboAllowQuantity ?? true);
     setName(bannerDraft.name);
     setPrice(bannerDraft.price);
@@ -266,6 +268,7 @@ function NewItemEditor() {
         allow_notes: allowNotes,
         pos_auto_select_first_variant: posAutoSelectFirstVariant,
         pos_skip_customization: posSkipCustomization,
+        web_starting_price_only: webStartingPriceOnly,
         combo_allow_quantity: comboAllowQuantity,
         item_type: itemType,
         category_id: categoryId || categories[0]?.id,
@@ -504,6 +507,8 @@ function NewItemEditor() {
               setPosAutoSelectFirstVariant={setPosAutoSelectFirstVariant}
               posSkipCustomization={posSkipCustomization}
               setPosSkipCustomization={setPosSkipCustomization}
+              webStartingPriceOnly={webStartingPriceOnly}
+              setWebStartingPriceOnly={setWebStartingPriceOnly}
               setAllowNotes={setAllowNotes}
               vatRate={vatRate}
               itemType={itemType}

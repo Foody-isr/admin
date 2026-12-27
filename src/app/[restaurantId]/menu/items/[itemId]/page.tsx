@@ -141,6 +141,7 @@ function EditItemEditor() {
   const [isActive, setIsActive] = useState(() => item?.is_active ?? true);
   const [allowNotes, setAllowNotes] = useState<boolean>(() => item?.allow_notes ?? false);
   const [posAutoSelectFirstVariant, setPosAutoSelectFirstVariant] = useState(() => item?.pos_auto_select_first_variant ?? true);
+  const [webStartingPriceOnly, setWebStartingPriceOnly] = useState(() => item?.web_starting_price_only ?? false);
   const [posSkipCustomization, setPosSkipCustomization] = useState(() => item?.pos_skip_customization ?? false);
   const [comboAllowQuantity, setComboAllowQuantity] = useState<boolean>(() => item?.combo_allow_quantity ?? true);
   const [itemType, setItemType] = useState<ItemType>(
@@ -235,7 +236,7 @@ function EditItemEditor() {
 
   const formSnapshot = JSON.stringify({ name, price, pricingMode, pricePerKg, estimatedWeightGrams,
     description, photos, aiContext, customerFacts, portion, translations, categoryId, isActive, allowNotes,
-    comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization, itemType, comboSteps, variantGroups, menuAssignments });
+    comboAllowQuantity, posAutoSelectFirstVariant, posSkipCustomization, webStartingPriceOnly, itemType, comboSteps, variantGroups, menuAssignments });
   const initialSnapshot = useRef<string | null>(null);
   useEffect(() => {
     if (initialized.current && !loading && !loadError && initialSnapshot.current === null) initialSnapshot.current = formSnapshot;
@@ -313,6 +314,7 @@ function EditItemEditor() {
           setAllowNotes(found.allow_notes ?? false);
           setPosAutoSelectFirstVariant(found.pos_auto_select_first_variant ?? true);
           setPosSkipCustomization(found.pos_skip_customization ?? false);
+          setWebStartingPriceOnly(found.web_starting_price_only ?? false);
           setComboAllowQuantity(found.combo_allow_quantity ?? true);
           setItemType(found.item_type || 'food_and_beverage');
           setPhotos(itemPhotos(found));
@@ -507,6 +509,7 @@ function EditItemEditor() {
         allow_notes: allowNotes,
         pos_auto_select_first_variant: posAutoSelectFirstVariant,
         pos_skip_customization: posSkipCustomization,
+        web_starting_price_only: webStartingPriceOnly,
         combo_allow_quantity: comboAllowQuantity,
         item_type: itemType,
         category_id: categoryId,
@@ -767,6 +770,8 @@ function EditItemEditor() {
               setPosAutoSelectFirstVariant={setPosAutoSelectFirstVariant}
               posSkipCustomization={posSkipCustomization}
               setPosSkipCustomization={setPosSkipCustomization}
+              webStartingPriceOnly={webStartingPriceOnly}
+              setWebStartingPriceOnly={setWebStartingPriceOnly}
               setAllowNotes={setAllowNotes}
               vatRate={vatRate}
               itemType={itemType}

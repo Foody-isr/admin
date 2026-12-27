@@ -21,6 +21,7 @@ import type {
   DraftPagePayload,
   DraftSectionPayload,
 } from "@/lib/website-v3/types";
+import { ColorStylePreview, type ColorSurface } from "./ColorStylePreview";
 import type { SiteColorEditTarget } from "./ColorStylePicker";
 
 type BaseRole = keyof Omit<SiteColorStyle, "id" | "menu" | "item_detail">;
@@ -73,6 +74,7 @@ export function SiteColorsEditor({
   sections = [],
   config = {},
   previewPageKey,
+  onBorderChange,
 }: {
   palette: Record<string, unknown>;
   onChange: (palette: Record<string, unknown>) => void;
@@ -81,6 +83,7 @@ export function SiteColorsEditor({
   sections?: DraftSectionPayload[];
   config?: DraftConfigPayload;
   previewPageKey?: string | null;
+  onBorderChange?: (key: string, value: string) => void;
 }) {
   const { t } = useI18n();
   const colors = normalizeSiteColors(palette);
@@ -93,8 +96,18 @@ export function SiteColorsEditor({
       colors.styles.find((style) => style.id === mapped)?.id ?? colors.default
     );
   };
+  const activeOrder = pages.find(page => page.type === "order" && pageKey(page) === previewPageKey);
+  const design = activeOrder?.appearance_overrides.website_order;
+  const wolt = design?.color_preset === "wolt";
+  const menuStyle = resolveId(String(design?.color_style ?? "default"));
+  const itemStyle = /^style-[1-6]$/.test(String(design?.item_color_style))
+    ? resolveId(String(design?.item_color_style)) : menuStyle;
+  const initialSurface: ColorSurface = target?.itemDetail ? "item" :
+    !wolt && (target?.menuGroup || (!target?.styleId && activeOrder)) ? "menu" : "site";
+  const [surface, setSurface] = useState<ColorSurface>(initialSurface);
+  const [pickedRole, setPickedRole] = useState(target?.menuGroup === "cards" ? "card_background" : "background");
   const [selectedId, setSelectedId] = useState<SiteColorId>(() =>
-    resolveId(target?.styleId),
+    target?.styleId ? resolveId(target.styleId) : initialSurface === "menu" ? menuStyle : colors.default,
   );
   const style = colors.styles.find((s) => s.id === selectedId)!;
   const usage = siteColorUsage(config, pages, sections, { color_styles: colors }, style.id);
@@ -109,15 +122,14 @@ export function SiteColorsEditor({
   const categoryHasFill = categoryShape === "pill" || categoryShape === "rounded";
   const menu = resolveSiteMenuColors(style, categoryHasFill);
   const item = resolveSiteItemColors(style);
-  const itemDetails = useRef<HTMLDetailsElement>(null);
+  const guide = useRef<HTMLDivElement>(null);
   const [itemOpen, setItemOpen] = useState(Boolean(target?.itemDetail));
-  const menuDetails = useRef<HTMLDetailsElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(Boolean(target?.menuGroup));
   const [menuGroup, setMenuGroup] = useState<SiteColorEditTarget["menuGroup"]>(
     target?.menuGroup,
   );
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [mainInput, setMainInput] = useState(
     siteHex(palette.accent, "#111111"),
   );
@@ -125,23 +137,19 @@ export function SiteColorsEditor({
     () => setMainInput(siteHex(palette.accent, "#111111")),
     [palette.accent],
   );
-  const targetId = resolveId(target?.styleId);
+  const targetId = target?.styleId ? resolveId(target.styleId) : initialSurface === "menu" ? menuStyle : colors.default;
   useEffect(() => {
     if (!target) return;
     setSelectedId(targetId);
+    setSurface(initialSurface);
+    setPickedRole(target.menuGroup === "cards" ? "card_background" : "background");
     setMenuOpen(Boolean(target.menuGroup));
     setItemOpen(Boolean(target.itemDetail));
     setMenuGroup(target.menuGroup);
     setEditing(null);
-    setError(false);
-  }, [target, targetId]);
-  useEffect(() => {
-    if (target?.menuGroup)
-      menuDetails.current
-        ?.querySelector(`[data-menu-color-group="${target.menuGroup}"]`)
-        ?.scrollIntoView({ block: "nearest" });
-    if (target?.itemDetail) itemDetails.current?.scrollIntoView({block: "nearest"});
-  }, [target]);
+    setError(null);
+    guide.current?.scrollIntoView({ block: "nearest" });
+  }, [target, targetId, initialSurface]);
   const secondary = Array.isArray(palette.secondary_colors)
     ? palette.secondary_colors.map((v) => siteHex(v))
     : [];
@@ -149,6 +157,9 @@ export function SiteColorsEditor({
     new Set([
       siteHex(palette.accent, "#111111"),
       ...secondary,
+      style.background, style.title, style.solid_button, style.outline_button,
+      ...Object.values(style.menu ?? {}).filter(c => c !== "transparent"),
+      ...Object.values(style.item_detail ?? {}),
       "#ffffff",
       "#f8f7f7",
       "#e6e6e6",
@@ -201,21 +212,21 @@ export function SiteColorsEditor({
   };
   const setBase = (role: BaseRole, color: string) => {
     updateStyle({ ...style, [role]: color });
-    setError(false);
+    setError(null);
   };
   const setMenu = (role: SiteMenuColorRole, color?: string) => {
     const next = { ...style.menu };
     if (color === undefined) delete next[role];
     else next[role] = color;
     updateStyle({ ...style, menu: next });
-    setError(false);
+    setError(null);
   };
   const setItem = (role: SiteItemColorRole, color?: string) => {
     const next = {...style.item_detail};
     if (color === undefined) delete next[role];
     else next[role] = color;
     updateStyle({...style, item_detail: next});
-    setError(false);
+    setError(null);
   };
   const field = (
     key: string,
@@ -226,16 +237,17 @@ export function SiteColorsEditor({
       automatic?: boolean;
       onReset?: () => void;
       transparent?: boolean;
+      quick?: boolean;
     } = {},
   ) => (
     <div key={key} className="sqe-color-role" data-color-role={key}>
-      <span>
+      {!options.quick && <span>
         {label}
         {options.automatic && (
           <small className="sqe-color-auto">{t("editorColorAutomatic")}</small>
         )}
-      </span>
-      <button
+      </span>}
+      {!options.quick && <button
         type="button"
         aria-label={label}
         aria-expanded={editing === key}
@@ -245,11 +257,33 @@ export function SiteColorsEditor({
         style={{ backgroundColor: value }}
         onClick={() => {
           setEditing(editing === key ? null : key);
-          setError(false);
+          setError(null);
         }}
-      />
-      {editing === key && (
+      />}
+      {(options.quick || editing === key) && (
         <div className="sqe-color-choice">
+          <div className="sqe-color-code">
+            <input type="color" aria-label={t("editorPickColor") + " · " + label} value={siteHex(value)}
+              onChange={event => onColor(event.currentTarget.value)} />
+            <input type="text" dir="ltr" aria-label={label + " hex"} aria-invalid={error === key}
+              defaultValue={value === "transparent" ? "" : value}
+              placeholder={value === "transparent" ? t("editorTransparent") : "#RRGGBB"}
+              key={style.id + key + value} maxLength={7} spellCheck={false}
+              onBlur={event => {
+                const hex = event.currentTarget.value.trim().replace(/^#/, "");
+                if (/^(?:[a-f0-9]{3}|[a-f0-9]{6})$/i.test(hex)) {
+                  const next = siteHex("#" + hex);
+                  event.currentTarget.value = next;
+                  if (next !== value) onColor(next);
+                  setError(null);
+                } else if (hex || value !== "transparent") setError(key);
+              }}
+              onKeyDown={event => {
+                if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); }
+              }}
+            />
+            {options.automatic && <small>{t("editorColorAutomatic")}</small>}
+          </div>
           <span>{t("editorYourColors")}</span>
           <div className="sqe-palette-swatches">
             {choices.map((color) => (
@@ -270,25 +304,6 @@ export function SiteColorsEditor({
               />
             )}
           </div>
-          <label className="sqe-field">
-            {t("editorOrderCustomColor")}
-            <input
-              aria-label={`${label} hex`}
-              defaultValue={value === "transparent" ? "" : value}
-              key={`${style.id}-${key}-${value}`}
-              maxLength={7}
-              spellCheck={false}
-              onBlur={(event) => {
-                if (/^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(event.target.value))
-                  onColor(event.target.value);
-                else if (event.target.value || value !== "transparent")
-                  setError(true);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") event.currentTarget.blur();
-              }}
-            />
-          </label>
           {options.onReset && !options.automatic && (
             <button
               type="button"
@@ -298,7 +313,7 @@ export function SiteColorsEditor({
               {t("editorColorResetAutomatic")}
             </button>
           )}
-          {error && <p role="alert">{t("editorColorFormatError")}</p>}
+          {error === key && <p role="alert">{t("editorColorFormatError")}</p>}
 
         </div>
       )}
@@ -312,6 +327,19 @@ export function SiteColorsEditor({
     }
     return t(`editorMenuColor_${role}`);
   };
+  const visibleMenuRole = (role: SiteMenuColorRole) =>
+    categoryHasFill || (role !== "pill_background" && role !== "active_background");
+  const roles = surface === "site"
+    ? baseRoles.map(([key, label]) => ({ key, label: t(label), value: style[key], set: (c: string) => setBase(key, c), options: {} }))
+    : surface === "menu" ? menuGroups.flatMap(group => group.roles.filter(visibleMenuRole))
+      .map(key => ({ key, label: menuColorLabel(key), value: menu[key], set: (c: string) => setMenu(key, c),
+        options: { automatic: style.menu?.[key] === undefined, onReset: () => setMenu(key), transparent: menuColorAllowsTransparency(key) } }))
+    : itemGroups.flatMap(group => [...group.roles])
+      .map(key => ({ key, label: t(`editorItemColor_${key}`), value: item[key], set: (c: string) => setItem(key, c),
+        options: { automatic: style.item_detail?.[key] === undefined, onReset: () => setItem(key) } }));
+  const picked = roles.find(r => r.key === pickedRole) ?? roles[0];
+  const pick = (key: string) => { setPickedRole(key); setEditing(null); setError(null); };
+  const cardBorder = String(design?.card_border ?? "none");
   const partLabels: Record<ColorUsagePart, string> = {
     header: t("editorHeaderAndNavigation"), info: t("editorRestaurantInformationBar"),
     item: t("editorItemView"), menu: t("editorItemList"), sections: t("editorColorUsageSections"),
@@ -321,6 +349,42 @@ export function SiteColorsEditor({
   return (
     <div className="sqe-panel-body sqe-site-colors">
       <h3>{t("editorColors")}</h3>
+      <div className="sqe-color-guide" ref={guide}>
+        <div className="sqe-color-views">
+          {(["site", "menu", "item"] as const).map(view => (
+            <button type="button" key={view} aria-pressed={surface === view}
+              disabled={view === "menu" && wolt}
+              onClick={() => {
+                setSurface(view);
+                pick("background");
+                if (activeOrder) setSelectedId(view === "site" ? colors.default : view === "menu" ? menuStyle : itemStyle);
+              }}>{t(`editorColorView_${view}`)}</button>
+          ))}
+        </div>
+        {wolt && <p>{t("editorOrderWoltColorsHint")}</p>}
+        <strong>{t("editorColorStyle")} {style.id.slice(-1)}</strong>
+        <p>{t("editorColorPickHint")}</p>
+        <ColorStylePreview surface={surface} style={style} menu={menu} item={item}
+          shape={categoryShape} border={cardBorder} selected={picked.key} onSelect={pick} />
+        <label>{t("editorColorElement")}
+          <select value={picked.key} onChange={event => pick(event.target.value)}>
+            {roles.map(r => <option value={r.key} key={r.key}>{r.label}</option>)}
+          </select>
+        </label>
+        {surface === "menu" && activeOrder && menuStyle === selectedId && onBorderChange && (
+          <label>{t("editorBorder")}
+            <select value={cardBorder} onChange={event => onBorderChange(pageKey(activeOrder), event.target.value)}>
+              <option value="none">{t("editorNone")}</option>
+              <option value="line">{t("editorOrderBorderLine")}</option>
+              <option value="separator">{t("editorOrderBorderSeparator")}</option>
+            </select>
+            {picked.key === "card_border" && cardBorder === "none" && <small>{t("editorColorBorderHidden")}</small>}
+          </label>
+        )}
+        {field("quick." + surface + "." + picked.key, t("editorColorElement") + " · " + picked.label,
+          picked.value, picked.set, { ...picked.options, quick: true })}
+        <p>{t("editorColorStylesHint")}</p>
+      </div>
       <label className="sqe-main-swatch">
         <input
           aria-label={`${t("editorMainColor")} — palette`}
@@ -396,7 +460,7 @@ export function SiteColorsEditor({
             onClick={() => {
               setSelectedId(s.id);
               setEditing(null);
-              setError(false);
+              setError(null);
             }}
           >
             <strong>Aa</strong>
@@ -435,7 +499,6 @@ export function SiteColorsEditor({
         field(role, t(label), style[role], (color) => setBase(role, color)),
       )}
       <details
-        ref={menuDetails}
         className="sqe-menu-color-details"
         open={menuOpen}
         onToggle={(event) => setMenuOpen(event.currentTarget.open)}
@@ -458,7 +521,7 @@ export function SiteColorsEditor({
               {t(group.label)}
             </summary>
             {group.roles
-              .filter(role => categoryHasFill || (role !== "pill_background" && role !== "active_background"))
+              .filter(visibleMenuRole)
               .map(role => field(
                 `menu.${role}`,
                 menuColorLabel(role),
@@ -473,7 +536,7 @@ export function SiteColorsEditor({
           </details>
         ))}
       </details>
-      <details ref={itemDetails} className="sqe-menu-color-details" open={itemOpen}
+      <details className="sqe-menu-color-details" open={itemOpen}
         onToggle={event => setItemOpen(event.currentTarget.open)}>
         <summary>{t("editorItemView")}</summary>
         <p>{t("editorItemColorsAutomaticHint")}</p>

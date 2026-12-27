@@ -1,0 +1,117 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/menu/items/[itemId]/page.tsx",
+      "sha256": "aac1eb68958a2e585761a25ccd20ea7511bd56bd629fb31d2dcd760c20e4dc54",
+      "baseSha256": "aac9c148d62e95043e6dae0876939d496433cfb03295768b38a9d8b0c77623e3",
+      "features": [
+        "menu-ingredients-and-portions",
+        "menu-menus-and-groups",
+        "combos",
+        "menu-product-photos"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the per-item setting controlling the price label on website order cards changed. Other catalog actions, pricing inputs, stock, and checkout behavior remain unchanged."
+    },
+    {
+      "path": "src/app/[restaurantId]/menu/items/new/page.tsx",
+      "sha256": "1b1afe49ac26d491ee1782cb6b413b50fc5e7982cd040163a2ea9a99b35d58b9",
+      "baseSha256": "a748e5a1c59509c5ad585db8a47edfee835ed896b99a86740817e12e0c4fce22",
+      "features": [
+        "menu-ingredients-and-portions",
+        "menu-menus-and-groups",
+        "combos",
+        "menu-product-photos"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the per-item setting controlling the price label on website order cards changed. Other catalog actions, pricing inputs, stock, and checkout behavior remain unchanged."
+    },
+    {
+      "path": "src/components/menu-item/MenuItemEditorForm.tsx",
+      "sha256": "2aae9ab3ffa781530df2f0f29b35a1a1eae70a5afb166041932ea4926e181331",
+      "baseSha256": "9697dbd95a99c633e2dce39c59d9a182a866b86a71df9aa61786abc1dcefb8a2",
+      "features": [
+        "menu-ingredients-and-portions",
+        "menu-menus-and-groups"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the per-item setting controlling the price label on website order cards changed. Other catalog actions, pricing inputs, stock, and checkout behavior remain unchanged."
+    },
+    {
+      "path": "src/components/website-v3/editor.css",
+      "sha256": "e01611f79777c7911c253128680c0e58e0e1eae8f90ba318a6005ed9691050da",
+      "baseSha256": "070a358bc4644a9511b4659d5b9608b9519e94dec8478d7058b3f397dc8b5b12",
+      "features": [
+        "website-journey"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the editor color inspector and order card outline controls changed. Other settings, navigation and checkout behavior are unchanged."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "0522deef03a4ad1b9bfa43adfbde6252b4132f583beb6897c4d4bb63bd57d442",
+      "baseSha256": "479c3193c122024affdf7ca5bfe69f252e70ec7382d49476413ec378bf0165bd",
+      "features": [
+        "customers-profiles",
+        "menu-subgroups",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "pos-payments",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the per-item setting controlling the price label on website order cards changed. Other catalog actions, pricing inputs, stock, and checkout behavior remain unchanged."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "85f39b0348c269d194a1e1cc9ecb21b71adfa7b47270dafc9df8738cfac4bdf6",
+      "baseSha256": "a56ba4599fae261c195e09ef9b014a8b2a6b92fcdfeea4d9de468c011624f5c5",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-menus-and-groups",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "New labels are limited to the visual color picker and the optional website starting price. Existing text for the other features remains unchanged."
+    },
+    {
+      "path": "src/lib/itemDraft.ts",
+      "sha256": "9c60d54933e97c5a4432bfd30383db449f90d51bdfe097c8a01ea475d53c95b1",
+      "baseSha256": "75c797b4beeeb9469490358521d80cc4943e8cc1e934707c5ce1a70af5b686e1",
+      "features": [
+        "menu-menus-and-groups"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the per-item setting controlling the price label on website order cards changed. Other catalog actions, pricing inputs, stock, and checkout behavior remain unchanged."
+    }
+  ]
+}

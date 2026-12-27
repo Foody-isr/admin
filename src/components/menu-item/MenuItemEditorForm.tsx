@@ -65,6 +65,8 @@ interface Props {
   setAllowNotes?: (v: boolean) => void;
   posAutoSelectFirstVariant: boolean;
   setPosAutoSelectFirstVariant: (value: boolean) => void;
+  webStartingPriceOnly: boolean;
+  setWebStartingPriceOnly: (value: boolean) => void;
   posSkipCustomization: boolean;
   setPosSkipCustomization: (value: boolean) => void;
   vatRate: number;
@@ -133,6 +135,8 @@ export default function MenuItemEditorForm({
   setAllowNotes,
   posAutoSelectFirstVariant,
   setPosAutoSelectFirstVariant,
+  webStartingPriceOnly,
+  setWebStartingPriceOnly,
   posSkipCustomization,
   setPosSkipCustomization,
   vatRate,
@@ -601,6 +605,22 @@ export default function MenuItemEditorForm({
         <p className="item-vat-note">
           {t('vat')}: {vatRate}%
         </p>
+
+        {!isByWeight && !isCombo && (
+          <label className="flex items-center justify-between gap-4">
+            <span className="min-w-0">
+              <span className="block">{t('itemWebStartingPriceOnly')}</span>
+              <span className="mt-1 block text-fs-sm text-[var(--fg-muted)]">{t('itemWebStartingPriceHint')}</span>
+            </span>
+            <Switch
+              checked={webStartingPriceOnly}
+              onCheckedChange={setWebStartingPriceOnly}
+              disabled={!canEdit}
+              aria-label={t('itemWebStartingPriceOnly')}
+              className="shrink-0"
+            />
+          </label>
+        )}
 
         {/* Description */}
         <Field

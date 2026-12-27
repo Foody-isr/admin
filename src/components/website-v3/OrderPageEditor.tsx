@@ -306,6 +306,12 @@ export function OrderPageEditor({
   return (
     <div className="sqe-order-settings">
       <div className="sqe-panel-body">
+        {value.color_preset !== "wolt" && (
+          <button type="button" className="sqe-button sqe-button--outline"
+            onClick={() => openSiteColors({ styleId: String(value.color_style ?? "default"), menuGroup: "list" })}>
+            {t("editorMenuColorShortcut")}
+          </button>
+        )}
         <p>{t("editorOrderItemsHint")}</p>
         <a
           className="sqe-button sqe-order-view-items"

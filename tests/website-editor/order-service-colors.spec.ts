@@ -403,8 +403,8 @@ test("service modal colors survive preview, reload and publication; desktop lang
   await picker.getByRole("button", {name:"Modifier les styles de couleurs", exact:true}).click();
   const background = page.locator('[data-color-role="background"]');
   await background.getByRole("button").click();
-  await background.locator("input").fill("#eee4d0");
-  await background.locator("input").press("Enter");
+  await background.locator('input[type="text"]').fill("#eee4d0");
+  await background.locator('input[type="text"]').press("Enter");
   await expect(modal).toHaveCSS("background-color", "rgb(238, 228, 208)");
   await expect.poll(async () => (await draft()).config.custom_palette).toMatchObject({color_styles:{styles:expect.arrayContaining([expect.objectContaining({id:"style-2", background:"#eee4d0"})])}});
   const published = page.waitForResponse(response => response.url().endsWith("/website-publish") && response.request().method() === "POST");
