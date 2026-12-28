@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "18a09e69bd419443d905c932e5ea681ccc28c285",
-  "documentationRevision": "b9c623eba09a4b6847af90bd685e8533daa36422da769aeda1370efe1a73f770",
+  "documentationRef": "cf805d0da96094d5166a00320388d9a82332975c",
+  "documentationRevision": "713f5c14711b7dec0ca437e6863aaa151a76cc61c90ecb092f0fde699e4e48d0",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -582,15 +582,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/customize-your-site.mdx",
-          "sha256": "86ec6ce0838974e709670fc2593f8b94b54c0d882434268d6e84dfeba2f2be58"
+          "sha256": "9bc2a9457460bbdd2e4a8deb41e8847d71bbc417d940f70260a5279e63aade66"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/customize-your-site.mdx",
-          "sha256": "3c8ecc52dba5d96f08d8bd7ffc063a81ab7f24073602b6bbe13d10c0e2bee78e"
+          "sha256": "03cf072f3a2050cc38c8078e011031383d8cde822ad2b6f0f5f57fccded8a5eb"
         },
         "he": {
           "path": "src/content/help/he/website-qr/customize-your-site.mdx",
-          "sha256": "488c8c4c0af6e01711c5654b41901fc0a3ae78992913fdf3a444326237d4e395"
+          "sha256": "e0fff5adc7c6c0d278f00c9363967b00b1f41e02737eaca421daab2e9df927e5"
         }
       }
     },
@@ -810,15 +810,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/delivery/dispatch-and-routes.mdx",
-          "sha256": "bff8f0b9ebd498a4b49e053273a8dc9e24b802464336e4881ba6604b08ff979f"
+          "sha256": "0161443abc341c80e727b984156b3ba5a2cc1c1e055313369cd1a37b88c7ce8a"
         },
         "fr": {
           "path": "src/content/help/fr/delivery/dispatch-and-routes.mdx",
-          "sha256": "b356e11c9d7208967cf565f69c38d564088cc6cab6eab535e0083e9b0feac92e"
+          "sha256": "c9ff1ba87ce6cf024f60dafbbb3d3f6e41d1825c975b23fc984c71dc2bba65ce"
         },
         "he": {
           "path": "src/content/help/he/delivery/dispatch-and-routes.mdx",
-          "sha256": "81f01a149e14e29d567c428b4438dab1d7b460f3b4336a06925639440b9eebb9"
+          "sha256": "ab87be6bfdeae0e5a754e1546f38dc69ab99714b6cfed43dff9e70ad8ba9578f"
         }
       }
     },
@@ -1057,15 +1057,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/design-and-branding.mdx",
-          "sha256": "abca9ce25857350744516e835841738af77a9bbeb93229d9d826fb0bc32a1dd6"
+          "sha256": "08ecd5a33e9768aa1a65a1389dc0de7a0e96a386992ff9e969bc0b75d95f6a2e"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/design-and-branding.mdx",
-          "sha256": "708145bcab063ababb1da7ec2a224605ebc2af32099ffe1b6373bc9b676227e3"
+          "sha256": "fd4f32148f2f1f42274f0f835ee936218492c581ea702ce8830a57f47736c518"
         },
         "he": {
           "path": "src/content/help/he/website-qr/design-and-branding.mdx",
-          "sha256": "dd97d08d79ad0d065a4c097d9c049f83b11653c0e7f226ee973361403d2a1a4a"
+          "sha256": "d0d4f910be00653ac3a7769cfe616b7d9e08947e34da3ea19f605e51b9ba4267"
         }
       }
     },
@@ -1076,15 +1076,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/navigation-and-footer.mdx",
-          "sha256": "77bcf0334d836912ca2aac9304258277087badd42a1074d5044730639d3835a3"
+          "sha256": "b2565632801eae391b866b112a5242a87833b1d61353da37d195d81ac1c80df5"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/navigation-and-footer.mdx",
-          "sha256": "e6fbca1bde521630149a4102fdb0cb76f044ee9ad4395e4b6996f33011f71dd0"
+          "sha256": "4ab6f8f66936bf3fe204d982c71beae103e62febebaab78270bcd437bf57de3a"
         },
         "he": {
           "path": "src/content/help/he/website-qr/navigation-and-footer.mdx",
-          "sha256": "2312ce3f83a4e248e5b73ff4e1bd6451f798985f7e966dfa2d21fa067b9b6d1a"
+          "sha256": "26036534d220307c641556b62b7fac28d1c0d662c7a84044919122fb8df05d35"
         }
       }
     },
@@ -1095,15 +1095,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/sections-and-media.mdx",
-          "sha256": "0cb9a5d0d6129d13c9bb89d860d216113eb044216d6a2b33d5bf8246c6fa4624"
+          "sha256": "aa57ada0803bf9cb7c660055bd65b91c9e34ebd72b964343b850876acaf770bf"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/sections-and-media.mdx",
-          "sha256": "8b2682bb3fff6b1bde130e4c5cefec7090bcd03b9881da654d27ee281adfc4c1"
+          "sha256": "e18b17ca25eee1b452c03d88c217d673b7c594e13c03d005e5591f1f17796871"
         },
         "he": {
           "path": "src/content/help/he/website-qr/sections-and-media.mdx",
-          "sha256": "b375f1afbc841d6d78052c3a8853ae883533ac8e2854b41ee598eb85591887e5"
+          "sha256": "c06265f62fdcc8d5dd6e2e1db13309d2c79df4d1f06adfadb8a64c22f42f1eac"
         }
       }
     },
@@ -1114,15 +1114,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/order-page.mdx",
-          "sha256": "857b7008403b36fbac9f725ffc830337098a6928383000d95dcc36e6be778e92"
+          "sha256": "9f169e7f48373a6604878bc2e53833e388de5d320d99a19a4cb678b8d989b7d4"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/order-page.mdx",
-          "sha256": "accee67be2c8d38d2c4f88e544d2a50b10620dda4c0def5b0f4ba0aa48d74021"
+          "sha256": "28ba3a0af2f3765cf02a3f38571f5f87fb5b76b5a1d4cdcbc504d42b8a9989b9"
         },
         "he": {
           "path": "src/content/help/he/website-qr/order-page.mdx",
-          "sha256": "5f620f7cdd90fe1c3f31904ade56ddb1868c952a5e930590ad2c9851f6b7a5f0"
+          "sha256": "0406aed1a811eac8a08128c8b0118ac782f70ef6ee393273cb10c9178f7d422d"
         }
       }
     },
@@ -1133,15 +1133,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/checkout-and-receipt.mdx",
-          "sha256": "a5b8882464110dff3246abc1f41ea07c17ea236aa22e4e05456d21dddd4a7136"
+          "sha256": "5c165c79e1d4310e70f563cdf7711b3be7fe6f2172d0f4148c767e490d7df59e"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/checkout-and-receipt.mdx",
-          "sha256": "68f611de1ea5c93ff5e7b7339b6bd847e94a1a98ad7a95391bed6ca80a486088"
+          "sha256": "942ed8fd251c3cfae6f44e6a584677161cedbb45a4d6a278eec81f17446830cf"
         },
         "he": {
           "path": "src/content/help/he/website-qr/checkout-and-receipt.mdx",
-          "sha256": "2174111bc520b0ee9a3080bd6dd066d135229c850c07c1c7235745c8bc434909"
+          "sha256": "5ed0486e051fb93a7c4d3f8252c8acd00882ac674fea63f1999db9cdce22c320"
         }
       }
     },
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/online-ordering.mdx",
-          "sha256": "f53429fb760bce5e79809ae1f206e7ba1ba235626c40148b92dcfb1b35d12522"
+          "sha256": "10b11f2e3900fe1ab5787fac101ef2598d44579ab9e50a611144b348b64a1cbe"
         },
         "fr": {
           "path": "src/content/help/fr/guest/online-ordering.mdx",
-          "sha256": "7abe831ab78edbfc969ecce001df561041f7eb5f5fb3b3cab1571da6b1effd08"
+          "sha256": "b2fee8a256dba0a0fc2bec8f2e32270fc821c48c445f39c50daf613bf8270a69"
         },
         "he": {
           "path": "src/content/help/he/guest/online-ordering.mdx",
-          "sha256": "2a4a0eda1afb4184766f84aec485d949f10fc591e1637600e02fefa7057468b3"
+          "sha256": "bb6a33426c4f0ec002ee2dfe02aa33eb5f6042d796cf65f0e62abe88a0062029"
         }
       }
     },
@@ -1798,15 +1798,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/tracking-and-account.mdx",
-          "sha256": "136e2a2a969620d941c22f1701bbff4652ab7c93ac78a5d8a881595e16fa5224"
+          "sha256": "616a01f27fae02fa0424e6f25821626c8e95388f471db4972726dbde71f78b73"
         },
         "fr": {
           "path": "src/content/help/fr/guest/tracking-and-account.mdx",
-          "sha256": "8d20e71ab18de474fb3dcb381eae05c25470fd77f46c5d16fa55c82cca3a65b0"
+          "sha256": "9dbeb781110f785d0007262138ca913a4d218da65aab005448a51ea239593751"
         },
         "he": {
           "path": "src/content/help/he/guest/tracking-and-account.mdx",
-          "sha256": "4bbb6a91a6f50a6f528df2e678862f1e325c39c3c9bd2b39d412236f237abfbe"
+          "sha256": "9eb1400fe4d716740a2beb762aabf9741833e4e2075ca694d3be10ef9d398dcf"
         }
       }
     },
@@ -7148,7 +7148,7 @@
       ]
     },
     "src/components/website-v3/OrderPageEditor.tsx": {
-      "sha256": "800c93bec1dfcf83ae74dc36a1354ef483d78480a79fc9663b9743da84a23be8",
+      "sha256": "1c56c8985b51ff2e9a62d3edbfd651e59f726a9244d9f60e0afde17e4d1562b2",
       "features": [
         "website-qr-customize-your-site",
         "website-order-design"
@@ -7296,7 +7296,7 @@
       ]
     },
     "src/components/website-v3/WebsiteV3Builder.tsx": {
-      "sha256": "87ac2407d5e69e88374e17e3dc5b48a192cdf70d719b5a0e5903e62bc5a222de",
+      "sha256": "c826edf4924a879f5513f2013d18bb76812951fab6e0cf41d4cfb3b77917643c",
       "features": [
         "website-qr-customize-your-site",
         "website-sections",
@@ -7624,7 +7624,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "6521ce8fc7b4c8e2620b553d5a43b7218411227787ad9017a03ceea79ae8577c",
+      "sha256": "f36a6edb1d2dd26759dd021433291a907ba5874cf77ca34b336014f66eaa6982",
       "features": [
         "account-access",
         "customers-profiles",
@@ -8629,7 +8629,7 @@
       ]
     },
     "src/lib/website-v3/fulfillment.ts": {
-      "sha256": "aaba94c492f205c9474751329a5786672bdfbbe359c9f28b601baba9ca513c30",
+      "sha256": "029bc28957e3b152c85682e6a02d39e8e419f7cadd632d42c9838fa0ebb0ae9f",
       "features": [
         "website-qr-customize-your-site",
         "shared-runtime"
@@ -8752,7 +8752,7 @@
       ]
     },
     "src/lib/website-v3/restaurant-themes.ts": {
-      "sha256": "0ed284395e624bce2caf96088ac5a541d32c0d02f95af73bb5fe957990052626",
+      "sha256": "c0b7bf1bc960b6013b38a73c7eddc4dd5963b9df5d7b6c368efe4a993411203a",
       "features": [
         "website-qr-customize-your-site",
         "website-design",
@@ -8805,7 +8805,7 @@
       ]
     },
     "src/lib/website-v3/state.ts": {
-      "sha256": "9cf7af9bd2357480297b5cc4e7e5c61dd6ddc197ea74fa41f1999feca240e4b1",
+      "sha256": "eb6c0192fde2c7a48ca1fd4fd477888b20eee54ca17bd6186d4cc0641985722c",
       "features": [
         "website-qr-customize-your-site",
         "website-sections",
@@ -25154,16 +25154,16 @@
         "editorOrderCategoryStylePlain",
         "editorOrderCategoryStyleUnderline",
         "editorOrderClassicFormat",
-        "editorOrderClassicFormatHint",
         "editorOrderCompactHint",
         "editorOrderEntryFormat",
-        "editorOrderEntryFormatHint",
         "editorOrderEntryOption",
         "editorOrderEntryScreen",
         "editorOrderEntryTitle",
         "editorOrderHeaderActions",
         "editorOrderInherited",
         "editorOrderItemsHint",
+        "editorOrderMenuFirst",
+        "editorOrderMenuFirstHint",
         "editorOrderMobileCarouselHint",
         "editorOrderMobileHeader",
         "editorOrderMobileHeaderHint",

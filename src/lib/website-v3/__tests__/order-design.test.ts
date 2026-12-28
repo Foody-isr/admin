@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { compactOrderPresentation, selectOrderColorStyle, woltOrderPresentation } from "../order-design";
-import { normalizeDraftState, updateWebsitePageAtPath } from "../state";
+import { convertPageType, normalizeDraftState, updateWebsitePageAtPath } from "../state";
 import { pageKey } from "../types";
 
 test("the order mode step is saved for just the edited order page", () => {
@@ -70,4 +70,15 @@ test("Wolt presentation replaces conflicting card geometry and makes category ti
   assert.equal(result.columns, 3);
   assert.deepEqual(woltOrderPresentation(result), result);
   assert.equal(selectOrderColorStyle(result, "style-2").color_preset, "site");
+});
+
+test("a new order page starts with the menu and an existing page keeps its choice", () => {
+  const [landing, existing] = normalizeDraftState({ pages: [
+    { type: "landing", slug: "start" },
+    { type: "order", slug: "food", appearance_overrides: { website_order: { prompt_on_entry: true } } },
+  ] }).pages;
+  assert.deepEqual(convertPageType(landing, "order").appearance_overrides.website_order,
+    { prompt_on_entry: false, choose_before_menu: false });
+  assert.deepEqual(convertPageType(existing, "order").appearance_overrides.website_order,
+    { prompt_on_entry: true });
 });

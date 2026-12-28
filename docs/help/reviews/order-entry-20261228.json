@@ -1,0 +1,40 @@
+{
+  "files": [
+    {
+      "path": "src/components/website-v3/WebsiteV3Builder.tsx",
+      "sha256": "c826edf4924a879f5513f2013d18bb76812951fab6e0cf41d4cfb3b77917643c",
+      "baseSha256": "87ac2407d5e69e88374e17e3dc5b48a192cdf70d719b5a0e5903e62bc5a222de",
+      "features": [
+        "website-pages"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the ordering preview selects the initial panel according to the saved journey. Page management, homepage assignment, navigation and publishing permissions are unchanged."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "f36a6edb1d2dd26759dd021433291a907ba5874cf77ca34b336014f66eaa6982",
+      "baseSha256": "6521ce8fc7b4c8e2620b553d5a43b7218411227787ad9017a03ceea79ae8577c",
+      "features": [
+        "account-access",
+        "customers-loyalty-program",
+        "customers-profiles",
+        "delivery-zones",
+        "device-kds",
+        "email-templates",
+        "google-account-setup",
+        "kitchen-lot-traceability",
+        "menu-creating-a-menu-item",
+        "menu-menus-and-groups",
+        "menu-product-photos",
+        "menu-variants-and-sizes",
+        "orders-internal-sumit-checkout",
+        "payments-transactions",
+        "pos-behavior",
+        "stancer-cash-guarantee",
+        "whatsapp"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The translated strings belong only to the website ordering journey selector, unavailable-service explanation, preview actions and sign-in invitation. No other feature labels or workflows changed."
+    }
+  ]
+}

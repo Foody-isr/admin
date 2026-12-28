@@ -252,18 +252,18 @@ test("order mode separates the published format, screen appearance and shared si
   await page.goto("/1/website-v3");
   const orderMode = page.getByRole("button", { name: "Mode de commande", exact: true });
   await orderMode.click({ timeout: 60_000 });
-  const format = page.getByRole("group", { name: "Présentation du choix du mode", exact: true });
-  const chooseFormat = format.getByRole("radio", { name: "Choix du mode", exact: true });
-  const classicFormat = format.getByRole("radio", { name: "Fenêtre classique", exact: true });
+  const format = page.getByRole("group", { name: "À l’arrivée sur le site", exact: true });
+  const chooseFormat = format.getByRole("radio", { name: "Choix en plein écran", exact: true });
+  const classicFormat = format.getByRole("radio", { name: "Fenêtre à l’arrivée", exact: true });
   const screen = page.getByRole("combobox", { name: "Écran à personnaliser", exact: true });
   const appearance = page.locator("details").filter({ has: page.getByText("Apparence des écrans", { exact: true }) });
-  const signIn = page.getByRole("switch", { name: /Afficher l’invitation à se connecter à l’arrivée/ });
+  const signIn = page.getByRole("switch", { name: /Proposer la connexion avant les détails/ });
   const preview = page.frameLocator("iframe");
   const step = preview.locator(".website-order-step");
   const background = preview.locator(".website-order-start-content");
   const guest = step.getByRole("button", { name: "Commander sans compte", exact: true });
   const address = step.getByLabel("Adresse de livraison", { exact: true });
-  await expect(format.getByRole("radio")).toHaveCount(2);
+  await expect(format.getByRole("radio")).toHaveCount(3);
   await expect(chooseFormat).toBeChecked();
   await expect(preview.locator(".website-order-entry")).toBeVisible();
   await screen.selectOption("delivery");
@@ -295,7 +295,12 @@ test("order mode separates the published format, screen appearance and shared si
   await expect(screen).toHaveCount(0);
   await expect(preview.locator(".website-entry-dialog[open]")).toBeVisible();
   await expect.poll(async () => (await draft()).pages.find(item => item.type === "order")!.appearance_overrides.website_order)
-    .toMatchObject({ choose_before_menu: false, delivery_step_color_style: "style-3", pickup_step_color_style: "style-2" });
+    .toMatchObject({ choose_before_menu: false, prompt_on_entry: true, delivery_step_color_style: "style-3", pickup_step_color_style: "style-2" });
+  await format.getByRole("radio", { name: "La carte d’abord" }).check();
+  await expect(preview.locator(".website-order-menu")).toBeVisible();
+  await expect(preview.locator(".website-entry-dialog[open]")).toHaveCount(0);
+  await expect.poll(async () => (await draft()).pages.find(item => item.type === "order")!.appearance_overrides.website_order)
+    .toMatchObject({ choose_before_menu: false, prompt_on_entry: false, delivery_step_color_style: "style-3", pickup_step_color_style: "style-2" });
   await chooseFormat.check();
   await expect(screen).toHaveValue("entry");
   await expect(preview.locator(".website-order-entry")).toBeVisible();
@@ -513,4 +518,50 @@ test("service colors edit independently, survive publication, and the availabili
     expect(selectBox!.x + selectBox!.width - arrowBox!.x - arrowBox!.width).toBeGreaterThanOrEqual(10);
     await storefront.screenshot({path: `test-results/website-editor/service-filter-${width}-${locale}.png`});
   }
+});
+
+test("delivery only keeps menu first editable under the legacy batch lock", async ({ page, context, request }) => {
+  test.skip(process.env.FOODY_RESTAURANT_HEADER !== "1" || !!process.env.FOODY_HEADER_CHOICES, "Requires delivery alone.");
+  await page.addInitScript(() => {
+    localStorage.setItem("foody_restaurant_portal_session", "fp1p.e30.fixture.00");
+    localStorage.setItem("foody_restaurant_user", JSON.stringify({ id: 1, full_name: "Demo", role: "manager", email: "demo@example.invalid" }));
+    localStorage.setItem("foody_restaurant_ids", "[1]");
+    localStorage.setItem("foody-admin-locale", "fr");
+    localStorage.setItem("foody-locale", "fr");
+  });
+  await context.route("**/*", route => ["localhost", "127.0.0.1"].includes(new URL(route.request().url()).hostname) ? route.continue() : route.abort());
+  const endpoint = `http://127.0.0.1:${process.env.FOODY_WEBSITE_EDITOR_API_PORT ?? 18081}/api/v1/restaurants/1/website-draft`;
+  const draft = async (): Promise<DraftStatePayload> => (await (await request.get(endpoint)).json()).state;
+  const seed = await draft();
+  seed.config.checkout_config = { lock_order_type: true, offer_sign_in: false };
+  for (const item of seed.pages) item.is_homepage = item.type === "order";
+  seed.pages.find(item => item.type === "order")!.appearance_overrides = {
+    foody_renderer_version: 1, website_order: { color_style: "style-2", fulfillment_panels: true },
+  };
+  expect((await request.put(endpoint, { data: seed })).ok()).toBe(true);
+  await page.goto("/1/website-v3");
+  await page.getByRole("button", { name: "Mode de commande", exact: true }).click({ timeout: 60_000 });
+  const preview = page.frameLocator("iframe");
+  const dialog = preview.locator(".website-entry-dialog[open]");
+  await expect(page.getByRole("radio", { name: "Choix en plein écran" })).toBeDisabled();
+  await expect(page.getByRole("radio", { name: "Fenêtre à l’arrivée" })).toBeChecked();
+  await expect(dialog).toBeVisible();
+  await page.getByRole("radio", { name: "La carte d’abord" }).check();
+  await expect(dialog).toHaveCount(0);
+  await expect(preview.locator(".website-order-menu")).toBeVisible();
+  await expect.poll(async () => (await draft()).pages.find(item => item.type === "order")!.appearance_overrides.website_order)
+    .toMatchObject({ choose_before_menu: false, prompt_on_entry: false, color_style: "style-2", fulfillment_panels: true });
+  const saved = await draft();
+  await page.getByRole("button", { name: "Voir un exemple avec les deux services" }).click();
+  await expect(preview.locator(".website-order-entry-options button")).toHaveCount(2);
+  await page.getByRole("button", { name: "Revenir à mon aperçu" }).click();
+  await expect(preview.locator(".website-order-menu")).toBeVisible();
+  expect(await draft()).toEqual(saved);
+  expect(saved.config.checkout_config).toMatchObject({ lock_order_type: true, offer_sign_in: false });
+  await page.getByRole("button", { name: "Publier", exact: true }).click();
+  await expect.poll(async () => (await request.get(endpoint)).json().then(result => result.draft_dirty)).toBe(false);
+  const storefront = await context.newPage();
+  await storefront.goto("http://localhost:3000/r/atelier-foody/order?lang=fr");
+  await expect(storefront.locator(".website-order-menu")).toBeVisible();
+  await expect(storefront.locator(".website-entry-dialog[open]")).toHaveCount(0);
 });

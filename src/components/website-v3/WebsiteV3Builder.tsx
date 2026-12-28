@@ -15,7 +15,7 @@ import {
 import { headerFromLegacy, headerSafeUrl, resolvePageHeader, updateWebsiteMainLogo } from "@/lib/website-v3/header";
 import { resolveSelectedPage } from "@/lib/website-v3/editor-selection";
 import { addSiteFooter } from "@/lib/website-v3/footer";
-import { websiteOrderChoicesAvailable } from "@/lib/website-v3/fulfillment";
+import { orderEntry, orderEntryFields, websiteOrderChoicesAvailable } from "@/lib/website-v3/fulfillment";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -267,7 +267,7 @@ function DesktopWebsiteV3Builder({
   );
   const [themePreviewPageKey, setThemePreviewPageKey] = useState<string | null>(null);
   const [previewOrderItem, setPreviewOrderItem] = useState(false);
-  const [requestedOrderModePreview, setOrderModePreview] = useState<OrderModePreview>("entry");
+  const [requestedOrderModePreview, setOrderModePreview] = useState<OrderModePreview>();
   const [loaded, setLoaded] = useState<LoadedBuilder | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -816,6 +816,7 @@ function DesktopWebsiteV3Builder({
         ? {
             ...base,
             type: "order",
+            appearance_overrides: { website_order: orderEntryFields("menu") },
             settings: { menu_ids: input.menuIds },
           }
         : input.type === "catering"
@@ -1392,8 +1393,8 @@ function DesktopWebsiteV3Builder({
   });
   const orderChoicesAvailable = websiteOrderChoicesAvailable(loaded.restaurant, state.config.checkout_config);
   const serviceChoicePreviewAvailable = orderChoicesAvailable && Boolean(loaded.restaurant.pickup_enabled && loaded.restaurant.delivery_enabled);
-  const orderModePreview = serviceChoicePreviewAvailable && activePage.appearance_overrides.website_order?.choose_before_menu === true
-    ? requestedOrderModePreview : "fulfillment";
+  const entry = orderEntry(activePage.appearance_overrides.website_order, orderChoicesAvailable, serviceChoicePreviewAvailable);
+  const orderModePreview = requestedOrderModePreview ?? (entry === "choice" ? "entry" : entry === "modal" ? "fulfillment" : undefined);
   const previewStatus =
     currentAcknowledgement &&
     currentAcknowledgement.revision >= previewRevision &&

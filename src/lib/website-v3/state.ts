@@ -7,6 +7,7 @@ import type {
   StatePath,
   WebsitePageType,
 } from "./types";
+import { orderEntryFields } from "./fulfillment";
 import { pageKey, sectionKey } from "./types";
 import { isReservedPublicWebsiteSlug } from "./public-route-segments";
 import { normalizeCampaignSection } from "./campaign";
@@ -275,6 +276,9 @@ export function convertPageType(
   nextType: WebsitePageType,
 ): DraftPagePayload {
   const appearance = { ...page.appearance_overrides };
+  if (nextType === "order" && page.type !== "order" && !appearance.website_order) {
+    appearance.website_order = orderEntryFields("menu");
+  }
   if (nextType !== "order") {
     delete appearance.order_header;
     if (isRecord(appearance.website_order) && "fulfillment_scroll" in appearance.website_order) {
