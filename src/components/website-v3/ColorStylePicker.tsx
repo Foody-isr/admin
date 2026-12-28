@@ -9,7 +9,7 @@ import {
 export const SiteColorContext = createContext<Record<string, unknown>>({});
 export type SiteColorEditTarget = {
   styleId?: string;
-  menuGroup?: "list" | "categories" | "cards";
+  menuGroup?: "list" | "categories" | "cards" | "price";
   itemDetail?: boolean;
 };
 /** Opens the global style used by the selected component, without changing its assignment. */
@@ -23,13 +23,13 @@ export function ColorStylePicker({
   custom = false,
   fieldId,
   defaultLabel,
-  menuGroup,
+  showEdit = true,
   inheritedStyle,
   itemDetail,
 }: {
   inheritedStyle?: string;
   itemDetail?: boolean;
-  menuGroup?: SiteColorEditTarget["menuGroup"];
+  showEdit?: boolean;
   fieldId?: string;
   defaultLabel?: string;
   value?: string;
@@ -44,9 +44,9 @@ export function ColorStylePicker({
     <div className="sqe-shared-colors" data-field-id={fieldId}>
       <div className="sqe-color-heading">
         <span>{t("editorColorStyle")}</span>
-        <button type="button" onClick={() => openSiteColors({ styleId: selected === "default" ? inheritedStyle ?? selected : selected, menuGroup, itemDetail })}>
+        {showEdit && value !== "custom" && <button type="button" onClick={() => openSiteColors({ styleId: selected === "default" ? inheritedStyle ?? selected : selected, itemDetail })}>
           {t("editorEditColorStyles")}
-        </button>
+        </button>}
       </div>
       <div
         className="sqe-color-style-grid"

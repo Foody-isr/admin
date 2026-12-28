@@ -98,17 +98,21 @@ test("standalone video exposes upload and URL controls without cover playback se
   assert.doesNotMatch(configured, / loop=""| muted=""/);
 });
 
-test("video playback and spacing settings are editable from content and appearance", () => {
-  for (const sectionPanel of ["content", "appearance"] as const) {
-    const markup = renderSection({ section_type: "video", layout: "full_width", settings: { video_autoplay: true, video_controls: false, video_loop: true, video_muted: false, video_height: "m", padding: "none" } }, sectionPanel);
-    for (const key of ["video_autoplay", "video_controls", "video_loop", "video_muted", "video_height", "padding"]) {
-      assert.match(markup, new RegExp(`data-field-id="section\\.settings\\.${key}"`));
-    }
-    assert.match(markup, /Automatic playback starts muted/);
-    assert.match(markup, /value="none" selected=""/);
-    assert.match(markup, /value="m" selected=""/);
-    for (const size of ["XS", "S", "M", "L"]) assert.match(markup, new RegExp(`>${size}</option>`));
+test("standalone video has one layout picker and one set of playback settings", () => {
+  const section = { section_type: "video", layout: "full_width", settings: { video_autoplay: true, video_controls: false, video_loop: true, video_muted: false, video_height: "m", padding: "none" } };
+  const content = renderSection(section, "content");
+  const appearance = renderSection(section, "appearance");
+  assert.doesNotMatch(content, /data-field-id="section.layout"/);
+  assert.match(appearance, /data-field-id="section.layout" aria-label="Full width" aria-pressed="true"/);
+  for (const key of ["video_autoplay", "video_controls", "video_loop", "video_muted", "video_height", "padding"]) {
+    const field = new RegExp('data-field-id="section\\.settings\\.' + key + '"', "g");
+    assert.equal(content.match(field)?.length, 1, key);
+    assert.doesNotMatch(appearance, field);
   }
+  assert.match(content, /Automatic playback starts muted/);
+  assert.match(content, /value="none" selected=""/);
+  assert.match(content, /value="m" selected=""/);
+  for (const size of ["XS", "S", "M", "L"]) assert.match(content, new RegExp('>' + size + '</option>'));
 });
 
 test("feature cards content exposes every card field and add action", () => {
@@ -327,7 +331,7 @@ test("text exposes geometry without image controls and retains historical defaul
   }
 });
 
-test("scrolling text has motion controls and a correct layout name", () => {
+test("scrolling text has motion controls without a single-option layout", () => {
   const markup = renderSection(
     {
       section_type: "scrolling_text",
@@ -335,7 +339,7 @@ test("scrolling text has motion controls and a correct layout name", () => {
     },
     "appearance",
   );
-  assert.match(markup, /Scrolling text/);
+  assert.doesNotMatch(markup, /data-field-id="section.layout"/);
   assert.doesNotMatch(markup, /Image à droite/);
   assert.match(markup, /Scrolling speed/);
   assert.match(markup, /Scrolling direction/);
@@ -435,4 +439,12 @@ test("testimonial imports keep names and plain text, without inventing a score o
   for (const invalid of [[], {}, [item, {name:"A"}], [{...item, rating: 6}], [{...item, text: " "}], Array(51).fill(item)]) {
     assert.throws(() => parseTestimonials(JSON.stringify(invalid)));
   }
+});
+
+test("form templates seed fields only at creation and image options follow the actual surface", () => {
+  assert.doesNotMatch(renderSection({section_type: "forms"}, "appearance"), /data-field-id="section.layout"/);
+  assert.doesNotMatch(renderSection({section_type: "about", layout:"split"}, "appearance"), /section.settings.bg_(image|overlay)/);
+  assert.doesNotMatch(renderSection({section_type: "text", settings:{}}, "appearance"), /section.settings.bg_overlay/);
+  assert.match(renderSection({section_type: "about", layout:"banner", settings:{bg_image:"/photo.jpg"}}, "appearance"), /section.settings.bg_overlay/);
+  assert.doesNotMatch(renderSection({section_type:"location_hours",layout:"text_only"}, "content"), /section.content.show_map/);
 });

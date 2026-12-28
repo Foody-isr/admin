@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "d516d0c9c0022a478287bd84b853a0b8ad6c8582",
-  "documentationRevision": "3495d4f0702dd9bd1a95b40a1f3304245f11c4f8121a5b9bd2ed7aa48bad653b",
+  "documentationRef": "18a09e69bd419443d905c932e5ea681ccc28c285",
+  "documentationRevision": "b9c623eba09a4b6847af90bd685e8533daa36422da769aeda1370efe1a73f770",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -582,15 +582,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/customize-your-site.mdx",
-          "sha256": "c11771390e46882397ee4f53dddc84faf701a8ddd8f8facd487761658247875a"
+          "sha256": "86ec6ce0838974e709670fc2593f8b94b54c0d882434268d6e84dfeba2f2be58"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/customize-your-site.mdx",
-          "sha256": "307e7dac1572ce871d7a64e346b2e9e0e77a9d76f55164fa0e3bcc9d9361694e"
+          "sha256": "3c8ecc52dba5d96f08d8bd7ffc063a81ab7f24073602b6bbe13d10c0e2bee78e"
         },
         "he": {
           "path": "src/content/help/he/website-qr/customize-your-site.mdx",
-          "sha256": "5e4b2e78c8b6819d74f15beb9d66608eb59f5103ece169be6462ae3a477d0f8e"
+          "sha256": "488c8c4c0af6e01711c5654b41901fc0a3ae78992913fdf3a444326237d4e395"
         }
       }
     },
@@ -1057,15 +1057,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/design-and-branding.mdx",
-          "sha256": "beced491f1395f94b44554fc10407eae466c75c2de7100acd300cd71d207bb2e"
+          "sha256": "abca9ce25857350744516e835841738af77a9bbeb93229d9d826fb0bc32a1dd6"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/design-and-branding.mdx",
-          "sha256": "38a2691bc5f771ecc6bd5a60ba8f7f387616c9bed7b76f412c4743b222973e62"
+          "sha256": "708145bcab063ababb1da7ec2a224605ebc2af32099ffe1b6373bc9b676227e3"
         },
         "he": {
           "path": "src/content/help/he/website-qr/design-and-branding.mdx",
-          "sha256": "33e13cbf138ea4853aa4d3fc7652984d3252a58d2dedcd6fcae43df59f3ea994"
+          "sha256": "dd97d08d79ad0d065a4c097d9c049f83b11653c0e7f226ee973361403d2a1a4a"
         }
       }
     },
@@ -1076,15 +1076,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/navigation-and-footer.mdx",
-          "sha256": "746f7f4ad3882635aaa48cc8f24123dacf14da3af677f6a166e0d85b4573a8f4"
+          "sha256": "77bcf0334d836912ca2aac9304258277087badd42a1074d5044730639d3835a3"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/navigation-and-footer.mdx",
-          "sha256": "308d8a3cf0cd1903281a5c0e0d7e347e2edf56871fa47a7e1f5113a1687332ba"
+          "sha256": "e6fbca1bde521630149a4102fdb0cb76f044ee9ad4395e4b6996f33011f71dd0"
         },
         "he": {
           "path": "src/content/help/he/website-qr/navigation-and-footer.mdx",
-          "sha256": "3bc7ef5656b7e46da7aec4801dc421820d2a4ac53c5c90da81ca6723c8e18c7c"
+          "sha256": "2312ce3f83a4e248e5b73ff4e1bd6451f798985f7e966dfa2d21fa067b9b6d1a"
         }
       }
     },
@@ -1095,15 +1095,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/sections-and-media.mdx",
-          "sha256": "c2812fb93e172dd3189b8ac6f80d0c2059288f3320187d24189c15e0a7c44ebd"
+          "sha256": "0cb9a5d0d6129d13c9bb89d860d216113eb044216d6a2b33d5bf8246c6fa4624"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/sections-and-media.mdx",
-          "sha256": "77a8d2078a440dd0bf9e585b181015e1c71dab7d6c3cce643625d8caedda47ca"
+          "sha256": "8b2682bb3fff6b1bde130e4c5cefec7090bcd03b9881da654d27ee281adfc4c1"
         },
         "he": {
           "path": "src/content/help/he/website-qr/sections-and-media.mdx",
-          "sha256": "23a93d4ffd321f181981a531b77b780e86834559023c4acaf8ecd0728e6dcc62"
+          "sha256": "b375f1afbc841d6d78052c3a8853ae883533ac8e2854b41ee598eb85591887e5"
         }
       }
     },
@@ -1114,15 +1114,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/order-page.mdx",
-          "sha256": "01326d72035b7207213d34ebec8b7f33eb7e243fb61af971464b937d5663f1f2"
+          "sha256": "857b7008403b36fbac9f725ffc830337098a6928383000d95dcc36e6be778e92"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/order-page.mdx",
-          "sha256": "a9a5a6d60e50aac068e1b83c0983e035501eb39e0aef9c08228f1c4ed6f0c2e0"
+          "sha256": "accee67be2c8d38d2c4f88e544d2a50b10620dda4c0def5b0f4ba0aa48d74021"
         },
         "he": {
           "path": "src/content/help/he/website-qr/order-page.mdx",
-          "sha256": "25ece13bcd2c9eff7b6127d70a07c91fd2364f4b7ad3b5ff670a100cb4490d0c"
+          "sha256": "5f620f7cdd90fe1c3f31904ade56ddb1868c952a5e930590ad2c9851f6b7a5f0"
         }
       }
     },
@@ -2102,15 +2102,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/pages-and-publication.mdx",
-          "sha256": "ab1d9011562f0b30a0757a4d73926f905b5896b73a68a5cb1209bff379a7ea72"
+          "sha256": "2c0aae04d16f38b3222492ae5492f8a184bcc939cb464520778cc5c55e67ef57"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/pages-and-publication.mdx",
-          "sha256": "e5a394c143d9e88ec35a4ecb52fb085bc907459ded69612197825363649b6ed3"
+          "sha256": "0bacc2a0afc1f04ffc349253a677fd4898d5b63a425a089408fac435c4951ba4"
         },
         "he": {
           "path": "src/content/help/he/website-qr/pages-and-publication.mdx",
-          "sha256": "1029573c7385d77ceb1ed0ddbbbcaebfcd255c0a30b00229c16656247ddaf95e"
+          "sha256": "3312212cd127db5964d74f81532aadb8406c608b6afa6a16a44ed556b968430a"
         }
       }
     },
@@ -6946,14 +6946,14 @@
       ]
     },
     "src/components/website-v3/ColorStylePicker.tsx": {
-      "sha256": "471236f1491c2939407ab65c9c7d03b05318e7a1ede4c00bbeab94fd5b49a786",
+      "sha256": "31ee04fbdf2ea180aeed65bd81cff111fa529ad1a7c65890bbfa9c20a1d87b9a",
       "features": [
         "website-qr-customize-your-site",
         "website-design"
       ]
     },
     "src/components/website-v3/ColorStylePreview.tsx": {
-      "sha256": "0cf4c97c418b974dd4e36608fce0625cc78c0f53c98440eb222b4e15e95b30f3",
+      "sha256": "eb4a9449dda478c0f25363d996ae28730dcef55c9ce5af2c40ce15aad2aac767",
       "features": [
         "website-qr-customize-your-site",
         "website-design",
@@ -6975,7 +6975,7 @@
       ]
     },
     "src/components/website-v3/EditorSidebar.tsx": {
-      "sha256": "876584f5099c39eae9c43da1387fd8b607afb4d784e68aac622ccc95aa3f07e9",
+      "sha256": "ca01655286c928a8dc3d2e69e16dc521106dd0f4b669727541c8e0ed601f2a7e",
       "features": [
         "website-qr-customize-your-site",
         "website-sections"
@@ -7038,7 +7038,7 @@
       ]
     },
     "src/components/website-v3/HeaderInspector.tsx": {
-      "sha256": "2ac3795e420d26d089f192974e503fdcaa25362240500228afee950fa61425e2",
+      "sha256": "f803f97ae87069330a6ae8ba6a56c8f121d03a9d30664e08570e56902cd7bed1",
       "features": [
         "website-qr-customize-your-site",
         "website-navigation"
@@ -7148,7 +7148,7 @@
       ]
     },
     "src/components/website-v3/OrderPageEditor.tsx": {
-      "sha256": "b14128940f155c930b5bd8daea85a2bd98b5c5ae500f63d9a7fcece783ff5934",
+      "sha256": "800c93bec1dfcf83ae74dc36a1354ef483d78480a79fc9663b9743da84a23be8",
       "features": [
         "website-qr-customize-your-site",
         "website-order-design"
@@ -7210,14 +7210,14 @@
       ]
     },
     "src/components/website-v3/SectionInspector.tsx": {
-      "sha256": "95d1bb45a7b62221aafdb47ddbbb5fed566f22e15878d932f1c0a195410633f4",
+      "sha256": "541258645983e9615af345d68644afaba9c61f50aa5f09e9cf0d7f5dde75c9d5",
       "features": [
         "website-qr-customize-your-site",
         "website-sections"
       ]
     },
     "src/components/website-v3/SiteColorsEditor.tsx": {
-      "sha256": "dc4df20dccbc4367a3b43996f47f4420996892b19c474b8cb7d61eafc57a0174",
+      "sha256": "fab445b4426f9716c5485a8cb2b755445808e287454371ccc784b868dcef89ff",
       "features": [
         "website-qr-customize-your-site",
         "website-design",
@@ -7225,7 +7225,7 @@
       ]
     },
     "src/components/website-v3/SiteDesign.tsx": {
-      "sha256": "7966dbbcc925a39dab588bb13b7243a1131d67c3e1b28410e9b3a17f9943e6bb",
+      "sha256": "955d8b98a4c91c9cdb58e7c90fa69ae830ee2a98fc554ca71645615621bf88d5",
       "features": [
         "website-qr-customize-your-site",
         "website-design",
@@ -7240,7 +7240,7 @@
       ]
     },
     "src/components/website-v3/SiteInspector.tsx": {
-      "sha256": "4e43fc9ae7a3a57797cfd00a0ab59f54db02b5238494db560bd1806c81555090",
+      "sha256": "d748ec35dab7fd2d181f1fdc409c40e0e1a00bc8a7c1193c9459921f6ddc05d7",
       "features": [
         "website-qr-customize-your-site",
         "website-design",
@@ -7248,7 +7248,7 @@
       ]
     },
     "src/components/website-v3/SquareContentEditor.tsx": {
-      "sha256": "2ef5fa039124b093666ae4dc80fc29e2beac6da30dc555dcfd4a4bcd5f6f4aaa",
+      "sha256": "4a3edb8266e1adec7b5280ba2b2280226aea924bb9e25781efb2a13b11288467",
       "features": [
         "website-qr-customize-your-site",
         "website-sections"
@@ -7282,7 +7282,7 @@
       ]
     },
     "src/components/website-v3/VideoSettingsFields.tsx": {
-      "sha256": "d28f55f5abcb935de57b8c077082dc737177e4bfce2757afec8d7fbf23d22409",
+      "sha256": "c566c423c3df8ca62b8c20270a4af7228cda2c59890a668ffd1389c3d52699a4",
       "features": [
         "website-qr-customize-your-site",
         "website-sections"
@@ -7296,7 +7296,7 @@
       ]
     },
     "src/components/website-v3/WebsiteV3Builder.tsx": {
-      "sha256": "bca86a6f63b8464803fbaca73d941085cd0fc55bd3841c978dc6154579d82f23",
+      "sha256": "87ac2407d5e69e88374e17e3dc5b48a192cdf70d719b5a0e5903e62bc5a222de",
       "features": [
         "website-qr-customize-your-site",
         "website-sections",
@@ -7310,7 +7310,7 @@
       ]
     },
     "src/components/website-v3/editor.css": {
-      "sha256": "e01611f79777c7911c253128680c0e58e0e1eae8f90ba318a6005ed9691050da",
+      "sha256": "39b8759d8203db007240ffb1fdec014a53787af7305938c669ea309f7e51714a",
       "features": [
         "website-qr-customize-your-site",
         "website-order-design",
@@ -7624,7 +7624,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "85f39b0348c269d194a1e1cc9ecb21b71adfa7b47270dafc9df8738cfac4bdf6",
+      "sha256": "6521ce8fc7b4c8e2620b553d5a43b7218411227787ad9017a03ceea79ae8577c",
       "features": [
         "account-access",
         "customers-profiles",
@@ -8775,7 +8775,7 @@
       ]
     },
     "src/lib/website-v3/site-color-usage.ts": {
-      "sha256": "946154a72b1238edf8597943989e36882ae73b95a30f20c4aa8944264b72b4b2",
+      "sha256": "3666d982f2aaab5f34441bdc91ea3c2c1efcca067fc12868c10c40432031b1ad",
       "features": [
         "website-qr-customize-your-site",
         "shared-runtime"
@@ -24540,6 +24540,36 @@
       ]
     },
     {
+      "id": "foodyadmin:src/components/website-v3/ColorStylePreview.tsx:ui-controls:1",
+      "kind": "ui-controls",
+      "source": "src/components/website-v3/ColorStylePreview.tsx",
+      "line": 1,
+      "features": [
+        "website-qr-customize-your-site",
+        "website-design",
+        "website-order-design"
+      ],
+      "labels": [
+        "editorBackground",
+        "editorBorder",
+        "editorColorParagraph",
+        "editorColorTitle",
+        "editorMenuColor_card_background",
+        "editorMenuColor_menu_text",
+        "editorOrderSearch",
+        "editorOutlineButton",
+        "editorSampleAdd",
+        "editorSampleDescription",
+        "editorSampleDrinks",
+        "editorSampleItem",
+        "editorSampleLarge",
+        "editorSampleSalads",
+        "editorSampleSmall",
+        "editorSolidButton"
+      ],
+      "actions": []
+    },
+    {
       "id": "foodyadmin:src/components/website-v3/CommerceSelector.tsx:ui-controls:1",
       "kind": "ui-controls",
       "source": "src/components/website-v3/CommerceSelector.tsx",
@@ -25099,11 +25129,9 @@
         "editorCategoryTitleStyle",
         "editorContent",
         "editorCustomize",
-        "editorEditMenuColors",
         "editorField_title",
         "editorHeader",
         "editorItemCards",
-        "editorItemColorsHint",
         "editorItemCompactLayout",
         "editorItemDescriptions",
         "editorItemImages",
@@ -25120,9 +25148,7 @@
         "editorOfferSignIn",
         "editorOfferSignInHint",
         "editorOrderApplyWolt",
-        "editorOrderCardColorsHint",
         "editorOrderCatalogueTitle",
-        "editorOrderCategoryColorsHint",
         "editorOrderCategoryStyle",
         "editorOrderCategoryStyleHint",
         "editorOrderCategoryStylePlain",
@@ -25153,7 +25179,6 @@
         "editorOrderShapePill",
         "editorOrderStickyCategoriesHint",
         "editorOrderUseSiteColors",
-        "editorOrderWoltColorsHint",
         "editorOrderWoltHint",
         "editorOrderWoltPalette",
         "editorSettings",
@@ -25324,6 +25349,7 @@
         "campaignRuntimeUnavailable",
         "editorAlignment",
         "editorBackgroundMedia",
+        "editorImageOverlay",
         "editorLayout",
         "editorLayoutColor",
         "editorReelsUnsupported",
@@ -25345,7 +25371,6 @@
       ],
       "labels": [
         "editorAddColor",
-        "editorBorder",
         "editorColorAutomatic",
         "editorColorBorderHidden",
         "editorColorElement",
@@ -25360,26 +25385,27 @@
         "editorColorStylesHint",
         "editorColorUsageSections",
         "editorColors",
-        "editorCustomizeMenuColors",
         "editorDelete",
         "editorHeaderAndNavigation",
         "editorItemColorsAutomaticHint",
         "editorItemList",
+        "editorItemPrices",
         "editorItemView",
         "editorJourneyCart",
         "editorJourneyCheckout",
         "editorJourneyConfirmation",
+        "editorJourneyReceipt",
         "editorMainColor",
         "editorMenuColor_active_underline",
         "editorMenuColor_rounded_active_background",
         "editorMenuColor_rounded_background",
-        "editorMenuColorsAutomaticHint",
-        "editorNone",
-        "editorOrderBorderLine",
-        "editorOrderBorderSeparator",
+        "editorMenuSearchText",
         "editorOrderColor_default",
         "editorOrderFulfillment",
+        "editorOrderPortions",
         "editorOrderWoltColorsHint",
+        "editorPaletteGlobal",
+        "editorPaletteGlobalHint",
         "editorPickColor",
         "editorResetColorStyles",
         "editorRestaurantInformationBar",
@@ -25413,14 +25439,12 @@
         "editorChooseTheme",
         "editorClose",
         "editorColors",
-        "editorCorners",
         "editorDiscover",
         "editorElements",
         "editorEvents",
         "editorFonts",
         "editorHeadings",
         "editorLocationHours",
-        "editorLogo",
         "editorMultiPage",
         "editorOrderNow",
         "editorOrderingOnly",
@@ -25430,6 +25454,7 @@
         "editorRestaurants",
         "editorSelectStyle",
         "editorSiteSettings",
+        "editorSiteSettingsHint",
         "editorStyles",
         "editorStylesHint",
         "editorTemplateAbout",
@@ -25486,9 +25511,19 @@
       ],
       "labels": [
         "brandColor",
+        "editorHeader",
         "editorManageStories",
+        "editorSiteBack",
+        "editorSiteEditHeader",
+        "editorSiteFavicon",
+        "editorSiteFaviconUrl",
+        "editorSiteHeaderHint",
         "editorSiteIntroduction",
-        "editorSiteTagline"
+        "editorSiteLinks",
+        "editorSiteOrders",
+        "editorSiteOrdersHint",
+        "editorSiteTagline",
+        "editorSiteTaglineHint"
       ],
       "actions": []
     },
@@ -25616,7 +25651,6 @@
         "editorVideoAutoplay",
         "editorVideoAutoplayHint",
         "editorVideoControls",
-        "editorVideoFullWidth",
         "editorVideoLoop",
         "editorVideoMuted",
         "editorVideoOriginalHeight",
@@ -29264,34 +29298,6 @@
       "actions": [
         "removeProcessingGuard"
       ]
-    },
-    {
-      "id": "foodyadmin:src/components/website-v3/ColorStylePreview.tsx:ui-controls:1",
-      "kind": "ui-controls",
-      "source": "src/components/website-v3/ColorStylePreview.tsx",
-      "line": 1,
-      "features": [
-        "website-qr-customize-your-site",
-        "website-design",
-        "website-order-design"
-      ],
-      "labels": [
-        "editorBackground",
-        "editorBorder",
-        "editorColorParagraph",
-        "editorColorTitle",
-        "editorMenuColor_card_background",
-        "editorOutlineButton",
-        "editorSampleAdd",
-        "editorSampleDescription",
-        "editorSampleDrinks",
-        "editorSampleItem",
-        "editorSampleLarge",
-        "editorSampleSalads",
-        "editorSampleSmall",
-        "editorSolidButton"
-      ],
-      "actions": []
     }
   ]
 }

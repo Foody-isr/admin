@@ -119,11 +119,15 @@ test("category styles and sticky choices survive preview, reload and publication
       const geometry = await publicNavigation.evaluate(element => ({
         height: element.getBoundingClientRect().height,
         toolbar: element.querySelector(".order-menu-toolbar")!.getBoundingClientRect().height,
+        bar: element.getBoundingClientRect().width,
         categories: element.querySelector("nav")!.getBoundingClientRect().width,
+        start: getComputedStyle(element).paddingInlineStart,
+        end: getComputedStyle(element).paddingInlineEnd,
         search: element.querySelector("input")!.getBoundingClientRect().height,
       }));
       expect(geometry.height).toBeGreaterThanOrEqual(104);
-      expect(geometry).toMatchObject({ toolbar: 56, categories: width, search: 40 });
+      // The bar spans the screen. Its links align to the menu’s 16px mobile gutters in both directions.
+      expect(geometry).toMatchObject({ toolbar: 56, bar: width, start: "16px", end: "16px", categories: width - 32, search: 40 });
     }
     await assertPinned(publicNavigation);
     await publicNavigation.locator("nav a").first().click();

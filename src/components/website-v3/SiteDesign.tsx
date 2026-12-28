@@ -30,6 +30,7 @@ export function SiteDesign({
   state,
   initialScreen = "root",
   colorTarget,
+  onPreviewItem,
   previewContext,
   catalog,
   restaurantName,
@@ -46,6 +47,7 @@ export function SiteDesign({
   state: DraftStatePayload;
   initialScreen?: "root" | "colors" | "buttons";
   colorTarget?: SiteColorEditTarget;
+  onPreviewItem?: (open: boolean) => void;
   previewContext: { webOrigin: string; restaurantSlug: string; restaurantId: number };
   catalog: ThemeCatalog;
   restaurantName: string;
@@ -86,7 +88,7 @@ export function SiteDesign({
     palette.ink ?? currentTheme?.preview.swatches[3] ?? "#101010",
   );
   const accent = String(
-    palette.accent ?? currentTheme?.preview.swatches[2] ?? "#101010",
+    palette.accent ?? state.config.brand_color ?? currentTheme?.preview.swatches[2] ?? "#101010",
   );
   const surface = String(
     palette.surface ?? currentTheme?.preview.swatches[1] ?? "#f5f5f5",
@@ -217,10 +219,6 @@ export function SiteDesign({
               <ChevronRight size={18} />
             </button>
           </section>
-          <button className="sqe-design-row" onClick={onEditShared}>
-            {t("editorLogo")}
-            <ChevronRight size={18} />
-          </button>
           <button
             className="sqe-design-row"
             onClick={() => setScreen("colors")}
@@ -236,13 +234,6 @@ export function SiteDesign({
             {t("editorFonts")}
             <span style={{ fontFamily: heading }}>Aa</span>
           </button>
-          <button
-            className="sqe-design-row"
-            onClick={() => setScreen("buttons")}
-          >
-            {t("editorCorners")}
-            <ChevronRight size={18} />
-          </button>
           <section style={{ marginTop: 32 }}>
             <h3>{t("editorElements")}</h3>
             <button
@@ -252,20 +243,17 @@ export function SiteDesign({
               {t("editorButtons")}
               <ChevronRight size={18} />
             </button>
-            <button className="sqe-design-row" onClick={onEditShared}>
-              {t("editorSiteSettings")}
+            <button className="sqe-design-row" onClick={onEditShared} aria-label={t("editorSiteSettings")}>
+              <span>
+                {t("editorSiteSettings")}
+                <small className="block text-xs font-normal text-fg-secondary">{t("editorSiteSettingsHint")}</small>
+              </span>
               <ChevronRight size={18} />
             </button>
           </section>
         </div>
       )}
-      {screen === "colors" && <SiteColorsEditor config={state.config} previewPageKey={previewPageKey ?? (colorPreviewPage ? pageKey(colorPreviewPage) : undefined)} target={colorTarget}
-        onBorderChange={(key, card_border) => onChange({ ...state, pages: state.pages.map(page =>
-          page.type === "order" && pageKey(page) === key ? {
-            ...page, appearance_overrides: { ...page.appearance_overrides,
-              website_order: { ...page.appearance_overrides.website_order, card_border },
-            },
-          } : page) })}
+      {screen === "colors" && <SiteColorsEditor onPreviewItem={onPreviewItem} config={state.config} previewPageKey={previewPageKey ?? (colorPreviewPage ? pageKey(colorPreviewPage) : undefined)} target={colorTarget}
         pages={state.pages} sections={state.sections} palette={{mode: currentTheme?.mode || "light", bg, ink, accent, surface, ...palette}} onChange={next => patch({theme_id: "custom", brand_color: null, custom_palette: next})} />}
       {screen === "fonts" && (
         <div className="sqe-panel-body">

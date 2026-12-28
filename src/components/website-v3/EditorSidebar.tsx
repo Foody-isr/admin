@@ -855,9 +855,8 @@ export function EditorSidebar({
         </div>
       )}
       {panel === "design" && design(() => editSite(), designScreen, colorTarget)}
-      {orderRegion && orderEditor &&
-      (panel === "inspector" || (panel === "design" && colorTarget?.itemDetail)) ? (
-        <div hidden={panel !== "inspector"}>{orderEditor(orderRegion)}</div>
+      {orderRegion && orderEditor && panel === "inspector" ? (
+        orderEditor(orderRegion)
       ) : panel === "inspector" && (
         <>
           {selectedSection && !["menu_highlights", "featured_menu"].includes(selectedSection.section_type) && !sectionContentOpen && (

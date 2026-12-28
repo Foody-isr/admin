@@ -169,7 +169,7 @@ test("the order header controls its fulfillment bar and leaves space for categor
   for (const width of [294, 390, 1280]) {
     await storefront.setViewportSize({ width, height: width >= 1000 ? 720 : 480 });
     await storefront.goto(orderUrl);
-    const bar = storefront.locator(sticky);
+    const bar = storefront.locator(sticky + ":visible");
     await expect(bar.locator(service)).toBeVisible();
     const lastCategory = navigation.locator("nav a").last();
     const target = (await lastCategory.getAttribute("href"))!;
@@ -179,8 +179,12 @@ test("the order header controls its fulfillment bar and leaves space for categor
       el.getBoundingClientRect().top - document.querySelector(".website-order-navigation")!.getBoundingClientRect().bottom,
     )).toBeGreaterThanOrEqual(23);
     await expect(heading).toBeInViewport({ ratio: 1 });
-    await bar.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-    await expect.poll(() => bar.evaluate(() => window.scrollY)).toBe(0);
+    // Finish the category jump before measuring the sticky bar from the top.
+    await expect.poll(() => bar.evaluate(async () => {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return window.scrollY;
+    })).toBe(0);
     await scrollDown(bar);
     await expect.poll(() => bar.evaluate(el =>
       el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).top),
@@ -393,6 +397,7 @@ test("service modal colors survive preview, reload and publication; desktop lang
   await expect(modal).toBeVisible({timeout:60_000});
   await expect(modal).toHaveCSS("background-color", "rgb(244, 237, 224)");
   await expect(modal.locator("h2")).toHaveCSS("color", "rgb(17, 34, 0)");
+  await modal.locator(".website-entry-guest").click();
   await expect(modal.locator(".website-view-menu")).toHaveCSS("background-color", "rgb(36, 48, 74)");
   await expect(modal.locator(".website-view-menu")).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect.poll(async () => (await draft()).pages.find(item => item.type === "order")?.appearance_overrides.website_order).toMatchObject({fulfillment_color_style:"style-2", color_style:"style-1"});
@@ -402,7 +407,7 @@ test("service modal colors survive preview, reload and publication; desktop lang
   await expect(modal).toHaveCSS("background-color", "rgb(244, 237, 224)");
   await picker.getByRole("button", {name:"Modifier les styles de couleurs", exact:true}).click();
   const background = page.locator('[data-color-role="background"]');
-  await background.getByRole("button").click();
+  await expect(page.locator(".sqe-color-role")).toHaveCount(1);
   await background.locator('input[type="text"]').fill("#eee4d0");
   await background.locator('input[type="text"]').press("Enter");
   await expect(modal).toHaveCSS("background-color", "rgb(238, 228, 208)");
@@ -415,6 +420,7 @@ test("service modal colors survive preview, reload and publication; desktop lang
   await storefront.locator(".website-service-location").click();
   const liveModal = storefront.locator(".website-fulfillment-dialog[open]");
   await expect(liveModal).toHaveCSS("background-color", "rgb(238, 228, 208)");
+  await liveModal.locator(".website-entry-guest").click();
   await expect(liveModal.locator(".website-view-menu")).toHaveCSS("color", "rgb(255, 255, 255)");
   await liveModal.locator(".website-fulfillment-close").click();
   const language = storefront.locator(".website-order-navigation:visible .order-menu-desktop-language");

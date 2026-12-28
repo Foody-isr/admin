@@ -27,24 +27,25 @@ test("menu tabs stay separate from group styling in preview and published deskto
   await showCategories.check();
   await expect(preview.locator(".order-menu-categories")).toContainText("Pizzas");
   await categorySettings.getByRole("button", { name: "Modifier les couleurs de ce style", exact: true }).click();
+  const element = page.getByRole("combobox", { name: "Élément à modifier" });
+  await expect(element).toHaveValue("category_text");
   const menuText = page.locator('[data-color-role="menu.menu_text"]');
-  const categoryText = page.locator('[data-color-role="menu.category_text"]');
-  await expect(menuText.getByRole("button", { name: "Texte des cartes", exact: true })).toBeVisible();
-  await expect(categoryText.getByRole("button", { name: "Texte des catégories", exact: true })).toBeVisible();
-  const setColor = async (role: typeof menuText, label: string, color: string) => {
-    await role.getByRole("button", { name: label, exact: true }).click();
-    await role.locator('input[type="text"]').fill(color);
-    await role.locator('input[type="text"]').press("Enter");
+  const setColor = async (role: string, color: string) => {
+    await element.selectOption(role);
+    const input = page.locator('.sqe-color-role input[type="text"]');
+    await expect(input).toHaveCount(1);
+    await input.fill(color);
+    await input.press("Enter");
   };
   // The absent menu role has its own automatic color, independently of category overrides.
   await expect(preview.getByRole("tab", { name: "HALAVI" })).toHaveCSS("color", "rgb(255, 255, 255)");
-  await setColor(menuText, "Texte des cartes", "#eecc55");
+  await setColor("menu_text", "#eecc55");
   await expect(preview.getByRole("tab", { name: "HALAVI" })).toHaveCSS("color", "rgb(238, 204, 85)");
   await expect(preview.locator(".order-menu-categories a").nth(1)).toHaveCSS("color", "rgb(204, 204, 204)");
-  await setColor(categoryText, "Texte des catégories", "#99aabb");
+  await setColor("category_text", "#99aabb");
   await expect(preview.getByRole("tab", { name: "HALAVI" })).toHaveCSS("color", "rgb(238, 204, 85)");
   await expect(preview.locator(".order-menu-categories a").nth(1)).toHaveCSS("color", "rgb(153, 170, 187)");
-  await menuText.getByRole("button", { name: "Texte des cartes", exact: true }).click();
+  await element.selectOption("menu_text");
   await menuText.getByRole("button", { name: "Rétablir automatique", exact: true }).click();
   await expect(preview.getByRole("tab", { name: "HALAVI" })).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(preview.locator(".order-menu-categories a").nth(1)).toHaveCSS("color", "rgb(153, 170, 187)");
@@ -66,6 +67,7 @@ test("menu tabs stay separate from group styling in preview and published deskto
     await storefront.setViewportSize({ width, height: 800 });
     await storefront.goto(`http://localhost:3000/r/atelier-foody/order?lang=${language}`);
     await assertMenuLevels(storefront, language === "he");
+    await expect(storefront.locator(".website-order-navigation")).toHaveCSS("background-color", "rgb(44, 27, 5)");
     await expect(storefront.getByRole("tab", { name: "BASSARI" })).toHaveCSS("color", "rgb(238, 204, 85)");
     await expect(storefront.locator(".order-menu-categories a").nth(1)).toHaveCSS("color", "rgb(153, 170, 187)");
     const bassari = storefront.getByRole("tab", { name: "BASSARI" });
@@ -117,9 +119,10 @@ test("category color controls follow the chosen shape and keep stored background
     await summary.click();
     await page.getByRole("button", { name: "Modifier les couleurs de ce style", exact: true }).click();
   };
-  const categoryColors = page.locator('[data-menu-color-group="categories"]');
-  const activeText = categoryColors.locator('[data-color-role="menu.active_text"]');
-  const backgrounds = categoryColors.locator('[data-color-role="menu.pill_background"], [data-color-role="menu.active_background"]');
+  const element = page.getByRole("combobox", { name: "Élément à modifier" });
+  const activeText = element.locator('option[value="active_text"]');
+  const backgrounds = element.locator('option[value="pill_background"], option[value="active_background"]');
+  const color = page.locator('.sqe-color-role input[type="text"]');
   await expect(navigation).toHaveAttribute("data-shape", "pill");
   await expect(activeCategory).toHaveCSS("color", "rgb(17, 17, 17)");
 
@@ -130,10 +133,12 @@ test("category color controls follow the chosen shape and keep stored background
   ] as const) {
     await shape.selectOption(style);
     await openCategoryColors();
-    await expect(activeText.getByRole("button", { name: "Texte de la catégorie sélectionnée", exact: true })).toBeVisible();
+    await expect(activeText).toHaveText("Texte de la catégorie sélectionnée");
     await expect(backgrounds).toHaveCount(backgroundLabel ? 2 : 0);
     if (backgroundLabel) {
-      await expect(categoryColors.getByRole("button", { name: backgroundLabel, exact: true })).toHaveCSS("background-color", "rgb(255, 255, 204)");
+      await expect(element.locator('option[value="active_background"]')).toHaveText(backgroundLabel);
+      await element.selectOption("active_background");
+      await expect(color).toHaveValue("#ffffcc");
     }
     await done.click();
     await listEditor.click();
@@ -141,13 +146,13 @@ test("category color controls follow the chosen shape and keep stored background
   await shape.selectOption("underline");
   await expect(activeCategory).toHaveCSS("color", "rgb(255, 255, 255)");
   await openCategoryColors();
-  const underline = activeText.getByRole("button", { name: "Texte et soulignement de la catégorie sélectionnée", exact: true });
+  await expect(activeText).toHaveText("Texte et soulignement de la catégorie sélectionnée");
   await expect(backgrounds).toHaveCount(0);
-  await expect(underline).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(categoryColors.getByRole("button", { name: "Texte des cartes", exact: true })).toBeVisible();
-  await underline.click();
-  await activeText.locator('input[type="text"]').fill("#f5cc88");
-  await activeText.locator('input[type="text"]').press("Enter");
+  await expect(element.locator('option[value="menu_text"]')).toHaveText("Onglets des menus");
+  await element.selectOption("active_text");
+  await expect(color).toHaveValue("#ffffff");
+  await color.fill("#f5cc88");
+  await color.press("Enter");
   await expect(activeCategory).toHaveCSS("color", "rgb(245, 204, 136)");
   await expect.poll(() => activeCategory.evaluate(link => getComputedStyle(link, "::after").backgroundColor)).toBe("rgb(245, 204, 136)");
 
@@ -218,7 +223,17 @@ test("visual color picker edits the menu style and enables a real outline on thi
   test.skip(process.env.FOODY_MENU_TABS !== "1", "Requires the isolated two-menu fixture");
   test.setTimeout(240_000);
   await openTwoMenuEditor(page, request, { card_background: "#531827", card_title: "#ffffff", card_price: "#fdeaa7", card_description: "#fffced" }, true);
-  await page.getByRole("button", { name: "Modifier les couleurs du menu", exact: true }).click();
+  const shortcut = page.getByRole("button", { name: "Modifier les couleurs du menu", exact: true });
+  await shortcut.click();
+  await expect(page.locator('option[value="card_border"]')).toHaveCount(0);
+  await expect(page.locator('option[value="card_description"]')).toHaveCount(0);
+  await page.getByRole("button", { name: "Terminé", exact: true }).click();
+  await page.getByRole("button", { name: "Liste des articles", exact: true }).click();
+  await page.locator("summary").filter({hasText: /^Cartes des articles$/}).click();
+  await page.getByRole("combobox", { name: /^Bordure/ }).selectOption("line");
+  await shortcut.click();
+  await expect(page.locator(".sqe-color-role")).toHaveCount(1);
+  await expect(page.locator(".sqe-color-guide select")).toHaveCount(1);
   const guide = page.locator(".sqe-color-guide");
   await expect(guide.getByText("Style de couleurs 1", { exact: true })).toBeVisible();
   const sample = guide.locator(".sqe-color-sample");
@@ -235,8 +250,6 @@ test("visual color picker edits the menu style and enables a real outline on thi
   await setColor("background", "#34131f");
   await setColor("card_background", "34131f");
   await setColor("card_border", "#df5828");
-  await expect(guide.getByText("Choisissez Contour pour afficher la bordure autour de la carte.")).toBeVisible();
-  await guide.getByRole("combobox", { name: /^Bordure/ }).selectOption("line");
   await setColor("heading", "#f6eedc");
   await setColor("card_title", "#f6eedc");
   await setColor("card_price", "#f6eedc");
@@ -249,7 +262,10 @@ test("visual color picker edits the menu style and enables a real outline on thi
   await expect(select).toHaveValue("background");
   await expect(guide.getByText("Style de couleurs 3", { exact: true })).toBeVisible();
   await setColor("title", "#2468ac");
+  await expect(preview.locator(".website-item-dialog")).toBeVisible();
+  await expect(preview.locator(".website-item-dialog h3:visible").last()).toHaveCSS("color", "rgb(36, 104, 172)");
   await guide.getByRole("button", { name: "Site", exact: true }).click();
+  await expect(preview.locator(".website-item-dialog")).toHaveCount(0);
   await expect(guide.getByText("Style de couleurs 4", { exact: true })).toBeVisible();
   await guide.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(guide.getByText("Style de couleurs 1", { exact: true })).toBeVisible();

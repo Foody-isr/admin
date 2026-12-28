@@ -98,18 +98,19 @@ test("video files can be uploaded, replaced, saved, published and removed", asyn
   expect(uploads).toBe(3);
   await page.reload();
   await page.getByRole("button", { name: "Vidéo", exact: true }).click();
+  const fullWidth = panel.getByRole("button", { name: "Pleine largeur", exact: true });
+  await fullWidth.click();
+  await expect(fullWidth).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Cliquez ici pour modifier", exact: true }).click();
   await expect(url).toHaveValue(videoUrl("mp4"));
   await expect(panel.locator("video")).not.toHaveAttribute("loop");
   await expect.poll(() => panel.locator("video").evaluate(video => (video as HTMLVideoElement).muted)).toBe(false);
 
-  const fullWidth = panel.locator('[data-field-id="section.layout"]');
   const autoplay = panel.locator('[data-field-id="section.settings.video_autoplay"]');
   const controls = panel.locator('[data-field-id="section.settings.video_controls"]');
   const muted = panel.locator('[data-field-id="section.settings.video_muted"]');
   const height = panel.getByRole("combobox", { name: "Hauteur de la section", exact: true });
   await expect(height).toHaveValue("original");
-  await fullWidth.check();
   await panel.locator('[data-field-id="section.settings.padding"]').selectOption("none");
   for (const [size, pixels] of [["xs", 250], ["s", 300], ["m", 400], ["l", 550]] as const) {
     await height.selectOption(size);
@@ -131,8 +132,8 @@ test("video files can be uploaded, replaced, saved, published and removed", asyn
   await expect.poll(async () => (await draft()).sections[0]).toMatchObject({ layout: "full_width", settings: { padding: "none", video_controls: false, video_autoplay: true, video_loop: true, video_height: "m" } });
   await page.reload();
   await page.getByRole("button", { name: "Vidéo", exact: true }).click();
+  await expect(fullWidth).toHaveAttribute("aria-pressed", "true");
   await panel.getByRole("button", { name: "Cliquez ici pour modifier", exact: true }).click();
-  await expect(fullWidth).toBeChecked();
   await expect(controls).not.toBeChecked();
   await expect(autoplay).toBeChecked();
   await expect(height).toHaveValue("m");
