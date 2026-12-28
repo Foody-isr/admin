@@ -1,6 +1,7 @@
 "use client";
 import { ItemImageFramingEditor } from "./ItemImageFramingEditor";
 import type { MenuItem } from "@/lib/api";
+import { orderEntry, orderEntryFields, type OrderEntry } from "@/lib/website-v3/fulfillment";
 import { BooleanInput, ChoiceRow } from "@/components/ds/Selection";
 import { ColorStylePicker, openSiteColors, type SiteColorEditTarget } from "./ColorStylePicker";
 import {
@@ -31,7 +32,7 @@ export function OrderPageEditor({
   region,
   onChange,
   onPreviewItem,
-  previewMode = "fulfillment",
+  previewMode,
   onPreviewMode,
   onOfferSignInChange,
   sharedHeader = false,
@@ -49,7 +50,7 @@ export function OrderPageEditor({
   onChange: (path: StatePath, value: unknown) => void;
   onPreviewItem: (open: boolean) => void;
   previewMode?: OrderModePreview;
-  onPreviewMode?: (surface: OrderModePreview) => void;
+  onPreviewMode?: (surface?: OrderModePreview) => void;
   onOfferSignInChange?: (checked: boolean) => void;
   sharedHeader?: boolean;
   restaurantHeader?: boolean;
@@ -61,7 +62,7 @@ export function OrderPageEditor({
   const { t } = useI18n();
   const formatGroup = useId();
   useEffect(() => () => onPreviewItem(false), [onPreviewItem]);
-  useEffect(() => () => onPreviewMode?.("entry"), [onPreviewMode]);
+  useEffect(() => () => onPreviewMode?.(), [onPreviewMode]);
   const value = record(page.appearance_overrides.website_order);
   const serviceFirst = value.choose_before_menu === true;
   const itemLayout = value.layout ?? (serviceFirst ? "gallery" : "list");
@@ -203,23 +204,35 @@ export function OrderPageEditor({
     const menuStyle = String(value.color_style ?? "default");
     const fulfillmentStyle = String(value.fulfillment_color_style ?? "default");
     const inheritedStepStyle = fulfillmentStyle === "default" ? menuStyle : fulfillmentStyle;
-    const changeFormat = (beforeMenu: boolean) => {
-      set("choose_before_menu", beforeMenu);
-      onPreviewMode?.("entry");
+    const entry = orderEntry(value, orderChoicesAvailable, serviceChoicePreviewAvailable);
+    const changeFormat = (next: OrderEntry) => {
+      onChange(["appearance_overrides", "website_order"], { ...value, ...orderEntryFields(next) });
+      onPreviewMode?.();
     };
+    const previewToggle = (mode: "entry" | "fulfillment", label: string) => onPreviewMode && (
+      <button type="button" className="sqe-text-button" aria-pressed={previewMode === mode}
+        onClick={() => onPreviewMode(previewMode === mode ? undefined : mode)}>
+        {t(previewMode === mode ? "editorOrderExitExample" : label)}
+      </button>
+    );
     return (
       <div className="sqe-panel-body sqe-order-settings">
-        {orderChoicesAvailable && <fieldset className="mb-5 min-w-0">
+        <fieldset className="mb-5 min-w-0">
           <legend className="font-semibold">{t("editorOrderPresentation")}</legend>
-          <ChoiceRow type="radio" name={formatGroup} checked={serviceFirst} onChange={() => changeFormat(true)}
-            aria-label={t("editorOrderEntryFormat")} label={t("editorOrderEntryFormat")} description={t("editorOrderEntryFormatHint")} />
-          <ChoiceRow type="radio" name={formatGroup} checked={!serviceFirst} onChange={() => changeFormat(false)}
-            aria-label={t("editorOrderClassicFormat")} label={t("editorOrderClassicFormat")} description={t("editorOrderClassicFormatHint")} />
-        </fieldset>}
-        {onOfferSignInChange && <ToggleField fieldId="checkout.offer_sign_in" label={t("editorOfferSignIn")}
+          <ChoiceRow type="radio" name={formatGroup} checked={entry === "menu"} onChange={() => changeFormat("menu")}
+            aria-label={t("editorOrderMenuFirst")} label={t("editorOrderMenuFirst")} description={t("editorOrderMenuFirstHint")} />
+          <ChoiceRow type="radio" name={formatGroup} checked={entry === "choice"} disabled={!serviceChoicePreviewAvailable}
+            onChange={() => changeFormat("choice")} aria-label={t("editorOrderEntryFormat")} label={t("editorOrderEntryFormat")}
+            description={t(serviceChoicePreviewAvailable ? "editorOrderEntryFormatHint" : "editorOrderEntryRequiresBoth")} />
+          {!serviceChoicePreviewAvailable && previewToggle("entry", "editorOrderTryBoth")}
+          <ChoiceRow type="radio" name={formatGroup} checked={entry === "modal"} disabled={!orderChoicesAvailable}
+            onChange={() => changeFormat("modal")} aria-label={t("editorOrderClassicFormat")} label={t("editorOrderClassicFormat")}
+            description={t(orderChoicesAvailable ? "editorOrderClassicFormatHint" : "editorOrderNoChoice")} />
+        </fieldset>
+        {entry !== "menu" && onOfferSignInChange && <ToggleField fieldId="checkout.offer_sign_in" label={t("editorOfferSignIn")}
           description={t("editorOfferSignInHint")} checked={record(config.checkout_config).offer_sign_in !== false}
           onChange={onOfferSignInChange} />}
-        {orderChoicesAvailable && serviceFirst && <details open className="my-5">
+        {entry === "choice" && <details open className="my-5">
           <summary className="cursor-pointer font-semibold">{t("editorOrderScreenAppearance")}</summary>
           {onPreviewMode && serviceChoicePreviewAvailable && <div className="mt-4">
             <InspectorField label={t("editorOrderScreenToEdit")}>
@@ -243,14 +256,14 @@ export function OrderPageEditor({
             </>}
           </div>}
         </details>}
-        <details open={!serviceFirst} className="my-5">
-          <summary className="cursor-pointer font-semibold">{t(serviceFirst ? "editorOrderPanelAppearance" : "editorOrderClassicAppearance")}</summary>
+        {orderChoicesAvailable && <details open={entry === "modal"} className="my-5">
+          <summary className="cursor-pointer font-semibold">{t(entry === "modal" ? "editorOrderClassicAppearance" : "editorOrderPanelAppearance")}</summary>
+          {entry === "menu" && previewToggle("fulfillment", "editorOrderPreviewWindow")}
           <div className="mt-4">
             <ColorStylePicker value={fulfillmentStyle} inheritedStyle={menuStyle}
               defaultLabel={t("editorJourneyInheritMenu")} onChange={id => set("fulfillment_color_style", id)} />
             <p>{t("editorOrderModalColorsHint")}</p>
-            {!serviceFirst && <>
-              {orderChoicesAvailable && toggle("prompt_on_entry", "editorOrderPrompt")}
+            {entry !== "choice" && <>
               {toggle("modal_cover", "editorOrderModalCover")}
               {value.modal_cover !== false && <ImageUploadField
                 restaurantId={restaurantId}
@@ -266,11 +279,11 @@ export function OrderPageEditor({
               {toggle("modal_logo", "editorLogo")}
             </>}
           </div>
-        </details>
+        </details>}
         {sharedHeader ? (
           <button className="sqe-button" onClick={onEditHeader}>{t("editorHeader")}</button>
         ) : toggle("show_fulfillment", "editorOrderShowService")}
-        {orderChoicesAvailable && serviceFirst && <details>
+        {entry === "choice" && <details>
           <summary>{t("editorOrderMobileHeader")}</summary>
           {onPreviewMode && serviceChoicePreviewAvailable && <button type="button" className="sqe-button" aria-pressed={previewMode === "header"}
             onClick={() => onPreviewMode(previewMode === "header" ? "entry" : "header")}>{t("editorOrderMobileHeaderPreview")}</button>}
@@ -287,7 +300,7 @@ export function OrderPageEditor({
             {roleFields("orderCatalogueTitle")}
           </>}
         </details>}
-        {toggle("fulfillment_panels", "editorOrderFulfillmentPanels", serviceFirst)}
+        {orderChoicesAvailable && toggle("fulfillment_panels", "editorOrderFulfillmentPanels", serviceFirst)}
         {toggle("preorder_reminder", "editorOrderPreorderReminder", serviceFirst)}
         {sharedHeader && <details>
           <summary>{t("editorOrderHeaderActions")}</summary>

@@ -382,7 +382,8 @@ export function applyRestaurantTheme(
           ...completePageAppearance(page.appearance_overrides),
           cover_url: restaurantThemeMedia(theme).hero || options.image,
           navigation_mode: "inherit", navigation_mode_mobile: "inherit", footer_mode: "inherit",
-          website_order: { show_banner: true, show_fulfillment: true, prompt_on_entry: true, modal_cover: true, modal_logo: true },
+          website_order: { show_banner: true, show_fulfillment: true, modal_cover: true, modal_logo: true,
+            ...page.appearance_overrides.website_order },
         },
       } : { ...page, nav_visible: false };
     }),

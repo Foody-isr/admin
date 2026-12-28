@@ -458,8 +458,8 @@ test("the order mode screen can be styled and previewed independently", () => {
       appearance_overrides:{website_order:{choose_before_menu:true, entry_color_style:"style-3", fulfillment_color_style:"style-4"}}}}
     region="order-fulfillment" previewMode="entry" onPreviewMode={() => undefined}
     onChange={() => undefined} onPreviewItem={() => undefined} />);
-  assert.match(markup, /How customers choose/);
-  assert.equal((markup.match(/type="radio"/g) ?? []).length, 2);
+  assert.match(markup, /When customers arrive/);
+  assert.equal((markup.match(/type="radio"/g) ?? []).length, 3);
   assert.match(markup, /Screen to edit/);
   assert.match(markup, /<option value="entry" selected="">Order method screen/);
   assert.match(markup, /<option value="delivery">Delivery/);
@@ -526,4 +526,18 @@ test("site colors follow the previewed category style and retain independent men
     assert.equal(markup.includes('value="active_background"'), Boolean(backgroundLabel));
     if (backgroundLabel) assert.ok(markup.includes(`>${backgroundLabel}</option>`));
   }
+});
+
+test("delivery-only shows a disabled full-screen option and a preview without a duplicate prompt", () => {
+  const markup = render(<OrderPageEditor restaurantId={24} serviceChoicePreviewAvailable={false}
+    page={{type:"order",slug:"menu",title:"Menu",sort_order:0,nav_visible:true,is_homepage:false,is_default:true,seo:{},settings:{menu_ids:[1]},
+      appearance_overrides:{website_order:{prompt_on_entry:false}}}}
+    region="order-fulfillment" onChange={() => undefined} onPreviewMode={() => undefined} onPreviewItem={() => undefined} />);
+  assert.match(markup, /Menu first/);
+  assert.match(markup, /Requires both delivery and pickup/);
+  assert.match(markup, /Preview with both services/);
+  assert.match(markup, /Window on arrival/);
+  assert.match(markup, /<input(?=[^>]*disabled)(?=[^>]*Full-screen choice)[^>]*>/);
+  assert.equal((markup.match(/type="radio"/g) ?? []).length, 3);
+  assert.doesNotMatch(markup, /Ask customers how/);
 });

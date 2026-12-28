@@ -151,11 +151,14 @@ test("ordering themes move the homepage without deleting editorial pages or menu
 });
 test("complete theme application styles the order page while keeping its menu and checkout settings", () => {
   const theme = RESTAURANT_THEMES.find((entry) => entry.id === "joy-bakery")!;
-  const next = applyRestaurantTheme(state(), theme, { ...options, compose: true });
+  const initial = state();
+  initial.pages[1].appearance_overrides.website_order = { prompt_on_entry: false, choose_before_menu: true };
+  const next = applyRestaurantTheme(initial, theme, { ...options, compose: true });
   const order = next.pages.find((page) => page.type === "order")!;
   assert.deepEqual(order.settings, { menu_ids: [17] });
   assert.deepEqual(record(order.appearance_overrides).checkout, { show_notes: true });
-  assert.equal(record(order.appearance_overrides.website_order).prompt_on_entry, true);
+  assert.equal(record(order.appearance_overrides.website_order).prompt_on_entry, false);
+  assert.equal(record(order.appearance_overrides.website_order).choose_before_menu, true);
   assert.equal(record(order.appearance_overrides.website_order).modal_cover, true);
   assert.ok(order.appearance_overrides.cover_url);
 });
