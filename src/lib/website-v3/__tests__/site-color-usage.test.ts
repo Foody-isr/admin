@@ -16,7 +16,7 @@ test("usage follows header, restaurant info, explicit menu and inherited default
   const usage = (id: string) => siteColorUsage(state.config, state.pages, [], palette, id);
   assert.deepEqual(usage("style-2").map(value => value.parts), [["header"], ["header"]]);
   assert.deepEqual(usage("style-4").map(value => value.parts), [["info"], ["info"]]);
-  assert.deepEqual(usage("style-3").map(value => value.parts), [["menu", "item", "fulfillment", "cart", "checkout", "confirmation"]]);
+  assert.deepEqual(usage("style-3").map(value => value.parts), [["menu", "item", "fulfillment", "cart", "checkout", "confirmation", "receipt"]]);
   assert.deepEqual(usage("style-5"), []);
   state.pages[1].appearance_overrides.order_header = orderHeaderPresentation(normalizeWebsiteHeader({...header, color_style: "default", restaurant: {info_enabled: false}}));
   assert.deepEqual(usage("style-5").map(value => value.parts), [["header"]]);
@@ -60,7 +60,7 @@ test("commerce usage follows each screen assignment and inherited menu style", (
   ], sections: []});
   const palette = {color_styles: normalizeSiteColors({})};
   const usage = (id: string) => siteColorUsage(state.config, state.pages, [], palette, id).flatMap(value => value.parts);
-  assert.deepEqual(usage("style-2"), ["menu", "item", "fulfillment", "confirmation"]);
+  assert.deepEqual(usage("style-2"), ["menu", "item", "fulfillment", "confirmation", "receipt"]);
   assert.deepEqual(usage("style-4"), ["cart"]);
   assert.deepEqual(usage("style-5"), ["checkout"]);
 });

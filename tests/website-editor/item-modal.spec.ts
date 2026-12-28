@@ -37,6 +37,10 @@ test("item presentation preserves the editor theme, framing and publication", as
   await expect(modal).toBeVisible({timeout:60_000});
   await expect(modal).toHaveCSS("background-color", "rgb(255, 249, 239)");
   await expect(modal.locator("[data-item-part=image]")).toHaveCSS("aspect-ratio", "4 / 3");
+  await expect(modal).toHaveCSS("max-width", "720px");
+  const width = panel.getByLabel("Largeur de la fenêtre sur ordinateur");
+  await width.selectOption("standard");
+  await expect(modal).toHaveCSS("max-width", "600px");
   await expect(modal.locator("[data-item-part=footer]")).toHaveCSS("background-color", "rgb(242, 229, 213)");
   await expect(modal.locator("[data-item-part=add]")).toHaveCSS("background-color", "rgb(155, 60, 71)");
   await expect(modal.locator("[data-item-part=add]")).toHaveCSS("color", "rgb(255, 255, 255)");

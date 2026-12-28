@@ -1,0 +1,52 @@
+{
+  "files": [
+    {
+      "path": "src/components/website-v3/WebsiteV3Builder.tsx",
+      "sha256": "87ac2407d5e69e88374e17e3dc5b48a192cdf70d719b5a0e5903e62bc5a222de",
+      "baseSha256": "bca86a6f63b8464803fbaca73d941085cd0fc55bd3841c978dc6154579d82f23",
+      "features": [
+        "website-pages"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Opening the item preview from the color editor uses the same preview callback. Page creation, structure, visibility, domain, sharing and publication rules are unchanged."
+    },
+    {
+      "path": "src/components/website-v3/editor.css",
+      "sha256": "39b8759d8203db007240ffb1fdec014a53787af7305938c669ea309f7e51714a",
+      "baseSha256": "e01611f79777c7911c253128680c0e58e0e1eae8f90ba318a6005ed9691050da",
+      "features": [
+        "website-journey"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the color sample and obsolete color editor selectors changed. This stylesheet change does not affect the cart, checkout, receipt or confirmation steps."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "sha256": "6521ce8fc7b4c8e2620b553d5a43b7218411227787ad9017a03ceea79ae8577c",
+      "baseSha256": "85f39b0348c269d194a1e1cc9ecb21b71adfa7b47270dafc9df8738cfac4bdf6",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-creating-a-menu-item",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only website editor labels for colors, spacing, desktop width, logo, button shape, site settings, video and sign-in preview guidance changed. No account, customer, item catalog, checkout, delivery, kitchen, access, POS or payment workflow or terminology changed in the other listed guides."
+    }
+  ]
+}

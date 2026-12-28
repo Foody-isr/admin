@@ -40,6 +40,7 @@ test("the main logo updates the existing header in preview, draft and publicatio
   seed.config.nav_layout = { header };
   seed.config.restaurant_logo_url = logoUrl("old-main");
   seed.config.hide_hero_logo = true;
+  seed.config.hero_logo_size = 125;
   seed.config.favicon_url = logoUrl("favicon");
   seed.config.share_image_mode = "cover";
   seed.config.share_image_bg = "white";
@@ -70,7 +71,12 @@ test("the main logo updates the existing header in preview, draft and publicatio
 
   const settings = async () => {
     await page.getByRole("button", { name: "Design du site", exact: true }).click();
+    const design = page.locator(".sqe-design-row");
+    await expect(design.filter({ hasText: /^Forme des boutons$/ })).toHaveCount(1);
+    await expect(design.filter({ hasText: /^(Logo|Angles|Boutons)$/ })).toHaveCount(0);
     await page.getByRole("button", { name: "Paramètres du site", exact: true }).click();
+    await expect(page.locator('[data-field-id="site.tagline"]')).toBeVisible();
+    await expect(page.locator('[data-field-id="site.hide_hero_logo"], [data-field-id="site.hero_logo_size"]')).toHaveCount(0);
   };
   const preview = page.frameLocator(".sqe-canvas iframe");
   const headerLogo = '[data-header-element="logo"] img';
@@ -145,6 +151,7 @@ test("the main logo updates the existing header in preview, draft and publicatio
     tagline: "Edited while uploading",
     favicon_url: logoUrl("favicon"),
     hide_hero_logo: true,
+    hero_logo_size: 125,
     nav_layout: { header: { ...header, logo: { ...header.logo, image: nextUpload } } },
   });
   await storefront.reload();

@@ -435,7 +435,10 @@ test("builder exposes system links without inventing rail pages", () => {
     ),
   );
 
-  assert.match(html, /Liens système/);
+  assert.match(html, /System links/);
+  assert.match(html, /restaurant has no description/);
+  assert.match(html, /Browser tab icon/);
+  assert.doesNotMatch(html, /site\.(hero_logo_size|hide_hero_logo)/);
   assert.match(html, /data-field-id="site.show_orders_link"/);
   assert.doesNotMatch(html, /data-field-id="site.stories_enabled"/);
   assert.match(html, /href="\/24\/settings\/stories"/);

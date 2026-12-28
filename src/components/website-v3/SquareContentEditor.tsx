@@ -128,7 +128,7 @@ export function SquareContentEditor({
         </InspectorField>
       )}
       {type === "location_hours" &&
-        ["address", "phone", "hours", "map"].map((key) => (
+        ["address", "phone", "hours", "map"].filter(key => key !== "map" || section.layout !== "text_only").map((key) => (
           <ToggleField
             key={key}
             fieldId={`section.content.show_${key}`}

@@ -1,7 +1,6 @@
 "use client";
 import { EditorialAppearanceFields } from "./EditorialAppearanceFields";
 import { EditorialLayoutPreview } from "./EditorialLayoutPreview";
-import { VideoSettingsFields } from "./VideoSettingsFields";
 import { ColorStylePicker } from "./ColorStylePicker";
 import { TextImageBackgroundFields } from "./TextImageBackgroundFields";
 import {useCampaignCapability} from "./CampaignRuntimeContext";
@@ -63,6 +62,16 @@ export function SectionInspector({
       ? [["mobile_media_first", "editorHeroMediaFirstMobile"], ["hide_video_playback_button", "editorHeroHidePlaybackButton"]]
       : [];
   const meta = SQUARE_COMPONENTS[section.section_type];
+  const layouts = squareLayouts(section.section_type);
+  // Form templates seed the initial fields. Switching templates on a saved form would lose edits.
+  const canChangeLayout = layouts.length > 1 && section.section_type !== "forms";
+  const aboutBanner = section.section_type === "about" && section.layout === "banner";
+  const hasBackground = section.section_type !== "about" || aboutBanner;
+  const hero = section.section_type === "hero_banner";
+  const campaign = hero && section.layout === "campaign";
+  const hasOverlay = hasBackground && Boolean(section.settings.bg_image ||
+    (hero && (campaign || (section.settings.show_image_url !== false &&
+      (section.content.image_url || section.content.video_url)))));
   const configuredPlacementGroupId = stableId(
     section.settings.placement_group_id,
   );
@@ -111,14 +120,14 @@ export function SectionInspector({
     return (
       <>
         <InspectorGroup title={t("editorLayoutColor")}>
-          <div
+          {canChangeLayout && <div
             className="sqe-layout-picker"
             role="group"
             aria-label={t("editorLayout")}
           >
             <span>{t("editorLayout")}</span>
             <div className="sqe-layout-choices">
-              {squareLayouts(section.section_type).map((layout) => {
+              {layouts.map((layout) => {
                 const isVideoCarousel = section.section_type === "video" && layout.value === "carousel";
                 const Icon =
                   layout.value === "split"
@@ -145,7 +154,7 @@ export function SectionInspector({
                         ? layout.value === "full_width"
                         : section.layout === layout.value) ||
                       (section.layout === "default" &&
-                        layout.value === "centered")
+                        layout.value === (section.section_type === "video" ? "contained" : "centered"))
                     }
                     onClick={() =>
                       section.section_type === "text_and_image"
@@ -184,10 +193,9 @@ export function SectionInspector({
                 );
               })}
             </div>
-          </div>
+          </div>}
           {section.section_type !== "order_discovery" ? (
             <>
-              {section.section_type === "video" && section.layout !== "carousel" && <VideoSettingsFields section={section} onChange={onChange} showLayout={false} />}
               {responsiveVideoFields.map(([key, label]) => (
                 <ToggleField
                   key={key}
@@ -209,7 +217,7 @@ export function SectionInspector({
                   onChange={(value) => onChange(["settings", "web_story_player"], value)}
                 />
               )}
-              {section.section_type === "hero_banner" && (
+              {hero && !campaign && (
                 <>
                   <div
                     className="sqe-choice-field"
@@ -320,7 +328,7 @@ export function SectionInspector({
               {section.section_type === "text_and_image" && (
                 <TextImageBackgroundFields section={section} onChange={onChange} />
               )}
-              <ImageUploadField
+              {hasBackground && <ImageUploadField
                 restaurantId={restaurantId}
                 label={t("editorBackgroundMedia")}
                 fieldId="section.settings.bg_image"
@@ -329,19 +337,19 @@ export function SectionInspector({
                 currentUrl={string(section.settings.bg_image)}
                 onUploaded={url => onChange(["settings", "bg_image"], url)}
                 onRemove={() => onChange(["settings", "bg_image"], "")}
-              />
-              <ToggleField
+              />}
+              {hasOverlay && <ToggleField
                 fieldId="section.settings.bg_overlay"
-                label="Voile sur l’image"
+                label={t("editorImageOverlay")}
                 checked={
-                  section.section_type === "hero_banner"
+                  (hero && !campaign) || aboutBanner
                     ? section.settings.bg_overlay !== false
                     : Boolean(section.settings.bg_overlay)
                 }
                 onChange={(value) =>
                   onChange(["settings", "bg_overlay"], value)
                 }
-              />
+              />}
             </>
           ) : null}
         </InspectorGroup>

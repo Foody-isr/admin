@@ -4,7 +4,7 @@ import { normalizeSiteColors, sectionSiteColorId } from "./site-colors";
 import { sectionBelongs } from "./section-operations";
 import { pageKey, type DraftConfigPayload, type DraftPagePayload, type DraftSectionPayload } from "./types";
 
-export type ColorUsagePart = "header" | "info" | "menu" | "sections" | "cart" | "checkout" | "confirmation" | "item" | "fulfillment";
+export type ColorUsagePart = "header" | "info" | "menu" | "sections" | "cart" | "checkout" | "confirmation" | "receipt" | "item" | "fulfillment";
 
 /** Lists actual style assignments, including shared chrome and order-page overrides. */
 export function siteColorUsage(
@@ -39,13 +39,13 @@ export function siteColorUsage(
       if (order?.choose_before_menu === true &&
         (matches(order.entry_color_style) || [order.pickup_step_color_style, order.delivery_step_color_style]
           .some(style => /^style-[1-6]$/.test(String(style)) && matches(style)))) parts.add("fulfillment");
-      for (const screen of ["cart", "checkout", "confirmation"] as const) {
+      for (const screen of ["cart", "checkout", "confirmation", "receipt"] as const) {
         if (matches(orderJourneyColorStyle(page.appearance_overrides.order_journey, screen,
           String(page.appearance_overrides.website_order?.color_style ?? "default")))) parts.add(screen);
       }
     }
     if (sections.some(section => section.is_visible &&
-      (sectionBelongs(section, page) || section.page === "_site") &&
+      (sectionBelongs(section, page) || section.page === "_site") && section.settings.color_style !== "custom" &&
       matches(section.settings.color_style ?? "light"))) parts.add("sections");
     return { key: pageKey(page), title: page.title, parts: Array.from(parts) };
   }).filter(usage => usage.parts.length > 0);

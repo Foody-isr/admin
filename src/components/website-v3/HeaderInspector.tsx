@@ -584,6 +584,7 @@ export function HeaderInspector({
             c.button,
             <>
               {toggle("button", c.button)}
+              {header.button.enabled && <>
               <InspectorField label={c.buttonText}>
                 <input
                   className={controlClass}
@@ -620,6 +621,7 @@ export function HeaderInspector({
               >
                 {c.reset}
               </button>
+              </>}
             </>,
           )}
           {!customOrderHeader && accordion(

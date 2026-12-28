@@ -1557,6 +1557,7 @@ function DesktopWebsiteV3Builder({
               <SiteDesign
                 initialScreen={initialScreen}
                 colorTarget={colorTarget}
+                onPreviewItem={setPreviewOrderItem}
                 state={state}
                 catalog={loaded.catalog}
                 previewContext={{ webOrigin, restaurantSlug: loaded.restaurant.slug || String(restaurantId), restaurantId }}
@@ -1649,9 +1650,9 @@ function DesktopWebsiteV3Builder({
             activeRegion={
               selection.kind === "site" ? selection.region : selection.kind === "page" && (selection.region === "order-banner" || selection.region === "order-items" || selection.region === "order-fulfillment") ? selection.region : undefined
             }
-            orderDialog={selection.kind === "page" && selection.region === "order-fulfillment"
-              ? orderModePreview === "header" ? undefined : orderModePreview
-              : selection.kind === "page" && selection.region === "order-items" && previewOrderItem ? "item" : undefined}
+            orderDialog={activePage.type === "order" && previewOrderItem ? "item" :
+              selection.kind === "page" && selection.region === "order-fulfillment" && orderModePreview !== "header"
+                ? orderModePreview : undefined}
             onSelectRegion={(region, headerElement) => {
               if (region === "order-items" || region === "order-banner" || region === "order-fulfillment") {
                 setSelection({kind: "page", key: pageKey(activePage), region});

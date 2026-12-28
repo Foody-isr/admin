@@ -68,11 +68,11 @@ export function SiteInspector({
       ? string(config.share_image_bg)
       : "white";
 
-  if (editingHeader) return <><button className="sqe-button sqe-button-secondary m-4" onClick={() => setEditingHeader(false)}>Retour aux réglages du site</button><HeaderInspector config={config} pages={pages} sections={sections} restaurantId={restaurantId} restaurantLogoUrl={restaurantLogoUrl} restaurantCoverUrl={restaurantCoverUrl} orderChoicesAvailable={orderChoicesAvailable} onChange={onChange}/></>;
+  if (editingHeader) return <><button className="sqe-button sqe-button-secondary m-4" onClick={() => setEditingHeader(false)}>{t("editorSiteBack")}</button><HeaderInspector config={config} pages={pages} sections={sections} restaurantId={restaurantId} restaurantLogoUrl={restaurantLogoUrl} restaurantCoverUrl={restaurantCoverUrl} orderChoicesAvailable={orderChoicesAvailable} onChange={onChange}/></>;
   return (
     <>
       <InspectorGroup title={t("editorSiteIntroduction")}>
-        <InspectorField label={t("editorSiteTagline")}>
+        <InspectorField label={t("editorSiteTagline")} hint={t("editorSiteTaglineHint")}>
           <textarea data-field-id="site.tagline" value={string(config.tagline)} onChange={event => onChange(["tagline"], event.target.value)} className={`${controlClass} min-h-20 py-2.5`} />
         </InspectorField>
       </InspectorGroup>
@@ -81,27 +81,12 @@ export function SiteInspector({
           currentUrl={currentLogoUrl}
           {...mainLogo}
         />
-        <RangeField
-          fieldId="site.hero_logo_size"
-          label="Taille sur la couverture"
-          value={number(config.hero_logo_size, 100)}
-          min={50}
-          max={200}
-          suffix="%"
-          onChange={(value) => onChange(["hero_logo_size"], value)}
-        />
-        <ToggleField
-          fieldId="site.hide_hero_logo"
-          label="Masquer le logo sur la couverture"
-          checked={boolean(config.hide_hero_logo, false)}
-          onChange={(value) => onChange(["hide_hero_logo"], value)}
-        />
         <SectionImageUploader
           restaurantId={restaurantId}
           currentUrl={string(config.favicon_url)}
           onUploaded={(url) => onChange(["favicon_url"], url)}
           onRemove={() => onChange(["favicon_url"], "")}
-          label="Favicon"
+          label={t("editorSiteFavicon")}
         />
         <input
           type="url"
@@ -109,7 +94,8 @@ export function SiteInspector({
           value={string(config.favicon_url)}
           onChange={(event) => onChange(["favicon_url"], event.target.value)}
           className={controlClass}
-          placeholder="Ou collez l’URL du favicon"
+          aria-label={t("editorSiteFaviconUrl")}
+          placeholder={t("editorSiteFaviconUrl")}
         />
         <SectionImageUploader
           restaurantId={restaurantId}
@@ -164,18 +150,15 @@ export function SiteInspector({
         )}
       </InspectorGroup>
 
-      <InspectorGroup title="En-tête" description="Personnalisez le logo, les liens, les boutons et la disposition de l’en-tête.">
-        <button className="sqe-button sqe-button-secondary w-full" onClick={() => setEditingHeader(true)}>Modifier l’en-tête</button>
+      <InspectorGroup title={t("editorHeader")} description={t("editorSiteHeaderHint")}>
+        <button className="sqe-button sqe-button-secondary w-full" onClick={() => setEditingHeader(true)}>{t("editorSiteEditHeader")}</button>
       </InspectorGroup>
 
-      <InspectorGroup
-        title="Liens système"
-        description="Ces destinations globales complètent les pages publiées sans créer de fausses pages dans le rail."
-      >
+      <InspectorGroup title={t("editorSiteLinks")}>
         <ToggleField
           fieldId="site.show_orders_link"
-          label="Mes commandes"
-          description="Affiche l’accès à l’historique des commandes dans la navigation publique."
+          label={t("editorSiteOrders")}
+          description={t("editorSiteOrdersHint")}
           checked={boolean(config.show_orders_link, true)}
           onChange={(value) => onChange(["show_orders_link"], value)}
         />
@@ -269,45 +252,8 @@ function RestaurantLogoUploader({
   );
 }
 
-function RangeField({
-  fieldId,
-  label,
-  value,
-  min,
-  max,
-  suffix,
-  onChange,
-}: {
-  fieldId: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  suffix: string;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <InspectorField label={`${label} · ${value}${suffix}`}>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={2}
-        data-field-id={fieldId}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="w-full accent-[#315fce]"
-      />
-    </InspectorField>
-  );
-}
-
 function string(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-function number(value: unknown, fallback: number): number {
-  return typeof value === "number" ? value : fallback;
 }
 
 function boolean(value: unknown, fallback: boolean): boolean {

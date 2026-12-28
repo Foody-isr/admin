@@ -4,15 +4,13 @@ import { useI18n } from "@/lib/i18n";
 import type { DraftSectionPayload, StatePath } from "@/lib/website-v3/types";
 import { InspectorField, ToggleField, controlClass } from "./controls";
 
-/** Edits the standalone video's persisted layout and playback preferences. */
+/** Edits the standalone video's height, spacing and playback preferences. */
 export function VideoSettingsFields({
   section,
   onChange,
-  showLayout = true,
 }: {
   section: DraftSectionPayload;
   onChange: (path: StatePath, value: unknown) => void;
-  showLayout?: boolean;
 }) {
   const { t } = useI18n();
   const settings = section.settings;
@@ -24,16 +22,6 @@ export function VideoSettingsFields({
       <legend className="mb-3 text-sm font-semibold">
         {t("editorVideoPlayback")}
       </legend>
-      {showLayout && (
-        <ToggleField
-          fieldId="section.layout"
-          label={t("editorVideoFullWidth")}
-          checked={section.layout === "full_width"}
-          onChange={(enabled) =>
-            onChange(["layout"], enabled ? "full_width" : "contained")
-          }
-        />
-      )}
       <InspectorField label={t("editorSectionHeight")}>
         <select
           className={controlClass}

@@ -75,6 +75,18 @@ test("modal photo and responsive framing survive autosave, reload and publicatio
         }),
       }),
   );
+  // A future pickup slot lets the guest reach the separate schedule cover.
+  const pickupDay = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  await context.route("**/api/v1/public/restaurants/1/scheduling-config?**", route =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        enabled: true, slot_duration_minutes: 30, require_prepayment: false,
+        immediate_available: false,
+        slots_by_date: { [pickupDay]: [{ start: "11:00", end: "11:30" }] },
+      },
+    }),
+  );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const draft = async (): Promise<DraftStatePayload> =>
@@ -157,6 +169,7 @@ test("modal photo and responsive framing survive autosave, reload and publicatio
     .toMatchObject({ modal_cover_url: imageB, modal_cover_framing: expected });
   const preview = page.frameLocator("iframe");
   const modal = preview.locator(".website-fulfillment-dialog[open]");
+  await modal.locator(".website-entry-guest").click();
   const media = modal.locator(".website-fulfillment-cover [data-image-framed]");
   await expect(media.locator("img")).toHaveAttribute("src", imageB);
   await expect
@@ -188,40 +201,41 @@ test("modal photo and responsive framing survive autosave, reload and publicatio
   for (const width of [1440, 390]) {
     await live.setViewportSize({ width, height: 1000 });
     await live.goto("http://localhost:3000/r/atelier-foody/order?lang=fr");
-    await expect(live.locator(".website-restaurant-cover")).toHaveCSS(
+    await expect(live.locator(".website-restaurant-cover:visible")).toHaveCSS(
       "background-image",
       /framing-landscape/,
     );
     await live.locator(".website-service-location:visible").click();
     const dialog = live.locator(".website-fulfillment-dialog[open]:visible");
+    await dialog.locator(".website-entry-guest").click();
     const viewport = dialog.locator(
       ".website-fulfillment-cover [data-image-framed]",
     );
     await expect(viewport.locator("img")).toHaveAttribute("src", imageB);
-    await expect
-      .poll(async () => (await rectangle(viewport)).imageWidth)
-      .toBeGreaterThan(0);
-    await expect(viewport).toHaveAttribute("data-image-ready", "true");
-    const r = await rectangle(viewport);
     if (width === 1440) {
+      await expect(viewport).toHaveAttribute("data-image-ready", "true");
+      const r = await rectangle(viewport);
       expect(r.imageHeight).toBeCloseTo(120, 0);
       expect(r.imageWidth).toBeLessThan(r.width);
       expect(r.top).toBeCloseTo(15, 0);
     } else {
+      // Full-screen entry on phones reserves its space for the form.
+      await expect(viewport).toBeHidden();
+    }
+    await dialog.locator(".website-view-menu").click();
+    await live.locator(".website-service-time:visible").click();
+    const schedule = live.locator(".website-schedule-dialog[open] .website-fulfillment-cover [data-image-framed]");
+    await expect(schedule.locator("img")).toHaveAttribute("src", imageB);
+    await expect(schedule).toHaveAttribute("data-image-ready", "true");
+    if (width === 390) {
+      const r = await rectangle(schedule);
       expect(r.imageWidth / r.width).toBeCloseTo(1.4, 2);
       expect(r.left).toBeCloseTo((r.width - r.imageWidth) * 0.2, 0);
       expect(r.top).toBeCloseTo((r.height - r.imageHeight) * 0.8, 0);
     }
     await live.screenshot({
-      path: `test-results/website-editor/image-framing-${width}.png`,
+      path: 'test-results/website-editor/image-framing-' + width + '.png',
     });
-    await dialog.locator(".website-view-menu").click();
-    await live.locator(".website-service-time:visible").click();
-    await expect(
-      live.locator(
-        ".website-schedule-dialog[open] .website-fulfillment-cover [data-image-framed] img",
-      ),
-    ).toHaveAttribute("src", imageB);
     expect(
       await live.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

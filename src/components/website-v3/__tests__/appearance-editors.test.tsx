@@ -387,21 +387,38 @@ test("global menu color editing targets the requested style without moving the s
     palette, target: { styleId: "style-2", menuGroup: "cards" }, onChange: () => assert.fail("selection must not save"),
   }));
   assert.equal(JSON.stringify(palette), before);
-  assert.match(markup, /aria-label="Color style 2" aria-pressed="true"/);
-  assert.match(markup, /Use by default/);
-  assert.match(markup, /data-color-role="menu.card_price"/);
-  assert.match(markup, /data-color-role="menu.card_description"/);
-  assert.match(markup, /Automatic/);
-  assert.match(markup, /<details class="sqe-menu-color-details" open=""/);
-});
-
-test("global menu color details stay collapsed in the ordinary site design view", () => {
-  const markup = render(React.createElement(SiteColorsEditor, { palette: {}, onChange: () => undefined }));
-  assert.match(markup, /<details class="sqe-menu-color-details">/);
-  assert.match(markup, /Site default/);
+  assert.match(markup, /Color style 2/);
   assert.doesNotMatch(markup, /Use by default/);
+  assert.match(markup, /value="card_price"/);
+  assert.match(markup, /value="card_description"/);
+  assert.match(markup, /Automatic/);
+  assert.equal((markup.match(/data-color-role=/g) ?? []).length, 1);
 });
 
+test("the site editor keeps global changes together and only one role editor", () => {
+  const markup = render(<SiteColorsEditor palette={{}} onChange={() => undefined} />);
+  assert.equal((markup.match(/data-color-role=/g) ?? []).length, 1);
+  assert.match(markup, /Site default/);
+  assert.match(markup, /Site palette/);
+  assert.doesNotMatch(markup, /Use by default|value="card_title"|value="options_text"/);
+});
+
+test("hidden card parts, a single menu and fixed layouts expose no inactive controls", () => {
+  const page = {
+    id: 3, type: "order", slug: "order", title: "Order", sort_order: 0, nav_visible: true,
+    is_homepage: true, is_default: true, seo: {}, settings: {menu_ids:[1]},
+    appearance_overrides: {website_order: {layout:"single", show_prices:false, show_portions:false,
+      show_categories:false, show_item_titles:false, show_category_titles:false, show_descriptions:false}},
+  } satisfies DraftPagePayload;
+  const markup = render(<SiteColorsEditor palette={{}} pages={[page]} previewPageKey="3" onChange={() => undefined} />);
+  assert.match(markup, /Search text and icons/);
+  for (const key of ["menu_text","heading","card_title","card_price","card_border","card_description","active_text","pill_background"]) {
+    assert.ok(!markup.includes('value="' + key + '"') && !markup.includes('data-sample="' + key + '"'), key);
+  }
+  const list = render(<OrderPageEditor restaurantId={24} page={page} region="order-items" onChange={() => undefined} onPreviewItem={() => undefined} />);
+  assert.doesNotMatch(list, /Desktop columns|Image position|Price display|Description lines|value="carousel".*?value="cutout"/);
+  assert.match(list, /value="separator"/);
+});
 
 test("Restaurant is a layout in the shared header editor with no local color controls", () => {
   const markup = render(React.createElement(HeaderInspector, {restaurantId:1, config:{nav_layout:{header:normalizeWebsiteHeader({layout:"restaurant", background:{mode:"image"}})}}, pages:[], sections:[], onChange:()=>undefined}));
@@ -452,15 +469,16 @@ test("the order mode screen can be styled and previewed independently", () => {
   assert.match(markup, /Screen title/);
   assert.match(markup, /Service card labels/);
 });
-test("item details edit shared roles in a collapsed global panel", () => {
+test("item details route all shared roles to one editor", () => {
   const markup = render(
     <SiteColorsEditor palette={{}} target={{styleId: "style-4", itemDetail: true}}
       onChange={() => assert.fail("opening must not save")} />,
   );
   for (const role of ["background", "title", "price", "description", "options_text", "selection_background", "button_background", "button_text"]) {
-    assert.ok(markup.includes(`data-color-role="item_detail.${role}"`));
+    assert.ok(markup.includes(`value="${role}"`));
   }
-  assert.match(markup, /aria-label="Color style 4" aria-pressed="true"/);
+  assert.match(markup, /Color style 4/);
+  assert.equal((markup.match(/data-color-role=/g) ?? []).length, 1);
   assert.match(markup, /Automatic/);
   assert.match(markup, /Options and selection/);
 });
@@ -491,7 +509,7 @@ test("site colors follow the previewed category style and retain independent men
   const basePage = {
     id: 1, type: "order", slug: "order", title: "Order", sort_order: 0,
     nav_visible: true, is_homepage: true, is_default: true, seo: {},
-    settings: { menu_ids: [1] },
+    settings: { menu_ids: [1, 2] },
     appearance_overrides: { website_order: { category_shape: "pill" } },
   } satisfies DraftPagePayload;
   for (const [design, activeLabel, backgroundLabel] of cases) {
@@ -501,11 +519,11 @@ test("site colors follow the previewed category style and retain independent men
     ];
     const markup = render(<SiteColorsEditor palette={{}} pages={pages} previewPageKey="2"
       target={{ styleId: "style-1", menuGroup: "categories" }} onChange={() => assert.fail("opening colors must not save")} />);
-    assert.match(markup, /aria-label="Menu text"/);
-    assert.match(markup, /aria-label="Category text"/);
-    assert.ok(markup.includes(`aria-label="${activeLabel}"`));
-    assert.equal(markup.includes('data-color-role="menu.pill_background"'), Boolean(backgroundLabel));
-    assert.equal(markup.includes('data-color-role="menu.active_background"'), Boolean(backgroundLabel));
-    if (backgroundLabel) assert.ok(markup.includes(`aria-label="${backgroundLabel}"`));
+    assert.match(markup, /value="menu_text"/);
+    assert.match(markup, /value="category_text"/);
+    assert.ok(markup.includes(`>${activeLabel}</option>`));
+    assert.equal(markup.includes('value="pill_background"'), Boolean(backgroundLabel));
+    assert.equal(markup.includes('value="active_background"'), Boolean(backgroundLabel));
+    if (backgroundLabel) assert.ok(markup.includes(`>${backgroundLabel}</option>`));
   }
 });

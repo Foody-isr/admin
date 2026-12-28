@@ -65,17 +65,19 @@ export function OrderPageEditor({
   const value = record(page.appearance_overrides.website_order);
   const serviceFirst = value.choose_before_menu === true;
   const itemLayout = value.layout ?? (serviceFirst ? "gallery" : "list");
+  const cardsHaveImages = itemLayout !== "text" && itemLayout !== "single";
+  const gallery = itemLayout === "gallery";
+  const fixedCorners = gallery || value.card_border === "separator" ||
+    (itemLayout === "rows" && value.card_style !== "filled");
   const defaultMobileLayout = serviceFirst && itemLayout === "gallery" ? "carousel" : "inherit";
   const mobileCarousel = (value.mobile_item_layout ?? defaultMobileLayout) === "carousel";
   const defaultItemAction = serviceFirst && (itemLayout === "gallery" || mobileCarousel) ? "button" : "none";
   const set = (key: string, next: unknown) =>
     onChange(["appearance_overrides", "website_order", key], next);
-  const editMenuColors = (menuGroup: SiteColorEditTarget["menuGroup"]) => value.color_preset === "wolt" ? (
-    <p>{t("editorOrderWoltColorsHint")}</p>
-  ) : (
+  const editMenuColors = (menuGroup: SiteColorEditTarget["menuGroup"]) => value.color_preset !== "wolt" && (
     <button type="button" className="sqe-button sqe-button--outline"
       onClick={() => openSiteColors({ styleId: String(value.color_style ?? "default"), menuGroup })}>
-      {t("editorEditMenuColors")}
+      {t(menuGroup === "price" ? "editorOrderPriceColor" : menuGroup === "cards" ? "editorCardColors" : "editorEditMenuColors")}
     </button>
   );
   const toggle = (key: string, label: string, fallback = true) => (
@@ -174,22 +176,24 @@ export function OrderPageEditor({
     return (
       <div className="sqe-panel-body sqe-order-settings">
         {toggle("show_banner", "editorShowBanner")}
-        <ImageUploadField
-          restaurantId={restaurantId}
-          label={t("editorBackgroundMedia")}
-          framing={page.appearance_overrides.cover_framing}
-          onFramingChange={value => onChange(["appearance_overrides", "cover_framing"], value)}
-          currentUrl={String(page.appearance_overrides.cover_url ?? "")}
-          onUploaded={(url) =>
-            onChange(["appearance_overrides", "cover_url"], url)
-          }
-          onRemove={() => onChange(["appearance_overrides", "cover_url"], "")}
-        />
-        {select("banner_height", "editorHeight", "medium", [
-          ["small", "editorSizeSmall"],
-          ["medium", "editorSizeMedium"],
-          ["large", "editorSizeLarge"],
-        ])}
+        {value.show_banner !== false && <>
+          <ImageUploadField
+            restaurantId={restaurantId}
+            label={t("editorBackgroundMedia")}
+            framing={page.appearance_overrides.cover_framing}
+            onFramingChange={value => onChange(["appearance_overrides", "cover_framing"], value)}
+            currentUrl={String(page.appearance_overrides.cover_url ?? "")}
+            onUploaded={(url) =>
+              onChange(["appearance_overrides", "cover_url"], url)
+            }
+            onRemove={() => onChange(["appearance_overrides", "cover_url"], "")}
+          />
+          {select("banner_height", "editorHeight", "medium", [
+            ["small", "editorSizeSmall"],
+            ["medium", "editorSizeMedium"],
+            ["large", "editorSizeLarge"],
+          ])}
+        </>}
         {toggle("show_title", "editorRestaurantName", false)}
       </div>
     );
@@ -355,7 +359,7 @@ export function OrderPageEditor({
             ["carousel", "editorOrderMobileCarousel"],
           ])}
           {mobileCarousel && <p>{t("editorOrderMobileCarouselHint")}</p>}
-          {select("columns", "editorDesktopColumns", serviceFirst ? "3" : "2", [
+          {itemLayout !== "single" && select("columns", "editorDesktopColumns", serviceFirst ? "3" : "2", [
             ["1", "1"],
             ["2", "2"],
             ["3", "3"],
@@ -374,7 +378,7 @@ export function OrderPageEditor({
               </button>
             </div>
           ) : <ColorStylePicker
-            menuGroup="list"
+            showEdit={false}
             value={String(value.color_style ?? "default")}
             onChange={(id) =>
               onChange(
@@ -403,23 +407,26 @@ export function OrderPageEditor({
         <h3>{t("editorContent")}</h3>
         {toggle("sticky_categories", "editorOrderStickyCategories")}
         <p>{t("editorOrderStickyCategoriesHint")}</p>
-        <label className="sqe-field">
-          {t("editorOrderCategoryStyle")}
-          <select value={resolveOrderCategoryShape(value)} onChange={event => set("category_shape", event.target.value)}>
-            <option value="plain">{t("editorOrderCategoryStylePlain")}</option>
-            <option value="underline">{t("editorOrderCategoryStyleUnderline")}</option>
-            <option value="rounded">{t("editorShapeRound")}</option>
-            <option value="pill">{t("editorOrderShapePill")}</option>
-          </select>
-        </label>
-        <p>{t("editorOrderCategoryStyleHint")}</p>
+        {value.show_categories !== false && <>
+          <label className="sqe-field">
+            {t("editorOrderCategoryStyle")}
+            <select value={resolveOrderCategoryShape(value)} onChange={event => set("category_shape", event.target.value)}>
+              <option value="plain">{t("editorOrderCategoryStylePlain")}</option>
+              <option value="underline">{t("editorOrderCategoryStyleUnderline")}</option>
+              <option value="rounded">{t("editorShapeRound")}</option>
+              <option value="pill">{t("editorOrderShapePill")}</option>
+            </select>
+          </label>
+          <p>{t("editorOrderCategoryStyleHint")}</p>
+        </>}
         <details>
           <summary>{t("editorCategoryMenu")}</summary>
           {toggle("show_categories", "editorCategoryMenu")}
-          {typography("category", "categoryBar")}
-          {spacing("category_gap", "editorCategoryGap", 20, 80)}
-          {editMenuColors("categories")}
-          {value.color_preset !== "wolt" && <p>{t("editorOrderCategoryColorsHint")}</p>}
+          {value.show_categories !== false && <>
+            {typography("category", "categoryBar")}
+            {spacing("category_gap", "editorCategoryGap", 20, 80)}
+            {editMenuColors("categories")}
+          </>}
         </details>
         {toggle("show_search", "editorOrderSearch", !serviceFirst)}
         {toggle("show_availability_filter", "editorOrderAvailabilityFilter", !serviceFirst)}
@@ -438,93 +445,95 @@ export function OrderPageEditor({
             ["filled", "editorCardSpacingComfortable"],
           ])}
           {editMenuColors("cards")}
-          <p>{t("editorOrderCardColorsHint")}</p>
-          {select("card_border", "editorBorder", "none", [
+          {!gallery && select("card_border", "editorBorder", "none", [
             ["none", "editorNone"],
             ["line", "editorOrderBorderLine"],
             ["separator", "editorOrderBorderSeparator"],
           ])}
           {spacing("item_spacing", "editorOrderItemSpacing", value.card_style === "filled" ? 16 : 32, 80)}
           {itemLayout === "rows" && spacing("row_padding", "editorOrderRowPadding", 16, 48)}
-          {select("price_placement", "editorOrderPricePlacement", value.card_style === "filled" ? "bottom" : "after_description", [
+          {value.show_prices !== false && select("price_placement", "editorOrderPricePlacement", value.card_style === "filled" ? "bottom" : "after_description", [
             ["after_description", "editorOrderPriceAfterDescription"],
             ["bottom", "editorOrderPriceBottom"],
           ])}
-          {select("card_radius", "editorShape", "square", [
+          {!fixedCorners && select("card_radius", "editorShape", "square", [
             ["square", "editorShapeSquare"],
             ["soft", "editorOrderShapeSoft"],
             ["rounded", "editorShapeRound"],
           ])}
         </details>
-        <details>
-          <summary>{t("editorItemImages")}</summary>
-          {toggle("show_images", "editorItemImages")}
-          {itemLayout !== "grid" && itemLayout !== "cards" && itemLayout !== "gallery" && <>
-            {select("image_position", "editorOrderImagePosition", "auto", [
-              ["auto", "editorOrderInherited"],
-              ["left", "editorAlign_left"],
-              ["right", "editorAlign_right"],
-            ])}
-            {select("image_size", "editorOrderImageSize", "default", [
-              ["default", "editorOrderInherited"],
-              ["small", "editorSizeSmall"],
-              ["medium", "editorSizeMedium"],
-              ["large", "editorSizeLarge"],
-            ])}
-          </>}
-          {select("image_ratio", "editorImageRatio", "square", [
-            ["square", "editorShapeSquare"],
-            ["landscape", "editorLandscape"],
-            ["wide", "editorOrderImageWide"],
-            ["portrait", "editorPortrait"],
-          ])}
-          {select("image_fit", "editorImageFit", "cover", [
-            ["cover", "editorImageFill"],
-            ["contain", "editorImageContain"],
-          ])}
-          {select("image_radius", "editorShape", "square", [
-            ["square", "editorShapeSquare"],
-            ["soft", "editorOrderShapeSoft"],
-            ["rounded", "editorShapeRound"],
-          ])}
-          {select("item_action", "editorOrderAddButton", defaultItemAction, [
-            ["none", "editorOrderWholeCard"],
-            ["cutout", "editorOrderCutout"],
-            ["button", "editorOrderImagePlus"],
-          ])}
-        </details>
+        {cardsHaveImages && <details>
+            <summary>{t("editorItemImages")}</summary>
+            {toggle("show_images", "editorItemImages")}
+            {value.show_images !== false && <>
+              {(itemLayout === "list" || itemLayout === "rows") && <>
+                {select("image_position", "editorOrderImagePosition", "auto", [
+                  ["auto", "editorOrderInherited"],
+                  ["left", "editorAlign_left"],
+                  ["right", "editorAlign_right"],
+                ])}
+                {select("image_size", "editorOrderImageSize", "default", [
+                  ["default", "editorOrderInherited"],
+                  ["small", "editorSizeSmall"],
+                  ["medium", "editorSizeMedium"],
+                  ["large", "editorSizeLarge"],
+                ])}
+              </>}
+              {select("image_ratio", "editorImageRatio", "square", [
+                ["square", "editorShapeSquare"],
+                ["landscape", "editorLandscape"],
+                ["wide", "editorOrderImageWide"],
+                ["portrait", "editorPortrait"],
+              ])}
+              {select("image_fit", "editorImageFit", "cover", [
+                ["cover", "editorImageFill"],
+                ["contain", "editorImageContain"],
+              ])}
+              {!gallery && select("image_radius", "editorShape", "square", [
+                ["square", "editorShapeSquare"],
+                ["soft", "editorOrderShapeSoft"],
+                ["rounded", "editorShapeRound"],
+              ])}
+              {select("item_action", "editorOrderAddButton", defaultItemAction, [
+                ["none", "editorOrderWholeCard"],
+                ["cutout", "editorOrderCutout"],
+                ["button", "editorOrderImagePlus"],
+              ])}
+            </>}
+        </details>}
         <details>
           <summary>{t("editorItemTitles")}</summary>
           {toggle("show_item_titles", "editorItemTitles")}
-          {typography("item_title", "itemName")}
+          {value.show_item_titles !== false && typography("item_title", "itemName")}
         </details>
         <details>
           <summary>{t("editorItemPrices")}</summary>
           {toggle("show_prices", "editorItemPrices")}
-          {select("price_display", "editorOrderPriceDisplay", "range", [
-            ["range", "editorOrderPriceRange"],
-            ["starting", "editorOrderPriceStarting"],
-          ])}
-          {typography("item_price", "itemPrice")}
-          {editMenuColors("cards")}
+          {value.show_prices !== false && <>
+            {select("price_display", "editorOrderPriceDisplay", "range", [
+              ["range", "editorOrderPriceRange"],
+              ["starting", "editorOrderPriceStarting"],
+            ])}
+            {typography("item_price", "itemPrice")}
+            {editMenuColors("price")}
+          </>}
         </details>
         {toggle("show_badges", "editorBadges")}
         <details>
           <summary>{t("editorItemDescriptions")}</summary>
           {toggle("show_descriptions", "editorItemDescriptions", false)}
-          {typography("item_description", "itemDescription")}
-          {select("description_lines", "editorOrderDescriptionLines", "default", [
-            ["default", "editorOrderInherited"], ["1", "1"], ["2", "2"], ["3", "3"],
-            ["all", "editorOrderDescriptionAll"],
-          ])}
+          {value.show_descriptions === true && <>
+            {typography("item_description", "itemDescription")}
+            {select("description_lines", "editorOrderDescriptionLines", "default", [
+              ["default", "editorOrderInherited"], ["1", "1"], ["2", "2"], ["3", "3"],
+              ["all", "editorOrderDescriptionAll"],
+            ])}
+          </>}
         </details>
         {toggle("show_portions", "editorOrderPortions")}
         <details onToggle={(event) => onPreviewItem(event.currentTarget.open)}>
           <summary>{t("editorItemView")}</summary>
           <p>{t("editorItemViewHint")}</p>
-          <a className="sqe-button" href={`/${restaurantId}/menu/items`}>
-            {t("editorViewItems")}
-          </a>
           <button type="button" className="sqe-button sqe-button--outline"
             onClick={() => onChange(["appearance_overrides", "website_order"], compactItemPresentation(value))}>
             {t("editorItemCompactLayout")}
@@ -543,7 +552,6 @@ export function OrderPageEditor({
             inheritedStyle={String(value.color_style ?? "default")}
             defaultLabel={t("editorJourneyInheritMenu")}
             onChange={id => set("item_color_style", id)} />
-          <p>{t("editorItemColorsHint")}</p>
           {select("item_aspect_ratio", "editorImageRatio", "16/9", [
             ["1/1", "1:1"],
             ["3/2", "3:2"],
