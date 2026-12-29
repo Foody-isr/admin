@@ -282,7 +282,15 @@ beside the carte tabs. It lists the restaurant's active items independently of
 menu membership, POS channels and rotating-series composition, including when
 there is no POS carte. Search, customization, stock checks and checkout use the
 same item data and ticket. Switching sources preserves the cart and does not
-publish library items on customer channels. Browser regressions:
+publish library items on customer channels.
+
+For weekly orders, the carte, article library and combo choices use the selected
+series. A draft keeps the handover day even before checkout opens. On reload the
+ticket checks each selected portion against that series if the day is still
+offered. A failed or mismatched catalogue response blocks checkout until retry.
+Deploy the API that echoes `serie_date` on `GET /api/v1/menu/items` first.
+
+Browser regressions run with
 `npx playwright test -c playwright.redesign.config.ts internal-order-library.spec.ts`.
 
 The list and order detail routes share a persistent workspace. Opening or closing

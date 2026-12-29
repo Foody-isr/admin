@@ -8,10 +8,12 @@ const newOrderPage = readFileSync(
   "utf8",
 );
 
-test("manual order creation loads staff-visible séries for checkout and rotating cartes", () => {
+test("manual orders use the staff series for the carte, library, combo choices and checkout", () => {
   assert.match(newOrderPage, /getStaffBatchFulfillmentConfig\(restaurantId\)/);
-  assert.match(newOrderPage, /getMenu\(restaurantId, currentDay\)/);
-  assert.match(newOrderPage, /getMenu\(restaurantId, alternateDay\)/);
+  assert.match(newOrderPage, /getMenu\(restaurantId, selectedSeriesKey\)/);
+  assert.match(newOrderPage, /listAllItems\(restaurantId, selectedSeriesKey\)/);
+  assert.match(newOrderPage, /serieDate=\{selectedSeriesKey\}/);
+  assert.match(newOrderPage, /defaultDate=\{selectedDay\}/);
   assert.match(newOrderPage, /batchConfig=\{fulfillmentBatchConfig\}/);
   assert.doesNotMatch(
     newOrderPage,

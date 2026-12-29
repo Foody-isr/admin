@@ -101,6 +101,22 @@ test("a combo whose component went out of stock names the component", () => {
   assert.deepEqual(out[0].issue, { kind: "combo_part", partName: "Salade Tuna", reason: "sold_out" });
 });
 
+test("a restored combo checks the selected portion even if the other size is available", () => {
+  const combo = item({ id: 50, item_type: "combo", availability_state: "sold_out" });
+  const part = item({ option_sets: [{ id: 2, options: [
+    { id: 41, is_active: true, name: "250 g", availability_state: "sold_out" },
+    { id: 42, is_active: true, name: "500 g", availability_state: "available" },
+  ] }] as MenuItem["option_sets"] });
+  const menu = new Map([[50, combo], [7, part]]);
+  const draft = line({ itemId: 50, comboItemId: 50, comboSelections: [
+    { stepId: 1, stepName: "Plat", menuItemId: 7, menuItemName: "Salade 250 g", optionId: 41, quantity: 1, priceDelta: 0 },
+  ] });
+  assert.deepEqual(rehydrateDraftLines([draft], menu)[0].issue,
+    { kind: "combo_part", partName: "Salade 250 g", reason: "sold_out" });
+  assert.deepEqual(rehydrateDraftLines([line({ selectedVariantId: 41 })], menu)[0].issue, { kind: "sold_out" });
+  assert.equal(rehydrateDraftLines([line({ selectedVariantId: 42 })], menu)[0].issue, null);
+});
+
 // L'article manquant l'emporte sur le prix : inutile de dire à quelqu'un que le
 // prix a changé sur une ligne qu'il ne peut pas commander. Aujourd'hui ce
 // n'est pas un choix entre deux diagnostics calculés : le `if (!item) return`

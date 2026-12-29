@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "cf805d0da96094d5166a00320388d9a82332975c",
-  "documentationRevision": "713f5c14711b7dec0ca437e6863aaa151a76cc61c90ecb092f0fde699e4e48d0",
+  "documentationRef": "caad06ca625b983f4f629a26f436f0331f25f237",
+  "documentationRevision": "3151216ea7ee1f05746b94bbf74bdd147963cb387365088764245efb52c65867",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -259,15 +259,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/kitchen/availability.mdx",
-          "sha256": "b3fba647e38b7b79d9f933922b144fc665bad8908383d299ed2c048f48ff44e9"
+          "sha256": "207d3b52cc858df6c9c347412d703ebc942679da65f08158ae6cd432ed2a8a2f"
         },
         "fr": {
           "path": "src/content/help/fr/kitchen/availability.mdx",
-          "sha256": "6c1800e07a12c5016a8a133dba0a2fd8dafc026bef384218f898d69ab584163f"
+          "sha256": "9ba201d19006e3c224a324948646088d25b655236ce3dbc7c55205611ac0a167"
         },
         "he": {
           "path": "src/content/help/he/kitchen/availability.mdx",
-          "sha256": "0b563b6a7a52d7a5dde99bb4bed96c7446e6e1dae1fa2bfdc1869dc46f2e9284"
+          "sha256": "3b00b137b611269f628e4cbc40eabb1937efdbbe3250fd340433f93090ed01a5"
         }
       }
     },
@@ -468,15 +468,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/managing-orders.mdx",
-          "sha256": "ae6b52d95a2d3a5be7c05952cd2bd7621aa9daaf71402bca0fb2311a5095a33a"
+          "sha256": "44cf908c775dcb3f93da87345543fe1aba2dc54842b76fdddbf275fe0edfbab5"
         },
         "fr": {
           "path": "src/content/help/fr/orders/managing-orders.mdx",
-          "sha256": "17413f3534cd9a88a6a6926ed88eec57e637b3f06f604d0cef607203a2155a99"
+          "sha256": "498d65718da7428d193c4ce8e0fb815154416b55d0acbad2528359666fff9175"
         },
         "he": {
           "path": "src/content/help/he/orders/managing-orders.mdx",
-          "sha256": "539a603720682d58b9e62a6d506f8a13612514f7b2908b478e6e685a579bcbc4"
+          "sha256": "977b5e04db23eb4f8db4e6eb341ee55358a50893053cb158710da1b09460c67d"
         }
       }
     },
@@ -753,15 +753,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/orders/preorders-and-batches.mdx",
-          "sha256": "0cb7dc8bceb562a6293a516fbad8c90ef6dbcb1df66fcf63c176090262aad678"
+          "sha256": "b9e198ff85b8bdfb14c691fbd9d86951896433261a93866b7a1cdfdeb7582379"
         },
         "fr": {
           "path": "src/content/help/fr/orders/preorders-and-batches.mdx",
-          "sha256": "bf11c520c3f79f0280b2fed87f27b63538aea5be60730c5b982ae8812ed80813"
+          "sha256": "dba15810fc4d03138c819990c616ec7fca5879742110400d22bcf3e6a4c75d0a"
         },
         "he": {
           "path": "src/content/help/he/orders/preorders-and-batches.mdx",
-          "sha256": "8e0e511718d5828cd95125619c106ef44de11d5a109e80d7ec2dedf3a788a7b4"
+          "sha256": "3c7ad1d81dc60d6effc7f5c1cbb246880e2b50f431aab9028e5dcbe7a211d7e6"
         }
       }
     },
@@ -924,15 +924,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/menu/combos.mdx",
-          "sha256": "c00c728927ddab61746946f59c047e7e0715c1889f5775716acdfb6ca19de83b"
+          "sha256": "306379b94fff7cd05fb1d7b1394ef316604a0703a0edbcd84395744b106e539a"
         },
         "fr": {
           "path": "src/content/help/fr/menu/combos.mdx",
-          "sha256": "4592cefbda08367ee04082e663c88a958b92664f40cdc3d2e9abd5fc74cbda27"
+          "sha256": "9b895969e8d8440cf159f34845d2a51e7b4e56a03adea20ff5e28ea7c29cfd76"
         },
         "he": {
           "path": "src/content/help/he/menu/combos.mdx",
-          "sha256": "1afccaf6d200de479886aac16b95f64e1b1f453d2fbde69ee4876124c7ee8fee"
+          "sha256": "42fe5ec0a8a90fcd0d594f52472b98a86696ca9319cafbcbb149b11bb51e32ff"
         }
       }
     },
@@ -1114,15 +1114,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/order-page.mdx",
-          "sha256": "9f169e7f48373a6604878bc2e53833e388de5d320d99a19a4cb678b8d989b7d4"
+          "sha256": "d93d98a5bc8fb01998b463bb525968ada357824952ce6a8e4ef0d48a48d4f6bf"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/order-page.mdx",
-          "sha256": "28ba3a0af2f3765cf02a3f38571f5f87fb5b76b5a1d4cdcbc504d42b8a9989b9"
+          "sha256": "2938157fb4cf32ae9b50d3c14de6915f3771cc81bd318982dab9e8119b60b3f8"
         },
         "he": {
           "path": "src/content/help/he/website-qr/order-page.mdx",
-          "sha256": "0406aed1a811eac8a08128c8b0118ac782f70ef6ee393273cb10c9178f7d422d"
+          "sha256": "c1860bfe7ba65b38cc577ac948357ce615f63af30163301422a78a44fc04f2aa"
         }
       }
     },
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/online-ordering.mdx",
-          "sha256": "10b11f2e3900fe1ab5787fac101ef2598d44579ab9e50a611144b348b64a1cbe"
+          "sha256": "4d7b400f6949ef750e809a55772407fba07049e919499222b03909c541a443f3"
         },
         "fr": {
           "path": "src/content/help/fr/guest/online-ordering.mdx",
-          "sha256": "b2fee8a256dba0a0fc2bec8f2e32270fc821c48c445f39c50daf613bf8270a69"
+          "sha256": "92b3659af08e33460c9d9e9dd964fc49c1996c1e1dc09b3c1893e365bcf4d724"
         },
         "he": {
           "path": "src/content/help/he/guest/online-ordering.mdx",
-          "sha256": "bb6a33426c4f0ec002ee2dfe02aa33eb5f6042d796cf65f0e62abe88a0062029"
+          "sha256": "39f81200ef007303065add7361356a065385216f31865e3e9d1dc8bfa21e35f1"
         }
       }
     },
@@ -3483,7 +3483,7 @@
       ]
     },
     "src/app/[restaurantId]/orders/new/page.tsx": {
-      "sha256": "ded4c15dcda59745a59cab5c935c562d07ad659b6cf4db6ce2f2b74d7a710b66",
+      "sha256": "3fd849cfe2537ecdf33c80f8dd6e04073ea5c5db12d1a655d8e98b630b8ff8ac",
       "features": [
         "orders-managing-orders",
         "order-detail",
@@ -6002,7 +6002,7 @@
       ]
     },
     "src/components/orders/NewOrderCheckoutPanel.tsx": {
-      "sha256": "c6321eddaff8fb874d0ef101b7e8b2ec2886d5f40d9eecac8d528a9609db3df6",
+      "sha256": "d8ac1a2815de8dc87756f70311c05cc29288f2474192c67281822d84355873c8",
       "features": [
         "orders-managing-orders",
         "order-payment-links",
@@ -7382,12 +7382,13 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "0522deef03a4ad1b9bfa43adfbde6252b4132f583beb6897c4d4bb63bd57d442",
+      "sha256": "bbed5b299ab3f974353c00f7e4f829090f10608f25e45a6845e88c5ea54d9a11",
       "features": [
         "customers-profiles",
         "menu-creating-a-menu-item",
         "menu-subgroups",
         "menu-variants-and-sizes",
+        "orders-managing-orders",
         "payments-how-payments-work",
         "delivery-zones",
         "delivery-dispatch",
@@ -7880,8 +7881,9 @@
       ]
     },
     "src/lib/orders/draftLines.ts": {
-      "sha256": "de666981bb50b78788447e6264a5dcfc587601e988f8d9a61de7a1aa3402cf11",
+      "sha256": "8a9def61aa5bd3ccdac11ee2609ef56aaad5de357df1af8c934bf7ee808019e4",
       "features": [
+        "orders-managing-orders",
         "order-detail",
         "shared-runtime",
         "orders-events"
@@ -28144,6 +28146,7 @@
         "menu-creating-a-menu-item",
         "menu-subgroups",
         "menu-variants-and-sizes",
+        "orders-managing-orders",
         "payments-how-payments-work",
         "delivery-zones",
         "delivery-dispatch",
