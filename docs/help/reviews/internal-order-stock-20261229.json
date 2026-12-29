@@ -1,0 +1,70 @@
+{
+  "files": [
+    {
+      "path": "src/app/[restaurantId]/orders/new/page.tsx",
+      "sha256": "3fd849cfe2537ecdf33c80f8dd6e04073ea5c5db12d1a655d8e98b630b8ff8ac",
+      "baseSha256": "ded4c15dcda59745a59cab5c935c562d07ad659b6cf4db6ce2f2b74d7a710b66",
+      "features": [
+        "order-detail",
+        "orders-internal-sumit-checkout",
+        "orders-events"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the stock checks on a new staff ticket and the selected series are synchronized. Existing orders, event calendars, payment methods and checkout permissions keep their current rules."
+    },
+    {
+      "path": "src/components/orders/NewOrderCheckoutPanel.tsx",
+      "sha256": "d8ac1a2815de8dc87756f70311c05cc29288f2474192c67281822d84355873c8",
+      "baseSha256": "c6321eddaff8fb874d0ef101b7e8b2ec2886d5f40d9eecac8d528a9609db3df6",
+      "features": [
+        "order-payment-links",
+        "order-detail",
+        "orders-internal-sumit-checkout",
+        "orders-events"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The new ticket saves the selected service day before the checkout opens. It preserves the independent event calendar and leaves existing order details, payment links and collection flows unchanged."
+    },
+    {
+      "path": "src/lib/api.ts",
+      "sha256": "bbed5b299ab3f974353c00f7e4f829090f10608f25e45a6845e88c5ea54d9a11",
+      "baseSha256": "0522deef03a4ad1b9bfa43adfbde6252b4132f583beb6897c4d4bb63bd57d442",
+      "features": [
+        "customers-profiles",
+        "menu-creating-a-menu-item",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "pos-payments",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the staff order catalogue opts in to the dated item list. The undated list retains the same request and response. Other API calls including item editing, payments, customers and device management are unchanged."
+    },
+    {
+      "path": "src/lib/orders/draftLines.ts",
+      "sha256": "8a9def61aa5bd3ccdac11ee2609ef56aaad5de357df1af8c934bf7ee808019e4",
+      "baseSha256": "de666981bb50b78788447e6264a5dcfc587601e988f8d9a61de7a1aa3402cf11",
+      "features": [
+        "order-detail",
+        "shared-runtime",
+        "orders-events"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "The check compares the chosen article and portion in a new staff ticket with the active stock. Existing order detail, event setup, and the stored draft format are unchanged."
+    }
+  ]
+}

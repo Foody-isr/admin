@@ -21,7 +21,7 @@ async function install(page: Page, enabled: boolean, paymentPermission = true, l
     if (path === '/api/v1/users/me') return route.fulfill({ json: { user: { id: 1, role: 'manager' }, role_name: 'Manager', permissions: paymentPermission ? ['orders.view', 'orders.manage', 'payments.manage', 'orders.discount', 'kitchen.manage'] : ['orders.view', 'orders.manage'] } });
     if (path.endsWith('/internal-checkout-capabilities')) return route.fulfill({ json: { enabled,hold_enabled:enabled } });
     if (path.endsWith('/staff-batch-fulfillment-config')) return route.fulfill({ json: batch ? { enabled: true, upcoming_cycles: [{ series_key: '2026-11-05', fulfillment_days: [{ date: '2026-11-06', day_name: 'Friday', pickup_window: { start: '08:00', end: '15:00' }, delivery_window: { start: '08:00', end: '15:00' } }] }] } : { enabled: false, upcoming_cycles: [] } });
-    if (path === '/api/v1/menu/items') return route.fulfill({ json: { items: fixture.items } });
+    if (path === '/api/v1/menu/items') return route.fulfill({ json: { items: fixture.items, serie_date: new URL(req.url()).searchParams.get('serie_date') } });
     if (path === '/api/v1/orders' && req.method() === 'POST') {
       created.push(req.postDataJSON());
       return route.fulfill({ json: { order: { id: 999, receipt_token: 'synthetic-order-token' }, checkout_url: 'http://localhost:3000/r/1/payment/checkout/999?t=synthetic-order-token' } });

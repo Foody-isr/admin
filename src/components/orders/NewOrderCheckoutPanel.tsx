@@ -205,7 +205,7 @@ export function NewOrderCheckoutPanel({
   // guarantees a late-arriving prop never re-applies over what the staff has
   // since typed — this is the WhatsApp-recap-dialog bug, avoided on purpose.
   const didApplyInitial = useRef(false);
-  // A restored service date is consumed on first opening before any default.
+  // Reconcile a restored service date before applying any default.
   const draftFulfillmentPending = useRef<FulfillmentValue | null>(null);
   useEffect(() => {
     if (didApplyInitial.current || !initialState) return;
@@ -286,8 +286,14 @@ export function NewOrderCheckoutPanel({
   const isEvent = !!eventConfig;
   const targets = useMemo(() => buildFulfillmentTargets(isEvent ? null : batchConfig, orderType), [batchConfig, orderType, isEvent]);
   const fulfillmentContext = useRef<string | null>(null);
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (!open) return;
+    const returningToItems = wasOpen.current && !open;
+    wasOpen.current = open;
+    // Persist the picked series even if the operator reloads before Continue.
+    // Wait for the restored handover method before choosing its window.
+    if (!open && (!defaultDate || isEvent || initialState?.eventConfig || !targets.length)) return;
+    if (draftFulfillmentPending.current && initialState && orderType !== initialState.orderType) return;
     // An event has a staff-chosen handover date, independent of carte series.
     // Never reconcile this free calendar against the weekly batch targets.
     if (isEvent) {
@@ -301,7 +307,10 @@ export function NewOrderCheckoutPanel({
       return;
     }
     const context = `${orderType}:${defaultDate ?? ''}`;
-    if (fulfillmentContext.current === context) {
+    // Returning from checkout moves the catalogue to the chosen date. Keep
+    // that exact day (or immediate service) even if a series spans several days.
+    if (returningToItems) fulfillmentContext.current = context;
+    if (fulfillmentContext.current === context && !draftFulfillmentPending.current) {
       if (fulfillment.timing === 'immediate' || targets.length === 0) return;
       const current = targets.find(target => target.date === fulfillment.scheduledFor);
       if (current) {
@@ -337,7 +346,7 @@ export function NewOrderCheckoutPanel({
     }
     const preferred = defaultDate ? targets.find((tg) => tg.date === defaultDate) : undefined;
     setFulfillment(preferred ? fulfillmentForTarget(preferred) : defaultFulfillment(targets));
-  }, [open, targets, defaultDate, orderType, fulfillment, isEvent]);
+  }, [open, targets, defaultDate, orderType, fulfillment, isEvent, initialState]);
 
   // Load active coupons once per restaurant (silently; no error shown on failure).
   useEffect(() => {

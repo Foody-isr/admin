@@ -86,7 +86,7 @@ export function rehydrateDraftLines(
 
     out.push({
       line,
-      issue: diagnose(d, item, line, itemMap, quantityInvalid),
+      issue: diagnoseOrderLine(line, itemMap, d.unitPriceAtDraft, quantityInvalid),
       unitPriceAtDraft: d.unitPriceAtDraft,
     });
   }
@@ -111,7 +111,7 @@ interface SanitizedLine {
  *  de dire « ligne irrécupérable ». `modifiers` doit être un tableau :
  *  `lineUnitPrice` le réduit, et `undefined` y ferait planter `.reduce`.
  *  `comboSelections` malformé redevient `undefined` (« pas de combo ») plutôt
- *  que de propager une valeur non itérable jusqu'à la boucle de `diagnose`.
+ *  que de propager une valeur non itérable jusqu'à la boucle de `diagnoseOrderLine`.
  *
  *  L'`uid` de repli est indexé sur la position : deux lignes corrompues
  *  retombaient sinon toutes les deux sur la chaîne vide, donc sur la même clé
@@ -146,45 +146,52 @@ function sanitizeModifiers(raw: unknown): NewOrderLineModifier[] {
   return raw.filter((m): m is NewOrderLineModifier => m !== null && typeof m === 'object');
 }
 
-/** Même logique que `sanitizeModifiers`, pour la boucle de `diagnose` qui lit
+/** Même logique que `sanitizeModifiers`, pour la boucle de `diagnoseOrderLine` qui lit
  *  `sel.menuItemId` sans filet. */
 function sanitizeComboSelections(raw: unknown): ComboSelection[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   return raw.filter((s): s is ComboSelection => s !== null && typeof s === 'object');
 }
 
-function diagnose(
-  d: DraftLine,
-  item: MenuItem,
+function portionSoldOut(item: MenuItem, optionId?: number | null): boolean {
+  if (optionId == null) return false;
+  return item.option_sets?.some(set => set.options?.some(option =>
+    option.id === optionId && (option.availability_state === 'sold_out' || option.availability_state === 'hidden'),
+  )) ?? false;
+}
+
+/** Checks the ticket against the selected series, including any pinned portions. */
+export function diagnoseOrderLine(
   line: NewOrderLine,
   itemMap: Map<number, MenuItem>,
-  quantityInvalid: boolean,
+  unitPriceAtDraft?: number,
+  quantityInvalid = false,
 ): LineIssue | null {
-  if (isItemSoldOut(item)) return { kind: 'sold_out' };
+  const item = itemMap.get(line.item.id);
+  if (!item) return { kind: 'missing' };
+  if (quantityInvalid) return { kind: 'quantity_invalid' };
 
   // Un combo se vérifie aussi composant par composant : « ce combo n'est plus
   // disponible » n'aiderait pas le staff à décider s'il retire ou remplace.
-  for (const sel of d.comboSelections ?? []) {
+  for (const sel of line.comboSelections ?? []) {
     const part = itemMap.get(sel.menuItemId);
     if (!part) {
       return { kind: 'combo_part', partName: sel.menuItemName, reason: 'missing' };
     }
-    if (isItemSoldOut(part)) {
+    if (isItemSoldOut(part) || portionSoldOut(part, sel.optionId)) {
       return { kind: 'combo_part', partName: sel.menuItemName, reason: 'sold_out' };
     }
   }
 
-  // Placé après les cas non rattrapables et avant le prix : une quantité
-  // illisible se traite (accepter la ramène à 1, retirer la supprime), donc
-  // elle ne doit pas masquer une rupture, qui ne se traite pas.
-  if (quantityInvalid) return { kind: 'quantity_invalid' };
+  if (isItemSoldOut(item) || portionSoldOut(item, line.selectedVariantId)) return { kind: 'sold_out' };
+  if (unitPriceAtDraft === undefined) return null;
 
   // lineUnitPrice porte toute la subtilité : le prix d'une variante REMPLACE le
   // prix de base, les modificateurs s'ajoutent en delta, un combo additionne les
   // deltas de ses composants. Le recalculer ici signalerait de faux changements.
   const now = lineUnitPrice(line);
-  if (now !== d.unitPriceAtDraft) {
-    return { kind: 'price_changed', was: d.unitPriceAtDraft, now };
+  if (now !== unitPriceAtDraft) {
+    return { kind: 'price_changed', was: unitPriceAtDraft, now };
   }
 
   return null;

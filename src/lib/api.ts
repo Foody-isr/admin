@@ -4110,11 +4110,16 @@ export async function getAllCategories(
   return data.categories ?? [];
 }
 
-/** Returns all items for a restaurant (global, independent of menus). */
-export async function listAllItems(restaurantId: number): Promise<MenuItem[]> {
-  const data = await apiFetch<{ items: MenuItem[] }>(
-    `/api/v1/menu/items?restaurant_id=${restaurantId}`, restaurantId
+/** Returns the full library, optionally with the selected staff series' stock and combo choices. */
+export async function listAllItems(restaurantId: number, seriesDate?: string): Promise<MenuItem[]> {
+  const query = new URLSearchParams({ restaurant_id: String(restaurantId) });
+  if (seriesDate) query.set('serie_date', seriesDate);
+  const data = await apiFetch<{ items: MenuItem[]; serie_date?: string }>(
+    `/api/v1/menu/items?${query}`, restaurantId, seriesDate ? { cache: 'no-store' } : undefined,
   );
+  if (seriesDate && (data.serie_date !== seriesDate || !Array.isArray(data.items))) {
+    throw new ApiError('menu_series_mismatch', 502);
+  }
   return data.items ?? [];
 }
 

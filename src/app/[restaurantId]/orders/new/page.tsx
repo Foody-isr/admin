@@ -6,14 +6,14 @@ import {
   getMenu, listAllItems, createOrder, ApiError, getInternalCheckoutCapabilities,
   getStaffBatchFulfillmentConfig,
   type Menu, type MenuItem, type PaymentStatus,
-  type BatchFulfillmentConfigResponse,
+  type BatchCycleSummary, type BatchFulfillmentConfigResponse,
 } from '@/lib/api';
 import { itemSizeOptions } from '@/lib/item-options';
 import { isItemSoldOut } from '@/lib/orders/itemAvailability';
 import {
   loadOrderDraft, saveOrderDraft, clearOrderDraft, type DraftCustomer, type OrderDraft,
 } from '@/lib/orders/orderDraft';
-import { rehydrateDraftLines, toDraftLines, type LineIssue } from '@/lib/orders/draftLines';
+import { diagnoseOrderLine, rehydrateDraftLines, toDraftLines, type LineIssue } from '@/lib/orders/draftLines';
 import {
   issueLabel, issueTone, issueCanBeAccepted, isSubmissionBlocked,
 } from '@/lib/orders/draftIssuePresentation';
@@ -43,21 +43,24 @@ import {
 } from 'lucide-react';
 
 interface Section { id: number; name: string; items: MenuItem[] }
-interface SeriesCatalogue { date: string; menus: Menu[] | null }
+interface SeriesCatalogue {
+  menus: Menu[];
+  itemMap: Map<number, MenuItem>;
+}
+
+// Look up the handover day in the live staff schedule. A stored series index
+// becomes meaningless when the first cycle rolls off the list.
+function cycleForDraft(cycles: BatchCycleSummary[], draft: DrawerDraftState | null): number {
+  if (!draft || draft.eventConfig || draft.fulfillment.timing !== 'scheduled') return 0;
+  const index = cycles.findIndex(cycle => cycle.fulfillment_days?.some(day =>
+    day.date === draft.fulfillment.scheduledFor &&
+    (draft.orderType === 'delivery' ? day.delivery_window : day.pickup_window),
+  ));
+  return Math.max(0, index);
+}
 
 function uid(): string {
   return typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `l-${Date.now()}-${Math.random()}`;
-}
-
-/** Removes one line's entry from `issues`, or returns the same map reference
- *  when there's nothing to remove (so a functional `setIssues` update can
- *  bail out without triggering a re-render). Shared by `acceptIssue` and
- *  `removeLine` so both resolve actions prune the same way. */
-function dropIssue(prev: Map<string, LineIssue>, lineUid: string): Map<string, LineIssue> {
-  if (!prev.has(lineUid)) return prev;
-  const next = new Map(prev);
-  next.delete(lineUid);
-  return next;
 }
 
 // Fallback customer used when saving a draft before the drawer has reported
@@ -106,9 +109,8 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   const router = useRouter();
 
   const [menus, setMenus] = useState<Menu[]>([]);
-  const [itemMap, setItemMap] = useState<Map<number, MenuItem>>(new Map());
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [catalogue, setCatalogue] = useState<SeriesCatalogue | null>(null);
+  const [catalogueError, setCatalogueError] = useState(false);
   const [search, setSearch] = useState('');
   const [mobilePane, setMobilePane] = useState<'catalogue' | 'ticket'>('catalogue');
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -121,11 +123,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   // Draft persistence — see src/lib/orders/orderDraft.ts and draftLines.ts.
   // `drawerState` is the drawer's draftable slice, reported via onStateChange.
   const [drawerState, setDrawerState] = useState<DrawerDraftState | null>(null);
-  // Lines flagged by rehydration (missing / sold out / price changed). Kept
-  // separate from `lines` rather than folded into each line's shape: an issue
-  // is provisional (accept/remove clears it) while the line itself is the
-  // durable cart state that gets saved to the draft and sent to the server.
-  const [issues, setIssues] = useState<Map<string, LineIssue>>(new Map());
+  const [invalidQuantities, setInvalidQuantities] = useState<Set<string>>(new Set());
   const [legacyDraftAvailable, setLegacyDraftAvailable] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
   const [restoredState, setRestoredState] = useState<DrawerDraftState | null>(null);
@@ -147,7 +145,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   // the next write-back saved B's lines under A's name and address.
   const [drawerResetKey, setDrawerResetKey] = useState(0);
 
-  const [removedLine, setRemovedLine] = useState<{ line: NewOrderLine; index: number; issue?: LineIssue; draftPrice?: number; restored: boolean } | null>(null);
+  const [removedLine, setRemovedLine] = useState<{ line: NewOrderLine; index: number; restored: boolean } | null>(null);
   useEffect(() => {
     if (!removedLine) return;
     const timer = setTimeout(() => setRemovedLine(null), 10000);
@@ -177,47 +175,65 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   // The library is independent of menu membership, channels and rotation.
   const [activeMenuId, setActiveMenuId] = useState<number | 'library' | null>(null);
   const [selectedCycleIndex, setSelectedCycleIndex] = useState(0);
-  const [otherSeries, setOtherSeries] = useState<SeriesCatalogue | null>(null);
   const [seriesLoadAttempt, setSeriesLoadAttempt] = useState(0);
   // Keep the picker and checkout on the staff schedule, including the current
   // series in production after the online ordering cutoff.
   const [fulfillmentBatchConfig, setFulfillmentBatchConfig] = useState<BatchFulfillmentConfigResponse | null>(null);
 
+  const cycles = fulfillmentBatchConfig?.enabled ? fulfillmentBatchConfig.upcoming_cycles ?? [] : [];
+  const selectedCycle = cycles[selectedCycleIndex];
+  const firstDay = selectedCycle?.fulfillment_days?.[0]?.date;
+  const selectedSeriesKey = selectedCycle?.series_key ?? firstDay;
+  const selectedDay = selectedCycle?.fulfillment_days?.find(day =>
+    drawerState?.orderType === 'delivery' ? day.delivery_window : day.pickup_window,
+  )?.date ?? firstDay;
+  const catalogueLoading = !catalogueError && !catalogue;
+  const itemMap = useMemo(() => catalogue?.itemMap ?? new Map<number, MenuItem>(), [catalogue]);
+
   useEffect(() => {
     if (!restaurantId) return;
     let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setLoadError(false);
-      try {
-        const [config, items] = await Promise.all([
-          getStaffBatchFulfillmentConfig(restaurantId),
-          listAllItems(restaurantId),
-        ]);
-        if (cancelled) return;
-        const currentDay = config.upcoming_cycles?.[0]?.series_key ?? config.upcoming_cycles?.[0]?.fulfillment_days?.[0]?.date;
-        const menuList = await getMenu(restaurantId, currentDay);
-        if (cancelled) return;
-        setFulfillmentBatchConfig(config);
-        setMenus(menuList);
-        setItemMap(new Map(items.map((it) => [it.id, it])));
-        // Default to the first POS carte in sort_order (matches the Cartes page).
-        const firstCarte =
-          [...menuList]
-            .filter((m) => m.pos_enabled !== false)
-            .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id)[0];
-        setActiveMenuId((prev) => {
-          if (prev === 'library' || menuList.some((menu) => menu.id === prev && menu.pos_enabled !== false)) return prev;
-          return firstCarte?.id ?? 'library';
-        });
-      } catch {
-        if (!cancelled) setLoadError(true);
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
+    getStaffBatchFulfillmentConfig(restaurantId).then(config => {
+      if (cancelled) return;
+      const draft = loadOrderDraft(restaurantId, staffId);
+      setSelectedCycleIndex(config.enabled ? cycleForDraft(config.upcoming_cycles ?? [], draft) : 0);
+      setFulfillmentBatchConfig(config);
+    }).catch(() => { if (!cancelled) setCatalogueError(true); });
     return () => { cancelled = true; };
-  }, [restaurantId, loadAttempt]);
+  }, [restaurantId, staffId, loadAttempt]);
+
+  useEffect(() => {
+    if (!fulfillmentBatchConfig) return;
+    let cancelled = false;
+    // Never publish half a catalogue. Both the dated carte and the complete
+    // library (including off-carte combo components) must match this series.
+    Promise.all([
+      getMenu(restaurantId, selectedSeriesKey),
+      listAllItems(restaurantId, selectedSeriesKey),
+    ]).then(([menuList, items]) => {
+      if (cancelled) return;
+      setCatalogue({ menus: menuList, itemMap: new Map(items.map(it => [it.id, it])) });
+      // Keep the source tabs available even for an unpublished series.
+      setMenus(previous => previous.length ? previous : menuList);
+      const firstCarte = menuList.filter(m => m.pos_enabled !== false)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id)[0];
+      setActiveMenuId(previous => previous ?? firstCarte?.id ?? 'library');
+    }).catch(() => { if (!cancelled) setCatalogueError(true); });
+    return () => { cancelled = true; };
+  }, [restaurantId, fulfillmentBatchConfig, selectedSeriesKey, seriesLoadAttempt]);
+
+  function retryCatalogue() {
+    setCatalogueError(false);
+    if (fulfillmentBatchConfig) setSeriesLoadAttempt(attempt => attempt + 1);
+    else setLoadAttempt(attempt => attempt + 1);
+  }
+
+  function selectCycle(index: number) {
+    if (index === selectedCycleIndex) return;
+    setCatalogue(null);
+    setCatalogueError(false);
+    setSelectedCycleIndex(index);
+  }
 
   // Restore a stored draft once the menu has actually loaded. `itemMap` has to
   // be populated first: rehydrateDraftLines tells "this item is gone" from
@@ -231,7 +247,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   const restoreDraft = useCallback((draft: OrderDraft) => {
     const rehydrated = rehydrateDraftLines(draft.lines, itemMap);
     setLines(rehydrated.map((r) => r.line));
-    setIssues(new Map(rehydrated.filter((r) => r.issue).map((r) => [r.line.uid, r.issue!])));
+    setInvalidQuantities(new Set(rehydrated.filter(r => r.issue?.kind === 'quantity_invalid').map(r => r.line.uid)));
     setDraftPrices(new Map(rehydrated.map((r) => [r.line.uid, r.unitPriceAtDraft])));
     setRestoredState({
       customer: draft.customer, linked: draft.linked,
@@ -241,12 +257,12 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   }, [itemMap]);
 
   useEffect(() => {
-    if (didRestore.current || loading || itemMap.size === 0) return;
+    if (didRestore.current || catalogueLoading || catalogueError) return;
     didRestore.current = true;
     const current = loadOrderDraft(restaurantId, staffId);
     if (current) restoreDraft(current);
     else setLegacyDraftAvailable(!!loadOrderDraft(restaurantId));
-  }, [loading, itemMap, restaurantId, staffId, restoreDraft]);
+  }, [catalogueLoading, catalogueError, restaurantId, staffId, restoreDraft, legacyDraftAvailable]);
 
   function recoverLegacyDraft() {
     const legacy = loadOrderDraft(restaurantId);
@@ -254,30 +270,22 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
     saveOrderDraft(restaurantId, legacy, staffId);
     if (!loadOrderDraft(restaurantId, staffId)) return;
     clearOrderDraft(restaurantId);
-    restoreDraft(legacy);
+    didRestore.current = false;
+    selectCycle(cycleForDraft(cycles, legacy));
     setLegacyDraftAvailable(false);
   }
 
-  // An issue must never outlive its line: once a flagged line leaves the cart,
-  // its entry in `issues` would otherwise linger and keep the checkout button
-  // blocked with a reason that no longer applies. `removeLine` already prunes
-  // its own line synchronously (so the button updates on the same paint as
-  // the click); this effect is the general safety net for every other path
-  // that can also drop a line — quantity reaching zero, "Clear all" — without
-  // repeating the cleanup at each call site.
-  useEffect(() => {
-    setIssues((prev) => {
-      if (prev.size === 0) return prev;
-      const live = new Set(lines.map((l) => l.uid));
-      let changed = false;
-      const next = new Map<string, LineIssue>();
-      prev.forEach((issue, lineUid) => {
-        if (live.has(lineUid)) next.set(lineUid, issue);
-        else changed = true;
-      });
-      return changed ? next : prev;
-    });
-  }, [lines]);
+  // Availability belongs to the active series. Recompute it on a series
+  // change or Undo, retaining any price or quantity warning from the draft.
+  const issues = useMemo(() => {
+    const result = new Map<string, LineIssue>();
+    if (!catalogue) return result;
+    for (const line of lines) {
+      const issue = diagnoseOrderLine(line, catalogue.itemMap, draftPrices.get(line.uid), invalidQuantities.has(line.uid));
+      if (issue) result.set(line.uid, issue);
+    }
+    return result;
+  }, [lines, catalogue, draftPrices, invalidQuantities]);
 
   // Debounced write-back. Gated on `didRestore` so the very first render (empty
   // cart, before the restore attempt above has even run) never overwrites a
@@ -329,34 +337,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
 
   // Weekly-rotation context for the active carte.
   const isRotating = !!activeMenu?.is_weekly_rotating;
-  const cycles = fulfillmentBatchConfig?.upcoming_cycles ?? [];
-  const selectedCycle = cycles[Math.min(selectedCycleIndex, Math.max(cycles.length - 1, 0))] ?? null;
-  const selectedDay = isRotating ? selectedCycle?.fulfillment_days?.[0]?.date ?? null : null;
-  const selectedSeriesKey = isRotating ? selectedCycle?.series_key ?? selectedDay : null;
-  const currentDay = cycles[0]?.series_key ?? cycles[0]?.fulfillment_days?.[0]?.date;
-  const alternateDay = selectedSeriesKey !== currentDay ? selectedSeriesKey : null;
-  const datedResult = otherSeries?.date === alternateDay ? otherSeries : null;
-  const displayedMenu = alternateDay ? datedResult?.menus?.find((menu) => menu.id === activeMenuId) : activeMenu;
-  const catalogueLoading = loading || (!!alternateDay && !datedResult);
-  const catalogueError = loadError || datedResult?.menus === null;
-
-  useEffect(() => {
-    if (!alternateDay) return;
-    let cancelled = false;
-    getMenu(restaurantId, alternateDay)
-      .then((menus) => { if (!cancelled) setOtherSeries({ date: alternateDay, menus }); })
-      .catch(() => { if (!cancelled) setOtherSeries({ date: alternateDay, menus: null }); });
-    return () => { cancelled = true; };
-  }, [restaurantId, alternateDay, seriesLoadAttempt]);
-
-  function retryCatalogue() {
-    if (alternateDay && !loadError) {
-      setOtherSeries(null);
-      setSeriesLoadAttempt((attempt) => attempt + 1);
-    } else {
-      setLoadAttempt((attempt) => attempt + 1);
-    }
-  }
+  const displayedMenu = catalogue?.menus.find(menu => menu.id === activeMenuId);
 
   // Customer-facing, orderable sections for the active carte: visible POS groups
   // with active items, filtered to the selected week when the carte rotates.
@@ -373,14 +354,14 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
       if (group.is_hidden || group.pos_enabled === false) continue;
       // A dated carte also carries the selected series' stock and option states.
       const groupItems = group.items ?? [];
-      const source = selectedDay ? groupItems : groupItems.map((item) => itemMap.get(item.id) ?? item);
+      const source = isRotating && selectedSeriesKey ? groupItems : groupItems.map((item) => itemMap.get(item.id) ?? item);
       const items = source
         .filter((it) => it.is_active)
         .filter((it) => !q || it.name.toLowerCase().includes(q));
       if (items.length > 0) out.push({ id: group.id, name: group.name, items });
     }
     return out;
-  }, [activeMenuId, displayedMenu, itemMap, search, selectedDay, libraryLabel]);
+  }, [activeMenuId, displayedMenu, itemMap, search, isRotating, selectedSeriesKey, libraryLabel]);
 
   // Drop the category filter if the active section disappears (e.g. cleared by
   // a search), so the grid never ends up showing nothing unexpectedly.
@@ -463,23 +444,21 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   function removeLine(lineUid: string) {
     const index = lines.findIndex(line => line.uid === lineUid);
     if (index < 0) return;
-    setRemovedLine({ line: lines[index], index, issue: issues.get(lineUid), draftPrice: draftPrices.get(lineUid), restored: draftRestored });
+    setRemovedLine({ line: lines[index], index, restored: draftRestored });
     if (!issues.has(lineUid)) setDraftRestored(false);
     setLines(prev => prev.filter(line => line.uid !== lineUid));
-    setIssues(prev => dropIssue(prev, lineUid));
   }
 
   function undoRemove() {
     if (!removedLine || lines.some(line => line.uid === removedLine.line.uid)) return;
-    const { line, index, issue, draftPrice, restored } = removedLine;
+    const { line, index, restored } = removedLine;
     setLines(prev => [...prev.slice(0, index), line, ...prev.slice(index)]);
-    if (issue) setIssues(prev => new Map(prev).set(line.uid, issue));
-    if (draftPrice !== undefined) setDraftPrices(prev => new Map(prev).set(line.uid, draftPrice));
     setDraftRestored(restored);
     setRemovedLine(null);
   }
 
   function backToItems() {
+    if (drawerState && !drawerState.eventConfig) selectCycle(cycleForDraft(cycles, drawerState));
     setCheckoutOpen(false);
     requestAnimationFrame(() => continueRef.current?.focus());
   }
@@ -491,7 +470,6 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
   // resumed draft itself, not adding new work on top of it, so the banner
   // stays up.
   function acceptIssue(lineUid: string) {
-    setIssues((prev) => dropIssue(prev, lineUid));
     // Le prix courant devient la référence — c'est la définition d'accepter.
     // Sans cet oubli, la réécriture garderait l'ancien prix et la ligne
     // reviendrait signalée au prochain retour, malgré l'acceptation.
@@ -523,7 +501,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
     setRemovedLine(null);
     setCheckoutOpen(false);
     setLines([]);
-    setIssues(new Map());
+    setInvalidQuantities(new Set());
     setDraftPrices(new Map());
     setDraftRestored(false);
     setRestoredState(null);
@@ -620,7 +598,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
       // in-flight debounce can write this cart back after the fact.
       submittedRef.current = true;
       forgetDraft();
-      setIssues(new Map());
+      setInvalidQuantities(new Set());
       setDraftRestored(false);
       setRestoredState(null);
       // The cart itself is left alone (the summary screen below replaces the
@@ -698,7 +676,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
     <div className="flex min-h-[420px] flex-col" style={{ height: 'calc(100dvh - var(--topbar-total-h) - 64px)' }}>
       {legacyDraftAvailable && lines.length === 0 && <Button className="mb-2 self-start" variant="secondary" onClick={recoverLegacyDraft}>{t('recoverLegacyOrderDraft')}</Button>}
       <div className="mb-3 flex shrink-0 gap-2 lg:hidden" role="group" aria-label={t('newOrder')}>
-        <Button className="flex-1" variant={mobilePane === 'catalogue' ? 'primary' : 'secondary'} aria-pressed={mobilePane === 'catalogue'} disabled={submitting} onClick={() => { setCheckoutOpen(false); setMobilePane('catalogue'); }}>{t('items')}</Button>
+        <Button className="flex-1" variant={mobilePane === 'catalogue' ? 'primary' : 'secondary'} aria-pressed={mobilePane === 'catalogue'} disabled={submitting} onClick={() => { if (checkoutOpen) backToItems(); setMobilePane('catalogue'); }}>{t('items')}</Button>
         <Button className="flex-1" variant={mobilePane === 'ticket' ? 'primary' : 'secondary'} aria-pressed={mobilePane === 'ticket'} onClick={() => setMobilePane('ticket')}>{t('orderItems')} · {itemCount}</Button>
       </div>
       <div className={cn(checkoutStyles.workspace, 'grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-r-lg border border-[var(--line)] bg-[var(--bg)]')}>
@@ -726,11 +704,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
                     key={m.id}
                     type="button"
                     onClick={() => {
-                      if (!active) {
-                        setActiveMenuId(m.id);
-                        setSelectedCycleIndex(0);
-                        setOtherSeries(null);
-                      }
+                      if (!active) setActiveMenuId(m.id);
                       setActiveSection('all');
                     }}
                     aria-pressed={active}
@@ -768,11 +742,8 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
                   </button>
                 )}
               </div>
-              {isRotating && cycles.length > 0 && (
-                <BatchPicker cycles={cycles} selectedIndex={selectedCycleIndex} onChange={(index) => {
-                  setOtherSeries(null);
-                  setSelectedCycleIndex(index);
-                }} />
+              {cycles.length > 0 && (
+                <BatchPicker cycles={cycles} selectedIndex={selectedCycleIndex} onChange={selectCycle} />
               )}
             </div>
             {!catalogueLoading && !catalogueError && activeMenuId !== 'library' && sections.length > 0 && (
@@ -933,7 +904,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
                 still blocking checkout, right when the staff most needs it.
                 Once every flag has been dealt with, an ordinary edit (which
                 clears `draftRestored`) collapses it as usual. */}
-            {(draftRestored || issues.size > 0) && lines.length > 0 && (
+            {(draftRestored || (restoredState && issues.size > 0)) && lines.length > 0 && (
               <DraftRestoredBanner
                 itemCount={lines.length}
                 issueCount={issues.size}
@@ -1033,7 +1004,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
                   variant="primary"
                   size="lg"
                   className="min-h-12 w-full text-fs-sm font-semibold"
-                  disabled={lines.length === 0 || blockedByIssues}
+                  disabled={lines.length === 0 || blockedByIssues || catalogueLoading || catalogueError}
                   onClick={() => { setSubmitError(null); setCheckoutOpen(true); }}
                 >
                   {t('orderCheckoutContinue')}
@@ -1065,7 +1036,7 @@ function NewStaffOrder({ restaurantId, staffId }: { restaurantId: number; staffI
         error={submitError}
         onConfirm={handleConfirm}
         batchConfig={fulfillmentBatchConfig}
-        defaultDate={selectedDay ?? undefined}
+        defaultDate={selectedDay}
         restaurantId={restaurantId}
         discountItems={lines.map((l) => ({
           item_id: l.item.id,
