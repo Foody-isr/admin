@@ -1,0 +1,37 @@
+{
+  "reviewedAt": "2026-12-31",
+  "files": [
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "3c494fcd2a9fd46f045148a05e390bfa420c6217b9ef72c606e989fa2189ed20",
+      "sha256": "d9f19550d5c27cb2debeb926dcae01ab4beffcb3c6f408dce8e15775b3e4c83f",
+      "features": [
+        "account-access",
+        "customers-profiles",
+        "menu-creating-a-menu-item",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-order-design",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "shared-runtime",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "customers-wallet-studio",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only the new owner billing notice uses the added translations. The sign-in process, other account settings, menu, sales and operational labels in the shared dictionary are unchanged."
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import { ApiError, getFoodyBilling, getFoodyBillingUsage, payFoodyBillingRegiste
   stopFoodyBillingRenewal, type FoodyBillingCycle, type FoodyBillingOffer, type FoodyBillingUsage, type FoodyBillingView } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { hasFoodyBillingPortal } from '@/lib/module-navigation';
-import { Button, ConfirmDialog } from '@/components/ds';
+import { Button, ConfirmDialog, PageHead } from '@/components/ds';
 import { SubscriptionDocuments } from './SubscriptionDocuments';
 import { SubscriptionAdditions } from './SubscriptionAdditions';
 import { ModuleAccessSummary, ModuleOnboarding } from './ModuleOnboarding';
@@ -14,7 +14,35 @@ import { ModuleAccessSummary, ModuleOnboarding } from './ModuleOnboarding';
 import { AgreementSummary, BillingHeader, PaymentMethod, portalCopy, useBillingSection } from './BillingPortal';
 import styles from './billing-portal.module.css';
 
-type Availability = FoodyBillingView | 'loading' | 'error' | 'legacy';
+type Availability = FoodyBillingView | 'loading' | 'error' | 'legacy' | 'owner-only';
+
+function OwnerBillingNotice({ rid }: { rid: number }) {
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState(false);
+  // Only share the canonical restaurant path, never a provider return query or a session.
+  const link = new URL('/' + rid + '/billing', window.location.origin).href;
+  async function copyOwnerLink() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setManual(false);
+    } catch {
+      setCopied(false);
+      setManual(true);
+    }
+  }
+  return <div className={styles.portal + ' space-y-6'}>
+    <PageHead title={t('billing')} />
+    <section aria-label={t('billingOwnerAccess')} className="space-y-3 rounded-r-lg border border-[var(--line)] bg-[var(--surface)] p-5">
+      <h2 className="flex items-center gap-2 font-semibold"><LockKeyhole size={18} aria-hidden />{t('billingOwnerAccess')}</h2>
+      <p className="max-w-xl text-sm text-[var(--fg-muted)]">{t('billingOwnerAccessHint')}</p>
+      <Button variant="secondary" onClick={() => void copyOwnerLink()}>{t('copyLink')}</Button>
+      {copied && <p role="status" className="text-sm">{t('linkCopied')}</p>}
+      {manual && <input aria-label={t('copyLink')} className="block w-full max-w-xl text-sm" dir="ltr" readOnly onFocus={e => e.target.select()} value={link} />}
+    </section>
+  </div>;
+}
 
 /** Opens owner billing for a published offer, onboarding invitation or public plan catalog. */
 export function FoodyBillingEntry({ rid, children }: { rid: number; children: ReactNode }) {
@@ -39,10 +67,12 @@ export function FoodyBillingEntry({ rid, children }: { rid: number; children: Re
       if (!request.signal.aborted) setView(hasFoodyBillingPortal(data) ? data : 'error');
     }).catch((error) => {
       if (request.signal.aborted) return;
-      setView(error instanceof ApiError && (error.status === 404 || error.status === 403) ? 'legacy' : 'error');
+      if (error instanceof ApiError && error.status === 403) setView('owner-only');
+      else setView(error instanceof ApiError && error.status === 404 ? 'legacy' : 'error');
     });
     return () => request.abort();
   }, [rid, reload]);
+  if (view === 'owner-only') return <OwnerBillingNotice rid={rid} />;
   if (view === 'legacy') return children;
   if (view === 'loading') return <p role="status" className="py-10 text-center">{t('loading')}</p>;
   if (view === 'error') return <div role="alert" className="mx-auto max-w-[980px] space-y-3 py-8">
