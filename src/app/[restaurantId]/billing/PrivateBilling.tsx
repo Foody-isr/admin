@@ -52,7 +52,7 @@ export function FoodyBillingEntry({ rid, children }: { rid: number; children: Re
   const invitation = view.onboarding && !view.onboarding.inherited_access && (!view.offer || view.onboarding.trial_days > 0 && view.onboarding.access.status === 'pending' && !view.payment);
   if (comparePublic || invitation) {
     return <div className={styles.portal}>
-      <BillingHeader section={section === 'usage' ? 'subscription' : section} showUsage={false} />
+      <BillingHeader live={view.environment === 'production'} section={section === 'usage' ? 'subscription' : section} showUsage={false} />
       {section === 'documents' ? <SubscriptionDocuments rid={rid} lastPayment={String(view.payment?.id ?? '')} />
         : <ModuleOnboarding restaurantId={rid} view={view} compare={comparePublic} onConfirmed={next => {setView(next); setCompare(false);}} />}
     </div>;
@@ -92,6 +92,8 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
   const money = (minor: number) => new Intl.NumberFormat(locale, { style: 'currency', currency: 'ILS' }).format(minor / 100);
   const date = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'Asia/Jerusalem' }).format(new Date(value));
   const { offer, agreement, payment } = view;
+  const live = view.environment === 'production';
+  const message = (key: string) => t((live ? 'foodyLive' : 'foodyPilot') + key);
   if (!offer) return <p role="alert">{t('billingLoadError')}</p>;
   const open = !!payment && openStatus.has(payment.status);
   const amended = !!agreement && agreement.offer_id !== offer.id;
@@ -127,6 +129,7 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
           accept_renewal: kind === 'resume' ? (chosen === 'monthly' || !!payment?.accept_renewal)
             : freeUpgrade ? (chosen === 'monthly' || !!agreement?.renews) : renew, locale,
           ...((kind === 'resume' ? payment?.recurring_sale : recurringSale && renew) ? { accept_recurring_sale: true as const } : {}),
+          ...(live ? { accept_live_payment: true as const } : {}),
           ...(standingOrder && kind === 'pay' ? { accept_standing_order: true as const } : {}),
           ...(firstChargeOnSignup && kind === 'pay' ? { accept_first_charge_on_signup: true as const } : {}),
         });
@@ -134,8 +137,12 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
         if (upgrade && (offer.upgrade_minor ?? 0) === 0 && url.origin === window.location.origin && url.pathname === `/${rid}/billing` && !url.search && !url.hash) {
           const updated = await getFoodyBilling(rid); if (mounted.current) { setView(updated); reset(); } return;
         }
-        if (url.protocol !== 'https:' || !(url.hostname === 'cst.checkout.vficloud.net' || url.hostname.endsWith('.test-gsc.vfims.com')) || url.username || url.password || url.port) {
-          throw new Error('Invalid sandbox checkout link');
+        const allowed = live
+          ? ['emea.gsc.verifone.cloud', 'emea.checkout.verifone.cloud', 'emea.checkout.vficloud.net', 'eu.checkout.vficloud.net'].includes(url.hostname)
+            && /^\/(?:(?:oidc\/)?checkout-service\/)?v2\/checkout\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/view$/.test(url.pathname)
+          : url.hostname === 'cst.checkout.vficloud.net' || url.hostname.endsWith('.test-gsc.vfims.com');
+        if (!allowed || url.protocol !== 'https:' || url.username || url.password || url.port || url.hash) {
+          throw new Error('Invalid Verifone checkout link');
         }
         if (mounted.current) window.location.assign(url.href);
       } else {
@@ -162,7 +169,7 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
   }
 
   return <div className={styles.portal}>
-    <BillingHeader section={section} />
+    <BillingHeader live={view.environment === 'production'} section={section} />
     {section === 'documents' && <SubscriptionDocuments rid={rid} lastPayment={payment?.id + ':' + payment?.status} />}
     {section === 'usage' && <section id="usage" tabIndex={-1} className={styles.panel}>
       <h2>{t('foodyPilotUsage')}</h2>
@@ -185,18 +192,18 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
           {agreement.card_last_four && <PaymentMethod lastFour={agreement.card_last_four} />}
           {payment?.status === 'paid' && <div className={styles.item}>
             <CheckCircle2 className={styles.itemIcon} aria-hidden="true" />
-            <div><p className={styles.label}>{c.last}</p><strong role="status">{t('foodyPilotStatus_paid')} · <bdi>{money(payment.amount_minor)}</bdi></strong></div>
+            <div><p className={styles.label}>{c.last}</p><strong role="status">{message('Status_paid')} · <bdi>{money(payment.amount_minor)}</bdi></strong></div>
           </div>}
           <a className={styles.shortcut} href="#documents"><FileText size={16} aria-hidden="true" />{c.history}<ArrowUpRight size={15} aria-hidden="true" /></a>
         </div>
         {showNoRenewal &&
           <p role="status" className={styles.hint}>{t('foodyPilotNoRenewal')}</p>}
         <div className={styles.disclosures}>
-          {accepted && <OfferDetails offer={accepted} publicTerms={view.onboarding?.mode === 'public' && !amended} label={c.detailsAccepted} />}
+          {accepted && <OfferDetails live={live} offer={accepted} publicTerms={view.onboarding?.mode === 'public' && !amended} label={c.detailsAccepted} />}
           <details className={styles.disclosure}>
             <summary>{c.manage}<ChevronDown size={16} aria-hidden="true" /></summary>
             <div className={styles.detailBody}>
-              <p>{t('foodyPilotPaidUntil').replace('{date}', date(agreement.period_end))}</p>
+              <p>{message('PaidUntil').replace('{date}', date(agreement.period_end))}</p>
               {!agreement.renews && !showNoRenewal && <p>{t('foodyPilotNoRenewal')}</p>}
               {amended && <p>{t(upgrade ? 'foodyUpgradeNextPrice' : 'foodyPilotAmended')}</p>}
               {agreement.renews && <Button variant="secondary" disabled={busy || open} onClick={() => setConfirmStop(true)}>{t('foodyPilotStop')}</Button>}
@@ -207,7 +214,7 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
       {payment && (payment.status !== 'paid' || !agreement) && <section className={styles.paymentNotice}>
         <ReceiptText size={20} aria-hidden="true" /><div>
           <p role="status"><strong>{scheduled ? c.mandateConfirmed : payment.status === 'cancelled' ? c.mandateCancelled
-            : t(view.can_pay_registered_card ? 'foodyPilotCardVerified' : 'foodyPilotStatus_' + payment.status)}</strong> · <bdi>{money(payment.amount_minor)}</bdi></p>
+            : view.can_pay_registered_card ? t('foodyPilotCardVerified') : message('Status_' + payment.status)}</strong> · <bdi>{money(payment.amount_minor)}</bdi></p>
           {scheduled && <p>{c.firstDebitScheduled.replace('{date}', date(scheduled))}</p>}
           {open && <p className={styles.hint}>{t('foodyPilotRef')} <bdi>{payment.reference}</bdi></p>}
           {open && <div className={styles.actions}>
@@ -219,7 +226,7 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
           </div>}
         </div>
       </section>}
-      {error && <p role="alert" className={styles.error}>{t(error)}</p>}
+      {error && <p role="alert" className={styles.error}>{error === 'foodyPilotVerifyError' ? message('VerifyError') : t(error)}</p>}
       {showOffer && <section className={styles.offer} aria-labelledby="foody-offer">
         <div className={styles.offerHead}>
           <p className={styles.kicker}>{offer.owner_selected ? t('foodyPlanSelected') : amended ? c.offer : t('foodyPilotOffer')}</p>
@@ -236,9 +243,9 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
           {offer.scope && <><p>{offer.scope.modules.map(id => view.onboarding?.catalog.products.find(p => p.id === id)?.name[locale] ?? id).join(', ')}</p>
             <ul>{Object.entries(offer.scope.seats).filter(([, n]) => n != null).map(([key, n]) => <li key={key}>{t('foodyLicence_' + key)} · {String(n)}</li>)}</ul></>}
         </div>}
-        <OfferDetails key={offer.id} offer={offer} publicTerms={view.onboarding?.mode === 'public'} label={c.details} />
+        <OfferDetails live={live} key={offer.id} offer={offer} publicTerms={view.onboarding?.mode === 'public'} label={c.details} />
         {!open && <>
-          {!view.checkout_enabled && <p className={styles.info}>{t('foodyPilotCheckoutDisabled')}</p>}
+          {!view.checkout_enabled && <p className={styles.info}>{message('CheckoutDisabled')}</p>}
           {view.checkout_enabled && !view.monthly_enabled && <p className={styles.info}>{t('foodyPilotMonthlyDisabled')}</p>}
           <form className={styles.checkout} onSubmit={event => { event.preventDefault(); void action('pay'); }}>
             <fieldset className={styles.choices} disabled={busy}>
@@ -256,7 +263,7 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
                   <span className={styles.hint}><bdi>{money(rate.net_minor)}</bdi> {t('foodyPilotNet')} + <bdi>{money(rate.vat_minor)}</bdi> {t('foodyPilotVAT')}</span>
                   {selectable && !upgrade && <span className={styles.optionNote}>{choice === 'monthly' && signupMinor > 0
                     ? (sameDayMonthly ? c.monthlyStandingOrderOnSignup : c.monthlyStandingOrder)
-                    : t(choice === 'monthly' ? 'foodyPilotMonthlyNote' : view.annual_renewal_enabled ? 'foodyPilotAnnualOptional' : 'foodyPilotAnnualNote')}</span>}
+                    : choice === 'monthly' ? message('MonthlyNote') : view.annual_renewal_enabled ? t('foodyPilotAnnualOptional') : message('AnnualNote')}</span>}
                 </Option>;
               })}
             </fieldset>
@@ -273,11 +280,12 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
                 <label><input type="checkbox" checked={accept} disabled={busy} onChange={e => setAccept(e.target.checked)} />{t('foodyPilotAccept')}</label>
                 {!freeUpgrade && (cycle === 'monthly' || view.annual_renewal_enabled) && <label>
                   <input type="checkbox" checked={renew} disabled={busy} onChange={e => setRenew(e.target.checked)} />
-                  {recurringSale && !upgrade ? (cycle === 'monthly' ? c.monthlySaleConsent : c.annualSaleConsent).replace('{amount}', money(price.total_minor))
+                  {recurringSale && !upgrade ? (cycle === 'monthly' ? c.monthlySaleConsent : c.annualSaleConsent).replace('{amount}', money(price.total_minor)) + (live ? '' : ' ' + c.earlyTest)
+                    : live ? message(cycle === 'monthly' ? 'UpgradeMonthly' : 'UpgradeAnnual').replace('{total}', money(price.total_minor))
                     : firstChargeOnSignup ? c.monthlyConsentOnSignup.replace('{amount}', money(price.total_minor))
                     : t(cycle === 'monthly' ? 'foodyPilotAuthorize' : 'foodyPilotAuthorizeAnnual').replace('{total}', money(price.total_minor))}
                 </label>}
-                <Button type="submit" disabled={busy || !accept || cycle === 'monthly' && !freeUpgrade && !renew}>{standingOrder ? c.validateMandate : t(freeUpgrade ? 'confirm' : 'foodyPilotPay')}</Button>
+                <Button type="submit" disabled={busy || !accept || cycle === 'monthly' && !freeUpgrade && !renew}>{standingOrder ? c.validateMandate : freeUpgrade ? t('confirm') : live ? message('Pay').replace('{total}', money(upgrade ? offer.upgrade_minor! : price.total_minor)) : t('foodyPilotPay')}</Button>
                 {!freeUpgrade && <small className={styles.secure}><LockKeyhole size={14} aria-hidden="true" />{c.payBy}</small>}
               </> : <p>{c.selectCycle}</p>}
             </aside>}
@@ -287,19 +295,19 @@ function PrivateBilling({ rid, initial, returnUnverified, onCompare }: { rid: nu
       {view.onboarding && <ModuleAccessSummary restaurantId={rid} onboarding={view.onboarding} />}
       {view.onboarding?.access.enforced && <SubscriptionAdditions rid={rid} view={view} onPrepared={next => { setView(next); reset(); }} />}
     </div>}
-    <ConfirmDialog open={confirmStop} title={stopLabel} description={scheduled ? c.cancelMandateHint : t('foodyPilotStopHint')} confirmLabel={stopLabel}
+    <ConfirmDialog open={confirmStop} title={stopLabel} description={scheduled ? c.cancelMandateHint : message('StopHint')} confirmLabel={stopLabel}
       cancelLabel={t('cancel')} onOpenChange={next => { if (!next) setConfirmStop(false); }} onConfirm={() => void action('stop')} />
   </div>;
 }
 
-function OfferDetails({ offer, publicTerms, label }: { offer: FoodyBillingOffer; publicTerms?: boolean; label: string }) {
+function OfferDetails({ offer, publicTerms, label, live }: { live: boolean; offer: FoodyBillingOffer; publicTerms?: boolean; label: string }) {
   const { t } = useI18n();
   return <details className={styles.disclosure}>
     <summary>{label}<ChevronDown size={16} aria-hidden="true" /></summary>
     <div className={styles.detailBody}>
       <p className={styles.hint}>{t('foodyPilotVersion').replace('{version}', String(offer.version))}</p>
       {offer.includes && <div><h3>{t('foodyPilotIncludes')}</h3><p dir="auto">{offer.includes}</p></div>}
-      {(publicTerms || offer.terms) && <div><h3>{t('foodyPilotTerms')}</h3><p dir="auto">{publicTerms ? t('foodyModulePublicTerms') : offer.terms}</p></div>}
+      {(publicTerms || offer.terms) && <div><h3>{t('foodyPilotTerms')}</h3><p dir="auto">{publicTerms ? t(live ? 'foodyLivePublicTerms' : 'foodyModulePublicTerms') : offer.terms}</p></div>}
     </div>
   </details>;
 }

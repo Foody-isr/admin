@@ -1,0 +1,61 @@
+{
+  "reviewedAt": "2026-12-31",
+  "files": [
+    {
+      "path": "src/lib/api.ts",
+      "baseSha256": "bbed5b299ab3f974353c00f7e4f829090f10608f25e45a6845e88c5ea54d9a11",
+      "sha256": "6a94209c070ca3bfb892199592d30f8fa4b766a6d27c17fa790c68b04cae36db",
+      "features": [
+        "customers-profiles",
+        "menu-creating-a-menu-item",
+        "menu-subgroups",
+        "menu-variants-and-sizes",
+        "payments-how-payments-work",
+        "delivery-zones",
+        "delivery-dispatch",
+        "device-kds",
+        "guest-ai-settings",
+        "pos-payments",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "orders-events",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability",
+        "email-templates",
+        "orders-managing-orders"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Only subscription checkout consent, environment selection and receipt status change. Staff order entry, selected stock series, restaurant payments and the other reviewed operations retain their existing requests and responses."
+    },
+    {
+      "path": "src/lib/i18n.tsx",
+      "baseSha256": "f36a6edb1d2dd26759dd021433291a907ba5874cf77ca34b336014f66eaa6982",
+      "sha256": "3c494fcd2a9fd46f045148a05e390bfa420c6217b9ef72c606e989fa2189ed20",
+      "features": [
+        "customers-profiles",
+        "menu-creating-a-menu-item",
+        "menu-menus-and-groups",
+        "menu-variants-and-sizes",
+        "delivery-zones",
+        "delivery-dispatch",
+        "google-account-setup",
+        "website-sections",
+        "website-journey",
+        "pos-behavior",
+        "device-kds",
+        "whatsapp",
+        "menu-product-photos",
+        "orders-internal-sumit-checkout",
+        "stancer-cash-guarantee",
+        "payments-transactions",
+        "customers-loyalty-program",
+        "kitchen-lot-traceability",
+        "email-templates"
+      ],
+      "disposition": "no-user-impact",
+      "reason": "Adds live subscription messages in French, Hebrew and English. Only billing screens reference the new strings. Existing labels in the other mapped features remain unchanged."
+    }
+  ]
+}
