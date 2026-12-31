@@ -11,7 +11,9 @@ import { useI18n } from '@/lib/i18n';
 
 const copy = {
   fr: {
+    live: 'Factures-reçus émises par Invoice4U via Verifone. Contactez Foody pour obtenir une copie.', external: 'Émise par Invoice4U', livePending: 'Numéro de facture en attente de confirmation par Verifone.', liveMail: 'Autoriser Verifone à envoyer les prochaines factures à l’adresse du compte propriétaire',
     nativePending: 'Facture demandée à Verifone. Le PDF sera disponible après vérification de l’original.',
+    liveMailOff: 'Seul le propriétaire principal avec une adresse e-mail valide peut activer l’envoi.',
     nativeMail: 'Transmettre la boîte de test à Verifone pour les factures des prochains paiements',
     title: 'Factures d’abonnement', sandbox: 'Documents de test Invoice4U · Sans valeur fiscale', month: 'Mois du paiement', number: 'Nº de facture', state: 'État du document',
     all: 'Tous', pending: 'En préparation', ready: 'Disponible', review: 'À vérifier par Foody', legacy: 'Paiement antérieur à l’archive',
@@ -23,7 +25,9 @@ const copy = {
     monthly: 'Mensuel', annual: 'Annuel', upgrade: 'Ajustement', reset: 'Effacer les filtres',
   },
   en: {
+    live: 'Invoice-receipts are issued by Invoice4U through Verifone. Contact Foody for a copy.', external: 'Issued by Invoice4U', livePending: 'Waiting for Verifone to confirm the invoice number.', liveMail: 'Allow Verifone to send future invoices to the owner account email',
     nativePending: 'Invoice requested from Verifone. The PDF will be available once the original has been verified.',
+    liveMailOff: 'Only the primary owner with a valid account email can enable delivery.',
     nativeMail: 'Share the test inbox with Verifone for invoices on future payments',
     title: 'Subscription invoices', sandbox: 'Invoice4U test documents · No fiscal value', month: 'Payment month', number: 'Invoice no.', state: 'Document status',
     all: 'All', pending: 'Preparing', ready: 'Available', review: 'Foody review needed', legacy: 'Payment predates archive',
@@ -35,7 +39,9 @@ const copy = {
     monthly: 'Monthly', annual: 'Annual', upgrade: 'Adjustment', reset: 'Clear filters',
   },
   he: {
+    live: 'חשבוניות מס וקבלות מופקות ב־Invoice4U באמצעות Verifone. לקבלת עותק פנו ל־Foody.', external: 'הופקה ב־Invoice4U', livePending: 'בהמתנה לאישור מספר החשבונית על ידי Verifone.', liveMail: 'אישור ל־Verifone לשלוח חשבוניות עתידיות לדוא״ל של חשבון הבעלים',
     nativePending: 'הוגשה בקשה לחשבונית דרך Verifone. קובץ ה־PDF יהיה זמין לאחר אימות מסמך המקור.',
+    liveMailOff: 'רק בעל החשבון הראשי עם כתובת דוא״ל תקינה יכול לאשר משלוח.',
     nativeMail: 'העברת כתובת תיבת הבדיקה ל־Verifone עבור חשבוניות של תשלומים עתידיים',
     title: 'חשבוניות המינוי', sandbox: 'מסמכי בדיקה של Invoice4U · ללא תוקף לצורכי מס', month: 'חודש התשלום', number: 'מספר חשבונית', state: 'מצב המסמך',
     all: 'הכול', pending: 'בהכנה', ready: 'זמין', review: 'נדרשת בדיקה של Foody', legacy: 'התשלום בוצע לפני פתיחת הארכיון',
@@ -127,9 +133,10 @@ export function SubscriptionDocuments({ rid, lastPayment }: { rid: number; lastP
       else { saveBlob(url, filename); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
     });
   }
+  const live = page?.environment === 'production';
   const activeFilters = [month, number, state].filter(Boolean).length;
   return <section id="documents" tabIndex={-1} aria-labelledby="billing-invoices" className={styles.panel}>
-    <header className={styles.invoiceHead}><div><h2 id="billing-invoices">{t.title}</h2><p className={styles.hint}>{t.sandbox}</p></div>
+    <header className={styles.invoiceHead}><div><h2 id="billing-invoices">{t.title}</h2><p className={styles.hint}>{page && (live ? t.live : t.sandbox)}</p></div>
       <Button size="sm" variant="secondary" aria-expanded={filtersOpen} aria-controls="invoice-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
         <ListFilter size={16} aria-hidden="true" />{c.filters}{activeFilters > 0 && <span>({activeFilters})</span>}
       </Button>
@@ -139,11 +146,11 @@ export function SubscriptionDocuments({ rid, lastPayment }: { rid: number; lastP
         <label>{t.month}<input className="mt-1 block w-full rounded-lg border bg-transparent p-2" type="month" value={month} onChange={e => filter(setMonth, e.target.value)} /></label>
         <label>{t.number}<input className="mt-1 block w-full rounded-lg border bg-transparent p-2" inputMode="numeric" dir="ltr" maxLength={18} value={number} onChange={e => filter(setNumber, e.target.value.replace(/\D/g, ''))} /></label>
         <label>{t.state}<select className="mt-1 block w-full rounded-lg border bg-[var(--surface)] p-2" value={state} onChange={e => filter(setState, e.target.value)}>
-          <option value="">{t.all}</option>{(['ready', 'pending', 'review', 'legacy'] as FoodyDocumentState[]).map(key => <option key={key} value={key}>{t[key]}</option>)}
+          <option value="">{t.all}</option>{((live ? ['external', 'pending', 'review'] : ['ready', 'pending', 'review', 'legacy']) as FoodyDocumentState[]).map(key => <option key={key} value={key}>{t[key]}</option>)}
         </select></label>
       </div>
       {(month || state || number) && <div className={styles.actions}>
-        {month && <Button variant="secondary" disabled={busy} onClick={() => file({ month }, 'Foody-Invoice4U-TEST-' + month + '.zip')}>{t.zip}</Button>}
+        {month && page?.environment === 'sandbox' && <Button variant="secondary" disabled={busy} onClick={() => file({ month }, 'Foody-Invoice4U-TEST-' + month + '.zip')}>{t.zip}</Button>}
         <Button variant="ghost" onClick={() => { setMonth(''); setNumber(''); setState(''); setPages([]); setNotice(''); }}>{t.reset}</Button>
       </div>}</div>
       {error ? <div role="alert">{t.failed} <Button variant="secondary" onClick={() => setRevision(n => n + 1)}>{t.retry}</Button></div> :
@@ -155,17 +162,17 @@ export function SubscriptionDocuments({ rid, lastPayment }: { rid: number; lastP
             <ul className={styles.ledger}>
               {page.documents.map(doc => {
                 const filename = 'Foody-Invoice4U-TEST-' + doc.number + '.pdf';
-                const ready = doc.issue_state === 'ready';
+                const ready = !live && doc.issue_state === 'ready';
                 return <li key={doc.payment_id}>
                   <div className={styles.ledgerRow}>
                     <div className={styles.invoiceIdentity}><FileText size={19} aria-hidden="true" /><div>
                       <strong dir="auto">{doc.title}{doc.number && <> · <bdi>#{doc.number}</bdi></>}</strong>
                       <p className={styles.hint}><bdi>{date(doc.paid_at)}</bdi> · {t[doc.kind === 'upgrade' ? 'upgrade' : doc.cycle]}</p>
                     </div></div>
-                    <span className={styles.invoiceStatus}><Badge tone={ready ? 'success' : doc.issue_state === 'review' ? 'warning' : 'neutral'}>{t[doc.issue_state]}</Badge></span>
+                    <span className={styles.invoiceStatus}><Badge tone={ready || doc.issue_state === 'external' ? 'success' : doc.issue_state === 'review' ? 'warning' : 'neutral'}>{t[doc.issue_state]}</Badge></span>
                     <strong className={styles.invoiceAmount}><bdi>{money(doc.price.total_minor)}</bdi> <small>{t.gross}</small></strong>
                   </div>
-                  {doc.verifone_invoice && doc.issue_state === 'pending' && <p className={styles.hint}>{t.nativePending}</p>}
+                  {doc.verifone_invoice && doc.issue_state === 'pending' && <p className={styles.hint}>{live ? t.livePending : t.nativePending}</p>}
                   <div className={styles.invoiceTools}>
                     <details className={styles.invoiceDetail}><summary>{c.detailsPayment}<ChevronDown size={14} aria-hidden="true" /></summary>
                       <dl className={styles.breakdown}>
@@ -193,7 +200,7 @@ export function SubscriptionDocuments({ rid, lastPayment }: { rid: number; lastP
           </div>
           <div className={styles.delivery}><Mail size={20} aria-hidden="true" /><div><h3>{c.email}</h3>
           {page.email_available ? <label className="flex items-center gap-2"><input type="checkbox" checked={page.email_enabled} disabled={busy}
-            onChange={e => { const enabled = e.target.checked; void action(async signal => { await setFoodyDocumentDelivery(rid, enabled); if (!signal.aborted) setRevision(n => n + 1); }); }} />{page.native_invoices ? t.nativeMail : t.mail}</label> : <p className="text-[var(--fg-muted)]">{t.mailOff}</p>}</div></div>
+            onChange={e => { const enabled = e.target.checked; void action(async signal => { await setFoodyDocumentDelivery(rid, enabled); if (!signal.aborted) setRevision(n => n + 1); }); }} />{live ? t.liveMail : page.native_invoices ? t.nativeMail : t.mail}</label> : <p className="text-[var(--fg-muted)]">{live ? t.liveMailOff : t.mailOff}</p>}</div></div>
         </>}
       {notice && <p role="status">{notice}</p>}
     </div>

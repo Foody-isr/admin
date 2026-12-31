@@ -22,8 +22,9 @@ export const portalCopy = {
     validateMandate: 'Valider le mandat avec Verifone',
     signupFee: 'Verifone prélève {amount} pour valider le mandat de test.',
     firstDebit: 'Premier prélèvement',
-    monthlySaleConsent: 'J’autorise Foody à débiter {amount} sur cette carte aujourd’hui puis chaque mois à la même date jusqu’à résiliation. Si cette date n’existe pas, le débit aura lieu le dernier jour du mois. En sandbox, Foody peut avancer le premier renouvellement pour un test.',
-    annualSaleConsent: 'J’autorise Foody à débiter {amount} aujourd’hui puis à utiliser cette carte tous les 12 mois à la date anniversaire jusqu’à résiliation. En sandbox, Foody peut avancer le premier renouvellement pour un test.',
+    earlyTest: 'En sandbox, Foody peut avancer le premier renouvellement pour un test.',
+    monthlySaleConsent: 'J’autorise Foody à débiter {amount} sur cette carte aujourd’hui puis chaque mois à la même date jusqu’à résiliation. Si cette date n’existe pas, le débit aura lieu le dernier jour du mois.',
+    annualSaleConsent: 'J’autorise Foody à débiter {amount} aujourd’hui puis à utiliser cette carte tous les 12 mois à la date anniversaire jusqu’à résiliation.',
     firstDebitMonthly: 'Foody prélèvera {amount} un mois après la validation, puis le montant mensuel convenu chaque mois.',
     firstDebitMonthlyOnSignup: 'Foody prélèvera {amount} le jour de la validation du mandat, puis chaque mois.',
     monthlyConsentOnSignup: 'J’autorise Foody à prélever {amount} en sandbox le jour de la validation du mandat, puis chaque mois. Foody peut tester le premier renouvellement avant son échéance.',
@@ -48,8 +49,9 @@ export const portalCopy = {
     validateMandate: 'Confirm mandate with Verifone',
     signupFee: 'Verifone charges {amount} to confirm the test mandate.',
     firstDebit: 'First charge',
-    monthlySaleConsent: 'I authorize Foody to charge this card {amount} today and on the same date each month until I cancel. If that date does not exist, the charge falls on the last day of the month. In the sandbox, Foody may test the first renewal early.',
-    annualSaleConsent: 'I authorize Foody to charge {amount} today and use this card every 12 months on the anniversary until I cancel. In the sandbox, Foody may test the first renewal early.',
+    earlyTest: 'In the sandbox, Foody may test the first renewal early.',
+    monthlySaleConsent: 'I authorize Foody to charge this card {amount} today and on the same date each month until I cancel. If that date does not exist, the charge falls on the last day of the month.',
+    annualSaleConsent: 'I authorize Foody to charge {amount} today and use this card every 12 months on the anniversary until I cancel.',
     firstDebitMonthly: 'Foody will charge {amount} one month after confirmation, then the agreed monthly amount each month.',
     firstDebitMonthlyOnSignup: 'Foody will charge {amount} on the day the mandate is confirmed, then every month.',
     monthlyConsentOnSignup: 'I authorize Foody to charge {amount} in sandbox on the day the mandate is confirmed, then every month. Foody can test the first renewal before its due date.',
@@ -74,8 +76,9 @@ export const portalCopy = {
     validateMandate: 'אישור הוראת קבע ב־Verifone',
     signupFee: 'Verifone מחייבת {amount} כדי לאשר את הוראת הקבע בסביבת הבדיקות.',
     firstDebit: 'חיוב ראשון',
-    monthlySaleConsent: 'אני מאשר/ת ל־Foody לחייב את הכרטיס בסך {amount} היום ובאותו תאריך בכל חודש עד לביטול. אם התאריך אינו קיים בחודש מסוים, החיוב יתבצע ביום האחרון בחודש. בסביבת הבדיקות Foody יכולה להקדים את החידוש הראשון לצורך בדיקה.',
-    annualSaleConsent: 'אני מאשר/ת ל־Foody לחייב את הכרטיס בסך {amount} היום ובאותו תאריך כל 12 חודשים עד לביטול. בסביבת הבדיקות Foody יכולה להקדים את החידוש הראשון לצורך בדיקה.',
+    earlyTest: 'בסביבת הבדיקות Foody יכולה להקדים את החידוש הראשון לצורך בדיקה.',
+    monthlySaleConsent: 'אני מאשר/ת ל־Foody לחייב את הכרטיס בסך {amount} היום ובאותו תאריך בכל חודש עד לביטול. אם התאריך אינו קיים בחודש מסוים, החיוב יתבצע ביום האחרון בחודש.',
+    annualSaleConsent: 'אני מאשר/ת ל־Foody לחייב את הכרטיס בסך {amount} היום ובאותו תאריך כל 12 חודשים עד לביטול.',
     firstDebitMonthly: 'Foody תחייב {amount} חודש לאחר האישור, ובהמשך את הסכום החודשי המוסכם בכל חודש.',
     firstDebitMonthlyOnSignup: 'Foody תחייב {amount} ביום אישור הוראת הקבע, ולאחר מכן בכל חודש.',
     monthlyConsentOnSignup: 'אני מאשר/ת ל־Foody לחייב {amount} בסביבת הבדיקות ביום אישור הוראת הקבע, ולאחר מכן בכל חודש. ניתן להקדים את חיוב הבדיקה של החידוש הראשון.',
@@ -114,10 +117,10 @@ export function useBillingSection() {
 }
 
 /** Provides direct links to the owner's agreement, invoice archive and usage. */
-export function BillingHeader({ section, showUsage = true }: { section: ReturnType<typeof locationSection>; showUsage?: boolean }) {
+export function BillingHeader({ section, live, showUsage = true }: { live: boolean; section: ReturnType<typeof locationSection>; showUsage?: boolean }) {
   const { t, locale } = useI18n();
   return <>
-    <PageHead className={styles.header} title={t('billing')} actions={<Badge tone="warning" dot>{t('foodyPilotSandbox')}</Badge>} />
+    <PageHead className={styles.header} title={t('billing')} actions={<Badge tone={live ? 'success' : 'warning'} dot>{t(live ? 'foodyLive' : 'foodyPilotSandbox')}</Badge>} />
     <nav className={styles.nav} aria-label={t('billing')}>
       {links.filter(([id]) => showUsage || id !== 'usage').map(([id, Icon]) => <a key={id} href={'#' + id} aria-current={section === id ? 'page' : undefined}>
         <Icon size={17} aria-hidden="true" />{portalCopy[locale][id]}

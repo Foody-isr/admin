@@ -12094,6 +12094,7 @@ export type FoodyBillingOnboarding = {
   catalog: FoodyCommercialCatalog;
 };
 export type FoodyBillingView = {
+  environment?: 'sandbox' | 'production';
   plan_catalog?: FoodyCommercialCatalog;
   lifecycle?: {state: 'available'|'paid'|'trial'|'expired'; trial_end?: string};
   offer: FoodyBillingOffer | null;
@@ -12123,7 +12124,7 @@ function foodyBillingPath(restaurantId: number) {
   return '/api/v1/restaurants/' + restaurantId + '/foody-billing';
 }
 
-export type FoodyDocumentState = 'pending' | 'ready' | 'review' | 'legacy';
+export type FoodyDocumentState = 'external' | 'pending' | 'ready' | 'review' | 'legacy';
 export interface FoodySubscriptionDocument {
   payment_id: number; title: string; cycle: FoodyBillingCycle; kind: 'checkout' | 'upgrade' | 'renewal';
   paid_at: string; period_start: string; period_end?: string;
@@ -12132,7 +12133,7 @@ export interface FoodySubscriptionDocument {
   verifone_invoice?: boolean; resend_available?: boolean;
 }
 export interface FoodyDocumentPage {
-  documents: FoodySubscriptionDocument[]; has_more: boolean; environment: 'sandbox';
+  documents: FoodySubscriptionDocument[]; has_more: boolean; environment: 'sandbox' | 'production';
   issuer_configured: boolean; email_available: boolean; email_enabled: boolean;
   native_invoices?: boolean; archive_connected?: boolean;
 }
@@ -12182,7 +12183,7 @@ export function selectFoodyPublicPlan(rid: number, input: {
 /** Authorize a specific offer version and ask for the hosted checkout URL. */
 export function startFoodyBillingCheckout(rid: number, input: {
   offer_id: number; cycle: FoodyBillingCycle; accept_terms: true; accept_renewal: boolean; accept_standing_order?: true;
-  accept_first_charge_on_signup?: true; accept_recurring_sale?: true; locale: string;
+  accept_first_charge_on_signup?: true; accept_recurring_sale?: true; accept_live_payment?: true; locale: string;
 }): Promise<{ checkout_url: string }> {
   return apiFetch(foodyBillingPath(rid) + '/checkout', rid, { method: 'POST', body: JSON.stringify(input) });
 }

@@ -551,9 +551,20 @@ date, or `FOODY_HEADER_CHOICES=scheduled-pickup` to allow only time selection.
 
 ### Billing (`/[restaurantId]/billing`)
 
+With API migration 401, eligible owners see **Live payments** on production.
+They can review a published plan, modules or their private offer. Checkout
+requires explicit live payment consent. The Verifone hosted page collects
+the gross amount, and the API verifies capture before granting paid rights.
+Monthly plans require automatic renewal. Annual prepayment can be one-off.
+Owners can stop renewal while retaining the paid period. The Invoices tab
+shows native Invoice4U status and number. The primary owner can opt in to
+sharing their account email with Verifone for future invoices. A change
+of address or owner requires new consent. Production originals remain
+with the issuer. The CST restaurant keeps the test workflow.
+
 For a Foody CST offer with `recurring_sale_enabled`, show the gross amount due today. Collect explicit recurring sale consent for monthly or renewable annual purchases. Annual prepayment without renewal stays available. A resumed checkout uses the original payment's `recurring_sale` value. The server verifies the payment and schedules the next debit on the local anniversary. If the period is paid and renewal is off, show that status and the paid-through date. Existing standing orders keep their own schedule and controls. Coordinate this screen with API migration 383.
 
-Self-service subscription management:
+Legacy self-service subscription management applies to accounts outside the modular portal.
 
 **Subscription status card:**
 - Current plan (Starter / Premium / Enterprise) and status badge (Free Trial / Active / Past Due / Deactivated / Cancelled)
@@ -1760,7 +1771,7 @@ The restaurant Transactions destination requires payments.view or payments.manag
 
 Compatible API migration 288 adds an independent Products already prepared counter and receiving-date validity in a saved article’s Stock & availability section. Apply saves only that counter with its current revision; conflicts retain input and require Reload current stock. Delivery zones advertise order-deadline support before exposing day-offset/time controls. Empty/default policies retain existing behavior. These settings are restaurant-owned and do not configure Lovely or other tenants automatically.
 
-## Versioned plans and licence quotas (development)
+## Versioned plans and licence quotas (production and development)
 
 The matching migration 320/API provides editable public modules, composed plans,
 prices and categorized capabilities. Backoffice publishes a revision; Landing

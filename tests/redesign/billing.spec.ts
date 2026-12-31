@@ -542,3 +542,106 @@ test('an expired trial can review a public plan and read invoices before checkou
   expect(requests).toEqual(['/api/v1/restaurants/1/foody-billing/select-plan']);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('live Foody subscription requires real consent, rejects CST redirects and shows the native receipt', async ({ page }) => {
+  await install(page);
+  const offer = {
+    id: 9, version: 1, title: 'Foody Démo', includes: 'Logiciel Foody', terms: 'Abonnement Foody',
+    start_date: '2026-11-09', monthly: { net_minor: 10000, vat_minor: 1800, total_minor: 11800 },
+    annual: { net_minor: 110000, vat_minor: 19800, total_minor: 129800 },
+  };
+  const view = {
+    environment: 'production', offer, agreement: null, payment: null, accepted_offer: null,
+    recurring_sale_enabled: true, checkout_enabled: true, monthly_enabled: true,
+    annual_renewal_enabled: true, due: true, can_resume: false,
+  };
+  const live = 'https://emea.gsc.verifone.cloud/v2/checkout/40000000-0000-4000-8000-000000000001/view';
+  const calls: unknown[] = [];
+  await page.route('**/api/v1/restaurants/1/foody-billing**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/usage')) return route.fulfill({ json: { observed: {}, complete: true } });
+    if (path.endsWith('/documents')) return route.fulfill({ json: {
+      environment: 'production', issuer_configured: true, native_invoices: true, email_available: true,
+      documents: [{ payment_id: 9, kind: 'checkout', cycle: 'monthly', title: offer.title, price: offer.monthly,
+        paid_at: '2026-12-30T10:00:00Z', period_start: '2026-12-30T10:00:00Z', number: 1234, issue_state: 'external', mail_state: 'off' }],
+    } });
+    if (path.endsWith('/checkout')) {
+      calls.push(route.request().postDataJSON());
+      return route.fulfill({ json: { checkout_url: calls.length === 1 ? 'https://cst.checkout.vficloud.net/test' : live } });
+    }
+    return route.fulfill({ json: view });
+  });
+  await page.route(live, route => route.fulfill({ body: 'Synthetic hosted checkout' }));
+  await page.goto('/1/billing');
+  await expect(page.getByText('Paiements réels', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Factures', exact: true }).click();
+  await expect(page.getByRole('listitem').getByText('Émise par Invoice4U')).toBeVisible();
+  await expect(page.getByText(/#1234/)).toBeVisible();
+  await page.getByRole('link', { name: 'Abonnement', exact: true }).click();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await page.getByRole('radio', { name: /^Mensuel/ }).check();
+    const submit = page.getByRole('button', { name: /^Payer 118,00.*Verifone/ });
+    await page.getByRole('checkbox', { name: /J’accepte cette version/ }).check();
+    await expect(submit).toBeDisabled();
+    await page.getByRole('checkbox', { name: /J’autorise Foody/ }).check();
+    await expect(page.locator('main')).not.toContainText(/sandbox|paiement de test/i);
+    await submit.click();
+    if (!attempt) await expect(page.getByText(/Impossible d’ouvrir le paiement/)).toBeVisible();
+  }
+  await expect(page.getByText('Synthetic hosted checkout')).toBeVisible();
+  expect(calls).toHaveLength(2);
+  expect(calls[1]).toMatchObject({ offer_id: 9, cycle: 'monthly', accept_terms: true, accept_live_payment: true, accept_recurring_sale: true, accept_renewal: true });
+});
+
+test('a live owner chooses a public plan and pays for one year on mobile without a mandate', async ({ page }) => {
+  await install(page, { locale: 'en' });
+  await page.setViewportSize({ width: 375, height: 844 });
+  const checkout = 'https://emea.checkout.verifone.cloud/v2/checkout/40000000-0000-4000-8000-000000000002/view';
+  const initial = { environment: 'production', offer: null, plan_catalog: publicPlanCatalog,
+    checkout_enabled: true, monthly_enabled: true, annual_renewal_enabled: true, recurring_sale_enabled: true,
+    lifecycle: { state: 'available' }, due: true };
+  const offer = { id: 17, version: 1, title: 'Studio', owner_selected: true, includes: 'Online',
+    terms: 'Subscription', start_date: '2026-11-01', monthly: { net_minor: 55000, vat_minor: 9900, total_minor: 64900 },
+    annual: { net_minor: 605000, vat_minor: 108900, total_minor: 713900 } };
+  const payment = { id: 38, offer_id: 17, cycle: 'annual', amount_minor: 713900, kind: 'checkout' };
+  const writes: string[] = [];
+  await page.route('**/api/v1/restaurants/1/foody-billing**', async route => {
+    const request = route.request(), action = new URL(request.url()).pathname.split('/').pop()!;
+    if (request.method() === 'POST') writes.push(action);
+    switch (action) {
+      case 'select-plan':
+        expect(request.postDataJSON()).toMatchObject({ plan_id: 'studio', catalog_version: 'catalog-4' });
+        return route.fulfill({ json: { ...initial, offer } });
+      case 'checkout': {
+        const input = request.postDataJSON();
+        expect(input).toMatchObject({ offer_id: 17, cycle: 'annual', accept_terms: true, accept_live_payment: true, accept_renewal: false });
+        expect(input.accept_recurring_sale).toBeFalsy();
+        return route.fulfill({ json: { checkout_url: checkout } });
+      }
+      case 'usage': return route.fulfill({ json: { observed: {}, complete: true } });
+      case 'reconcile':
+        return route.fulfill({ json: { ...initial, offer, accepted_offer: offer, due: false,
+          agreement: { offer_id: 17, cycle: 'annual', period_end: '2030-11-01T09:00:00Z', renews: false },
+          payment: { ...payment, status: 'paid' } } });
+      default: return route.fulfill({ json: writes.includes('checkout')
+        ? { ...initial, offer, payment: { ...payment, status: 'pending' } } : initial });
+    }
+  });
+  await page.route(checkout, route => route.fulfill({ body: 'Simulated annual payment' }));
+  await page.goto('/1/billing');
+  await expect(page.getByText('Live payments', { exact: true })).toBeVisible();
+  await page.getByRole('radio', { name: /Studio/ }).check();
+  await page.getByRole('button', { name: 'Review subscription' }).click();
+  await page.getByRole('radio', { name: /^Annual/ }).check();
+  await expect(page.getByRole('checkbox', { name: /I authorize Foody/ })).not.toBeChecked();
+  await page.getByRole('checkbox', { name: /I accept this version/ }).check();
+  await expect(page.locator('main')).not.toContainText(/sandbox|test payment/i);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: /^Pay .*with Verifone/ }).click();
+  await expect(page.getByText('Simulated annual payment')).toBeVisible();
+  await page.goto('/1/billing?foody_billing_return=1');
+  await expect(page.getByText(/Payment confirmed/)).toBeVisible();
+  await expect(page).toHaveURL(/\/1\/billing$/);
+  await expect(page.getByText('Stop automatic renewal')).toHaveCount(0);
+  expect(writes).toEqual(['select-plan', 'checkout', 'reconcile']);
+});

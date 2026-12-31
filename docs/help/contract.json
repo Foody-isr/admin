@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "caad06ca625b983f4f629a26f436f0331f25f237",
-  "documentationRevision": "3151216ea7ee1f05746b94bbf74bdd147963cb387365088764245efb52c65867",
+  "documentationRef": "dc7e3aafc5c739b23bbf925fb1200d4fc9cadd7e",
+  "documentationRevision": "b0c4f2844c8035d3ede63ba8340f01023a1fa9e2d9422b87b0fe363b44ee410a",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -12,15 +12,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/getting-started/first-login.mdx",
-          "sha256": "ab9504b68a0f3b76b2516707442e9369ef32a21de74f8ae0839a8e3d3fb82412"
+          "sha256": "7e997d470c30dded3582316133473fd2e17d2be39ae887b5d219cd767f7dc3cc"
         },
         "fr": {
           "path": "src/content/help/fr/getting-started/first-login.mdx",
-          "sha256": "765185ff5d2cc9e7040f2493a4c5d483de9e0c6a820aa907671bc888a7677084"
+          "sha256": "98ec1c61ae59ecb09a480147bcefe1a77e27c3b279189caf854035fe0b146924"
         },
         "he": {
           "path": "src/content/help/he/getting-started/first-login.mdx",
-          "sha256": "ea7f2ce8fb7d8d85245397401e8252b4dcd17a88c2785a6f23f881a1298ccb7a"
+          "sha256": "6130c14dfb00f0fe53675f939efb4eb17ebbf86b7ad1225f302982634aea00b1"
         }
       }
     },
@@ -88,15 +88,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/staff/devices-and-shifts.mdx",
-          "sha256": "a9382a7683c3819fad11d606bfc8bd0dfbcbe2bc7100988b0e83e5f871680cec"
+          "sha256": "6db2bdd44dd68213b1bc723d19702789b529c0a32226ebdc8f83ad227411bd7b"
         },
         "fr": {
           "path": "src/content/help/fr/staff/devices-and-shifts.mdx",
-          "sha256": "26e4541440e8c21415902f056331773b7ecc63e040870884b18c406e5be42b8d"
+          "sha256": "eed15fd67970ab0cba220f057cc3b6b436cbddb74e9dd3da0cf1402cf98d8562"
         },
         "he": {
           "path": "src/content/help/he/staff/devices-and-shifts.mdx",
-          "sha256": "d161b742c2c9dd2330cbb16d9a4004fe9a239d912eed2a2117a4a05534593304"
+          "sha256": "5529e5c4300d8b035c8ac4d2e3fb8f34725d0711f102638f61e5c6b1c1ae6ce9"
         }
       }
     },
@@ -145,15 +145,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/subscription.mdx",
-          "sha256": "387afb1c2193683b54befb9fb3d838e2ee49d3ffe1b430e179236c534c92bfea"
+          "sha256": "c8b336c1209171fbd328e9300b5b9e02e9eb74dbb0be567c8a663e345bb81cd4"
         },
         "fr": {
           "path": "src/content/help/fr/account/subscription.mdx",
-          "sha256": "8dd1b266caec919d581f48d40f60bb2092f226164e884870147a0e57d501cfca"
+          "sha256": "f03ad4fb6f058f0b5c4e76c6dc8f846bfe51dbf4aa35a4f41f3e86576f66201b"
         },
         "he": {
           "path": "src/content/help/he/account/subscription.mdx",
-          "sha256": "f1994630af928c63df50cb389ef47554e018c9e5b769d27a8d345dcee897fbef"
+          "sha256": "c444606afa13fa8026a882078ed2db3d6011133c5d4837a489f90b699bbcf309"
         }
       }
     },
@@ -164,15 +164,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/foody-billing-sandbox.md",
-          "sha256": "0034d7dab64108f325877418c3c86d42c6c90ac1853d0614c56d426f810a9846"
+          "sha256": "04e0c45aaba8ee5e1401b3a1de088c14c2e01ca680b05d72a608ff40a883b922"
         },
         "fr": {
           "path": "docs/help/internal/fr/foody-billing-sandbox.md",
-          "sha256": "ba544e3958a3f41de0effa71f129439d31d9e52407043ace221b682dd2c36e50"
+          "sha256": "b34514bb474dc1a0a3ffafb1e8121689bab5ad77ab62953ddab69e54cdd88ef1"
         },
         "he": {
           "path": "docs/help/internal/he/foody-billing-sandbox.md",
-          "sha256": "95b8a69a1cb10dd603e63ea201c04c586f77a744a28db4e35bb23b05ac9c698b"
+          "sha256": "5b61862e27b98ebc1cc9afb5b44edae1aa042dcb23383f9fa16b17e9c03537df"
         }
       }
     },
@@ -1114,15 +1114,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/website-qr/order-page.mdx",
-          "sha256": "d93d98a5bc8fb01998b463bb525968ada357824952ce6a8e4ef0d48a48d4f6bf"
+          "sha256": "7628267fba4a96cb75fc6d5f265360a9dd4914184c356a1b04986240aa0c3c05"
         },
         "fr": {
           "path": "src/content/help/fr/website-qr/order-page.mdx",
-          "sha256": "2938157fb4cf32ae9b50d3c14de6915f3771cc81bd318982dab9e8119b60b3f8"
+          "sha256": "7046b8fb305ecd79c074fd6ea4e0a5661769b2337f847727dfa54131c9baf3bc"
         },
         "he": {
           "path": "src/content/help/he/website-qr/order-page.mdx",
-          "sha256": "c1860bfe7ba65b38cc577ac948357ce615f63af30163301422a78a44fc04f2aa"
+          "sha256": "e85d462f518fe9c975597e40dd5e772661a4efc3c4f77a2fca77a9d405c77903"
         }
       }
     },
@@ -1760,15 +1760,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/guest/online-ordering.mdx",
-          "sha256": "4d7b400f6949ef750e809a55772407fba07049e919499222b03909c541a443f3"
+          "sha256": "56531a158a986e94c154859b8d5a11a69c9cd103104cf8a736275e96c04329dd"
         },
         "fr": {
           "path": "src/content/help/fr/guest/online-ordering.mdx",
-          "sha256": "92b3659af08e33460c9d9e9dd964fc49c1996c1e1dc09b3c1893e365bcf4d724"
+          "sha256": "85086e6f0bcf630f9cdf1685e92e74973b94684c9e5102c2ac04e879ee98f8cd"
         },
         "he": {
           "path": "src/content/help/he/guest/online-ordering.mdx",
-          "sha256": "39f81200ef007303065add7361356a065385216f31865e3e9d1dc8bfa21e35f1"
+          "sha256": "2c1b5676700637af44d185716078af274528bf86eb3a82521e76d450fbfe576f"
         }
       }
     },
@@ -1893,15 +1893,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/restaurant-onboarding.md",
-          "sha256": "3d229929ea86cf0f09b96f40aaa870e7ee88104ac07bf16798902b10111e5493"
+          "sha256": "74e1a2415dfd625ab211d6884d8f3a073d1c6088da99e0e4d1e71cbee0f946b4"
         },
         "fr": {
           "path": "docs/help/internal/fr/restaurant-onboarding.md",
-          "sha256": "88849cf3449aaf03a720da7f3797e0534f59fdcb0843c492ef25670131a302c6"
+          "sha256": "47aacbd610d79c96024869c81ae5438b954c11d7b554a1dffdc75122be61e40a"
         },
         "he": {
           "path": "docs/help/internal/he/restaurant-onboarding.md",
-          "sha256": "3d4f6805e46294f0dc7843b3e9b2209e122f2700a70be8e5c743541ad5f4a91a"
+          "sha256": "d9bc5fa2fe27034fa174e1ecdf974d2bb6f7de49f29fb6da82fe8822bd0b876d"
         }
       }
     },
@@ -1912,15 +1912,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/features-and-payments.md",
-          "sha256": "b8d89e5f783492147c29ac3316a97e00749079dbcff3b6c67057fda0fe0d8726"
+          "sha256": "cba17e99922ca5f947e44436964b0ecb826649e669671b61026e39f034872385"
         },
         "fr": {
           "path": "docs/help/internal/fr/features-and-payments.md",
-          "sha256": "2601c2d39c4b7f82b53a572b909d81879188454425dda521cc4c0b12c48004e8"
+          "sha256": "4f00a4714251a6623ee6b9d89f9475b2530c11cddb13904cdfcd8ab7c47d35ea"
         },
         "he": {
           "path": "docs/help/internal/he/features-and-payments.md",
-          "sha256": "873f3043c055712bf82f64fb428de9a4e9d991ddcae6074be32c7007870d3bdc"
+          "sha256": "2a09ecd663e7b8970a611a21b5500768a084dfe356807aa461bde34db1b51968"
         }
       }
     },
@@ -2494,7 +2494,7 @@
       ]
     },
     "src/app/[restaurantId]/billing/BillingPortal.tsx": {
-      "sha256": "13453bb1d6ca763d6a21da34c9f9f0567639e6ac1d15421553f055ac313e09c0",
+      "sha256": "b57fdc6105b3dff89610bbfb7950510649fed5f0a4cb62f007c91e0b2c94d425",
       "features": [
         "foody-billing-sandbox"
       ]
@@ -2506,7 +2506,7 @@
       ]
     },
     "src/app/[restaurantId]/billing/PrivateBilling.tsx": {
-      "sha256": "cda16e75a8c6288bb6c3aa22035ef432dc6b078084b2a81a0cb8c398cc7880b8",
+      "sha256": "b6099494a0dba10a8212956c3dfca29f8281b2fde4c3a3373bf7fcbbc95f956a",
       "features": [
         "foody-billing-sandbox"
       ]
@@ -2518,7 +2518,7 @@
       ]
     },
     "src/app/[restaurantId]/billing/SubscriptionDocuments.tsx": {
-      "sha256": "bb327a54e0e30b44a38bc0e1c1b2f4fbdbcc83b3125b607639bb98518da36382",
+      "sha256": "9066c79b12b9dd976b101431847f3e1aa2912d6eefc24d05332dc3355cee8d63",
       "features": [
         "foody-billing-sandbox"
       ]
@@ -7382,7 +7382,7 @@
       ]
     },
     "src/lib/api.ts": {
-      "sha256": "bbed5b299ab3f974353c00f7e4f829090f10608f25e45a6845e88c5ea54d9a11",
+      "sha256": "6a94209c070ca3bfb892199592d30f8fa4b766a6d27c17fa790c68b04cae36db",
       "features": [
         "customers-profiles",
         "menu-creating-a-menu-item",
@@ -7625,7 +7625,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "f36a6edb1d2dd26759dd021433291a907ba5874cf77ca34b336014f66eaa6982",
+      "sha256": "3c494fcd2a9fd46f045148a05e390bfa420c6217b9ef72c606e989fa2189ed20",
       "features": [
         "account-access",
         "customers-profiles",
@@ -9228,7 +9228,6 @@
       "labels": [
         "billing",
         "foodyPilotGross",
-        "foodyPilotSandbox",
         "subscription"
       ],
       "actions": []
@@ -9277,11 +9276,12 @@
       "labels": [
         "billingLoadError",
         "cancel",
+        "confirm",
         "foodyLicence_",
-        "foodyModulePublicTerms",
         "foodyPilotAccept",
+        "foodyPilotAnnualOptional",
         "foodyPilotAvailable",
-        "foodyPilotCheckoutDisabled",
+        "foodyPilotCardVerified",
         "foodyPilotChoose",
         "foodyPilotGross",
         "foodyPilotIncludes",
@@ -9289,15 +9289,13 @@
         "foodyPilotNet",
         "foodyPilotNoRenewal",
         "foodyPilotOffer",
-        "foodyPilotPaidUntil",
+        "foodyPilotPay",
         "foodyPilotPayRegistered",
         "foodyPilotQuoteUntil",
         "foodyPilotRef",
         "foodyPilotRegistrationAmount",
         "foodyPilotResume",
-        "foodyPilotStatus_paid",
         "foodyPilotStop",
-        "foodyPilotStopHint",
         "foodyPilotTerms",
         "foodyPilotUsage",
         "foodyPilotUsageHint",
