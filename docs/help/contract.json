@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "service": "foodyadmin",
   "documentationRepository": "Foody-isr/landing",
-  "documentationRef": "dc7e3aafc5c739b23bbf925fb1200d4fc9cadd7e",
-  "documentationRevision": "b0c4f2844c8035d3ede63ba8340f01023a1fa9e2d9422b87b0fe363b44ee410a",
+  "documentationRef": "2f980a1fc38ebfe5bc90dc050386724baa093ccf",
+  "documentationRevision": "0553ecf1b7af1683b7db6c0b05f0aa32e13eb5555003d21d707d29ba0b91e045",
   "articles": {
     "getting-started/first-login": {
       "feature": "account-access",
@@ -145,15 +145,15 @@
       "translations": {
         "en": {
           "path": "src/content/help/en/account/subscription.mdx",
-          "sha256": "c8b336c1209171fbd328e9300b5b9e02e9eb74dbb0be567c8a663e345bb81cd4"
+          "sha256": "e11a19d648fe2d7dbb13d3c5d91d3d5f435d16dcb4b02ce8c1a300aaebbf1d68"
         },
         "fr": {
           "path": "src/content/help/fr/account/subscription.mdx",
-          "sha256": "f03ad4fb6f058f0b5c4e76c6dc8f846bfe51dbf4aa35a4f41f3e86576f66201b"
+          "sha256": "8e1c24d87cebdbb7ed4360d228a09f4a1ba8a84757182625acc1a7164de8f9e9"
         },
         "he": {
           "path": "src/content/help/he/account/subscription.mdx",
-          "sha256": "c444606afa13fa8026a882078ed2db3d6011133c5d4837a489f90b699bbcf309"
+          "sha256": "0bb9f9676766724464b9cee67c649dd5c50f2e4e2e3b0185d11394d981587146"
         }
       }
     },
@@ -164,15 +164,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/foody-billing-sandbox.md",
-          "sha256": "04e0c45aaba8ee5e1401b3a1de088c14c2e01ca680b05d72a608ff40a883b922"
+          "sha256": "6d43ec61cf7184bb57c890f8e443d9a806835bd199d5652c299fb83e80bb7526"
         },
         "fr": {
           "path": "docs/help/internal/fr/foody-billing-sandbox.md",
-          "sha256": "b34514bb474dc1a0a3ffafb1e8121689bab5ad77ab62953ddab69e54cdd88ef1"
+          "sha256": "93d9ffc21c3093fe3fc288572956b7e6038315572801df4884485e652341ec35"
         },
         "he": {
           "path": "docs/help/internal/he/foody-billing-sandbox.md",
-          "sha256": "5b61862e27b98ebc1cc9afb5b44edae1aa042dcb23383f9fa16b17e9c03537df"
+          "sha256": "b46a861a3f1cea61cc7d5bfd20e15234047a5d022ed2e768a9d9500e5a97b51d"
         }
       }
     },
@@ -1912,15 +1912,15 @@
       "translations": {
         "en": {
           "path": "docs/help/internal/en/features-and-payments.md",
-          "sha256": "cba17e99922ca5f947e44436964b0ecb826649e669671b61026e39f034872385"
+          "sha256": "cb4e3fb99ab162a1a35f77461f171a142a60dc7d7bb71aad31c95187075ed45f"
         },
         "fr": {
           "path": "docs/help/internal/fr/features-and-payments.md",
-          "sha256": "4f00a4714251a6623ee6b9d89f9475b2530c11cddb13904cdfcd8ab7c47d35ea"
+          "sha256": "38b25855654dad828e8f561b8d9b9a93abcaa58b2923bbc99e6b7c6db4967d1a"
         },
         "he": {
           "path": "docs/help/internal/he/features-and-payments.md",
-          "sha256": "2a09ecd663e7b8970a611a21b5500768a084dfe356807aa461bde34db1b51968"
+          "sha256": "58f1b7ade4f3be665eb265d2c76aff5e49a01319650e4f9fd3c3b42a97c6d4a5"
         }
       }
     },
@@ -2506,7 +2506,7 @@
       ]
     },
     "src/app/[restaurantId]/billing/PrivateBilling.tsx": {
-      "sha256": "b6099494a0dba10a8212956c3dfca29f8281b2fde4c3a3373bf7fcbbc95f956a",
+      "sha256": "4f26310699d72a9bc01864359e3fa9775daa3cc000df3e11b1935504a72158ee",
       "features": [
         "foody-billing-sandbox"
       ]
@@ -7625,7 +7625,7 @@
       ]
     },
     "src/lib/i18n.tsx": {
-      "sha256": "3c494fcd2a9fd46f045148a05e390bfa420c6217b9ef72c606e989fa2189ed20",
+      "sha256": "d9f19550d5c27cb2debeb926dcae01ab4beffcb3c6f408dce8e15775b3e4c83f",
       "features": [
         "account-access",
         "customers-profiles",
@@ -9274,9 +9274,13 @@
         "foody-billing-sandbox"
       ],
       "labels": [
+        "billing",
         "billingLoadError",
+        "billingOwnerAccess",
+        "billingOwnerAccessHint",
         "cancel",
         "confirm",
+        "copyLink",
         "foodyLicence_",
         "foodyPilotAccept",
         "foodyPilotAnnualOptional",
@@ -9309,6 +9313,7 @@
         "foodyUpgradeDueNow",
         "foodyUpgradePeriod",
         "foodyUpgradeReviewHint",
+        "linkCopied",
         "loading",
         "retry"
       ],

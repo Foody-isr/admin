@@ -551,6 +551,12 @@ date, or `FOODY_HEADER_CHOICES=scheduled-pickup` to allow only time selection.
 
 ### Billing (`/[restaurantId]/billing`)
 
+A forbidden owner billing read displays the owner sign-in notice and a
+copyable link to the restaurant's billing page. The link excludes gateway
+return parameters and fragments. Only a missing Foody billing resource
+uses the legacy subscription view. Support sessions keep their existing
+permissions.
+
 With API migration 401, eligible owners see **Live payments** on production.
 They can review a published plan, modules or their private offer. Checkout
 requires explicit live payment consent. The Verifone hosted page collects

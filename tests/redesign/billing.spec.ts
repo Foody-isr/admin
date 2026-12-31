@@ -645,3 +645,28 @@ test('a live owner chooses a public plan and pays for one year on mobile without
   await expect(page.getByText('Stop automatic renewal')).toHaveCount(0);
   expect(writes).toEqual(['select-plan', 'checkout', 'reconcile']);
 });
+
+test('a Backoffice link does not grant owner access or fall through to a missing legacy subscription', async ({ page, context }) => {
+  await install(page, { accountRole: 'superadmin', scopedRole: 'Super Admin' });
+  await page.route('**/api/v1/platform-support/session', route => route.fulfill({ json: {
+    session: { id: 'visit-1', restaurant_id: 1, ticket: 'SUP-1', expires_at: new Date(Date.now() + 1_800_000).toISOString() },
+    restaurant: { id: 1, name: 'Foody test' }, devices: [], terminals: [], roles: [],
+  } }));
+  let legacyRequests = 0;
+  await page.route('**/api/v1/restaurants/1/subscription', route => {
+    legacyRequests++;
+    return route.fulfill({ status: 404, json: { error: 'subscription not found' } });
+  });
+  await page.route('**/api/v1/restaurants/1/foody-billing', route =>
+    route.fulfill({ status: 403, json: { error: 'foody_billing_forbidden' } }));
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/1/billing?foody_billing_return=1&test=synthetic#documents');
+  await expect(page.getByRole('heading', { name: 'Connectez-vous avec le compte propriétaire' })).toBeVisible();
+  await expect(page.getByText(/accepter une offre personnalisée/)).toBeVisible();
+  await expect(page.getByText(/Impossible de charger|temporairement indisponible/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Payer|Réessayer/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Copier le lien' }).click();
+  await expect(page.getByText('Lien copié', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(new URL('/1/billing', page.url()).href);
+  expect(legacyRequests).toBe(0);
+});
